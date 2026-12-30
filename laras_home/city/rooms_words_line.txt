@@ -1,0 +1,34 @@
+kd_south|South Side|남쪽 주택가
+kd_sea|Seafront|바닷가
+kd_ocean|Ocean Terminal|오션 터미널
+kd_dock|Docklands|도크랜즈
+kd_back|High Street · Platform 2|하이 스트리트 · 2번 승강장
+ku_h2|South Side booking hall|남쪽 주택가 매표소
+ku_h3|Seafront booking hall|바닷가 매표소
+ku_h4|Ocean Terminal booking hall|오션 터미널 매표소
+ku_h5|Docklands booking hall|도크랜즈 매표소
+do_ku_cross|Stairs to platform 2 · Station Square|2번 승강장 계단 · 역 광장 방면
+do_ku_over|Stairs to platform 1 · Docklands and way out|1번 승강장 계단 · 도크랜즈 방면과 출구
+kd_at_south|South Side. Please mind the gap.|남쪽 주택가입니다. 발밑을 조심하십시오.
+kd_at_sea|Seafront. Alight here for the pier.|바닷가입니다. 잔교로 가실 분은 여기서 내리십시오.
+kd_at_ocean|Ocean Terminal. The ship departures board is on the gallery.|오션 터미널입니다. 여객선 출항 안내판은 회랑에 있습니다.
+kd_at_dock|Docklands. Change here for the harbour offices.|도크랜즈입니다. 항만 사무소로 가실 분은 여기서 갈아타십시오.
+kd_next_south|The next station is South Side.|다음 역은 남쪽 주택가입니다.
+kd_next_sea|The next station is Seafront.|다음 역은 바닷가입니다.
+kd_next_ocean|The next station is Ocean Terminal.|다음 역은 오션 터미널입니다.
+kd_next_dock|The next station is Docklands.|다음 역은 도크랜즈입니다.
+kd_out_e|Beyond Docklands we call at Mere Downs and Rook Vale, then Station Square.|도크랜즈를 지나 미어 다운스와 룩 베일을 거쳐 역 광장으로 갑니다.
+kd_out_w|Beyond Station Square we call at Rook Vale and Mere Downs, then Docklands.|역 광장을 지나 룩 베일과 미어 다운스를 거쳐 도크랜즈로 갑니다.
+kd_end|This service ends here. Please leave the train.|이번 역은 종점입니다. 모두 내려 주십시오.
+kl_roll|Twenty-three. Count again, please. I'm twenty-four.|스물셋. 다시 세어 주세요. 제가 스물넷이에요.
+kl_nap|Seven down. A short sleep, three letters.|세로 7번. 짧은 잠, 세 글자.
+kl_home|Keep my place. She's gone back for her satchel.|자리 좀 맡아 줘요. 책가방을 가지러 돌아갔어요.
+kl_dog|He's been in the sea again. Mind your trousers.|또 바다에 들어갔네. 바지 조심하세요.
+kl_tide|The tide's turning. One more cast?|물때가 바뀌네요. 한 번만 더 던질까요?
+kl_chair|Two chairs till six. The wind's free.|여섯 시까지 의자 두 개요. 바람은 공짜예요.
+kl_wave|Write as soon as you make port!|항구에 닿는 대로 편지해요!
+kl_case|Has anybody seen a green trunk with a red handle?|빨간 손잡이가 달린 초록색 트렁크 보신 분 있나요?
+kl_ship|Cabin keys at the top of the stairs, please.|선실 열쇠는 계단 위에서 받아 가세요.
+kl_shift|Your shift now. Kettle's on.|이제 자네 차례야. 찻물 올려놨어.
+kl_boot|Another penny in my boot.|장화 속에 또 동전이 들었네.
+kl_tie|First day upstairs. Does this tie look straight?|위층 사무실 첫 출근인데 넥타이 똑바로 맸나요?

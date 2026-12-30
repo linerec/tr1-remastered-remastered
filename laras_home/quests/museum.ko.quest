@@ -1,0 +1,267 @@
+; 전시실: 진열대와 예전부터 있던 물건들 앞에서 하는 말.
+
+[talk lay_peru]
+prompt = 진열장에 내려놓기
+say = lara: 셋 중 하나. 눈보다도 차가웠어.
+say = lara: 빈 진열대는 이러라고 있는 거지.
+do = note 전시실에 사이온 조각 하나
+
+[talk stand_peru]
+prompt = 진열대 보기
+say = lara: 페루. 화가가 문은 제대로 그렸네. 늑대는 빼먹었고.
+
+[talk kept_peru]
+prompt = 진열대 보기
+say = lara: 비가 오면 웅웅거려. 윈스턴은 수도관 소리라지만.
+
+[talk lay_greece]
+prompt = 진열장에 내려놓기
+say = lara: 두 번째. 금이 되지 않은 쪽 손이나 조심하자고 계속 되뇌었지.
+do = note 전시실에 사이온 조각 둘
+
+[talk stand_greece]
+prompt = 진열대 보기
+say = lara: 그리스. 성 프란치스코는 아무도 비웃지 못할 곳에 장난감을 지었지.
+
+[talk kept_greece]
+prompt = 진열대 보기
+say = lara: 밤이면 서로를 향해 돌아가 있어. 아주 조금씩.
+
+[talk lay_egypt]
+prompt = 진열장에 내려놓기
+say = lara: 셋. 이게 전부야. 따로 있을 때가 더 마음에 들었는데.
+do = note 전시실에 사이온 조각 셋이 모두
+
+[talk stand_egypt]
+prompt = 진열대 보기
+say = lara: 이집트. 모래는 뭐든 돌려줘. 언제인지 말을 안 할 뿐.
+
+[talk kept_egypt]
+prompt = 진열대 보기
+say = lara: 조각 셋에 진열대 셋. 앞으로도 이대로 둘 거야.
+
+[talk lay_island]
+prompt = 진열장에 내려놓기
+say = lara: 멈추는 순간 셋은 다시 떨어졌어. 원래 자리에 돌려놨지.
+say = lara: 따로따로. 그게 현명할 것 같아서.
+do = note 전시실의 첫 줄이 모두 찼다
+
+[talk stand_island]
+prompt = 진열대 보기
+say = lara: 어느 지도에도 없는 섬. 당연히 누군가는 그려 뒀고.
+
+[talk kept_island]
+prompt = 진열대 보기
+say = lara: 아직도 뛰고 있네. 그만하라고 부탁은 했는데.
+
+[talk stand_wall]
+prompt = 진열대 보기
+say = lara: 남의 성벽을 뜬 탁본이 마흔여섯 장. 마흔일곱째는 끝내 안 왔지.
+
+[talk kept_wall]
+prompt = 진열대 보기
+say = lara: 용치고는 수선을 꽤 자주 받았지.
+
+[talk stand_venice]
+prompt = 천을 살짝 들춰 보기
+say = lara: 베네치아. 비어 있음. 노력을 안 한 건 아니고.
+
+[talk lay_venice]
+prompt = 나머지 반쪽을 옆에 놓기
+say = lara: 2번 좌석. 아직도 방석 위에 놓여 있었어. 아무도 앉지 않았더군.
+say = lara: 이긴 쪽을 위해 데워 두고 있었던 거지.
+do = note 전시실에 표 두 쪽이 모두 모임
+
+[talk kept_venice]
+prompt = 표 살펴보기
+say = lara: 1인 입장권. 그보다는 꽤 많이 들여보냈지만.
+
+[talk ticket_venice]
+prompt = 표 살펴보기
+say = lara: 14번 박스석. 누군가 나머지 반쪽을 따뜻하게 쥐고 있겠지.
+
+[talk lay_rig]
+prompt = 난파선에서 찾은 것 내려놓기
+say = lara: 날개가 여섯 장인데, 그중 하나도 이걸 물에 띄우지 못했군.
+say = lara: 이것 때문에 마흔 명이 통에 든 공기를 마셨지. 난 숨만 참으면 됐고.
+do = note 난파선의 여섯 날개가 전시실에 놓임
+
+[talk kept_rig]
+prompt = 여섯 날개 살펴보기
+say = lara: 문 쪽을 보고 있네. 바다 밑에서도 그랬어.
+
+[talk stand_rig]
+prompt = 진열대 보기
+say = lara: 물이 삼백 마일인데 거기서 배를 잃어버렸다니. 조심성도 없지.
+
+[talk stand_tibet]
+prompt = 천을 살짝 들춰 보기
+say = lara: 종 하나, 다리 하나, 참을성 많은 스님 한 분. 나중에.
+
+[talk stand_china]
+prompt = 진열대 보기
+say = lara: 등불이라. 누가 손님을 기다리는 모양이네.
+
+[talk stand_india]
+prompt = 천을 살짝 들춰 보기
+say = lara: 뭐가 됐든 지금쯤은 원숭이들 차지겠지.
+
+[talk stand_pacific]
+prompt = 천을 살짝 들춰 보기
+say = lara: 저건 갈비뼈야. 비율을 두 번이나 재 봤어.
+
+[talk stand_london]
+prompt = 천을 살짝 들춰 보기
+say = lara: 저 지붕 알아. 팔팔년에 거기서 떨어졌거든.
+
+[talk stand_desert]
+prompt = 천을 살짝 들춰 보기
+say = lara: 불빛 셋. 화가는 셋이었다고 맹세했대.
+
+[talk stand_ice]
+prompt = 진열대 보기
+say = lara: 거실에 걸 그림치고는 꽤나 깊은 구멍인데.
+
+[talk thing_helmet_1]
+prompt = 유리창 들여다보기
+say = lara: 1989년. 이걸 들고 계단을 여섯 층이나 올랐지.
+
+[talk thing_helmet_2]
+prompt = 유리창 들여다보기
+say = lara: 트리에스테 호텔에서 아직 수건 한 장을 못 받았어.
+
+[talk thing_helmet_3]
+prompt = 유리창 들여다보기
+say = lara: 이제 올라와도 돼. 도버는 한참 전에 지났어.
+
+[talk thing_orrery_1]
+prompt = 행성 살펴보기
+say = lara: 제일 작은 건 바스에서 따로 샀지.
+
+[talk thing_orrery_2]
+prompt = 행성 살펴보기
+say = lara: 프라하의 그 양반은 톱니 하나마다 돈을 받더군.
+
+[talk thing_orrery_3]
+prompt = 행성 살펴보기
+say = lara: 빈에서 이미 얘기했잖아.
+
+[talk thing_hand_1]
+prompt = 손가락 살펴보기
+say = lara: 1991년. 나머지는 아직도 계단 밑에 있어.
+
+[talk thing_hand_2]
+prompt = 손가락 살펴보기
+say = lara: 로도스의 짐꾼은 기어이 이 손과 악수를 했지.
+
+[talk thing_hand_3]
+prompt = 손가락 살펴보기
+say = lara: 그날 밤 난 카이로에 있었어.
+
+[talk thing_clay_1]
+prompt = 인형 세어 보기
+say = lara: 몰타에서 오는 배에 작은 자리 일곱 개.
+
+[talk thing_clay_2]
+prompt = 인형 세어 보기
+say = lara: 나폴리에서 하나씩 양말에 싸 뒀는데.
+
+[talk thing_clay_3]
+prompt = 인형 세어 보기
+say = lara: 아. 로마에서 사라진 마지막 양말이 거기 갔구나.
+
+[talk thing_mask_1]
+prompt = 매듭 살펴보기
+say = lara: 수바의 한 선원이 저 매듭을 가르쳐 줬지.
+
+[talk thing_mask_2]
+prompt = 매듭 살펴보기
+say = lara: 저 밧줄은 멀리 헐에서 왔어.
+
+[talk thing_mask_3]
+prompt = 매듭 살펴보기
+say = lara: 1993년에 약속했잖아. 넌 벽 쪽이야.
+
+[talk thing_compass_1]
+prompt = 나침반 읽기
+say = lara: 탕헤르에선 다들 이게 누구 건지 알았지.
+
+[talk thing_compass_2]
+prompt = 나침반 읽기
+say = lara: 튀니스에선 멀리 돌아서 집에 왔어.
+
+[talk thing_compass_3]
+prompt = 나침반 읽기
+say = lara: 알았어. 리스본에선 네 말이 맞았어.
+
+[talk thing_jar_1]
+prompt = 봉인 살펴보기
+say = lara: 매듭이 일곱. 1987년엔 꽤 급했나 봐.
+
+[talk thing_jar_2]
+prompt = 봉인 살펴보기
+say = lara: 티레의 지붕보다 밀랍이 더 오래 버텼군.
+
+[talk thing_jar_3]
+prompt = 봉인 살펴보기
+say = lara: 얌전히 있어. 여긴 영국이야.
+
+[talk thing_crate_1]
+prompt = 주소 읽기
+say = lara: 아덴에서 떠날 때 침대칸 두 자리 값을 받더군.
+
+[talk thing_crate_2]
+prompt = 주소 읽기
+say = lara: 열쇠는 넬한테 빌려줬지.
+
+[talk thing_crate_3]
+prompt = 주소 읽기
+say = lara: 1998년 5월. 잊지 말고 부쳐야겠네.
+
+[talk thing_amber_1]
+prompt = 시간 확인하기
+say = lara: 그디니아 부두에서 저 시계를 바다에 빠뜨렸는데.
+
+[talk thing_amber_2]
+prompt = 시간 확인하기
+say = lara: 리가에선 어떤 남자가 태엽을 감아 주겠다더군.
+
+[talk thing_amber_3]
+prompt = 시간 확인하기
+say = lara: 킹스미어 역 시계를 드디어 맞춰 놨군.
+
+[talk thing_cast_1]
+prompt = 발자국 비교하기
+say = lara: 진흙이었지. 1989년 6월. 멀쩡한 양탄자만 버렸어.
+
+[talk thing_cast_2]
+prompt = 발자국 비교하기
+say = lara: 휘트비에서 저 밑창이 못에 걸렸지.
+
+[talk thing_cast_3]
+prompt = 발자국 비교하기
+say = lara: 넬도 참 세심하지. 자리까지 비워 두고.
+
+[talk thing_figurehead_1]
+prompt = 조각 살펴보기
+say = lara: 웨상섬에 닿은 건 우리 둘뿐이었지.
+
+[talk thing_figurehead_2]
+prompt = 조각 살펴보기
+say = lara: 브레스트에서 이름을 알려 주더군. 다른 배였지만.
+
+[talk thing_figurehead_3]
+prompt = 조각 살펴보기
+say = lara: 그럼 네가 당번이야. 피니스테레에서처럼.
+
+[talk thing_stone_1]
+prompt = 그림자 따라가기
+say = lara: 페스에서 손수건까지 사야 했지.
+
+[talk thing_stone_2]
+prompt = 그림자 따라가기
+say = lara: 넬이 자꾸 천을 돌려놓네.
+
+[talk thing_stone_3]
+prompt = 그림자 따라가기
+say = lara: 룩소르에선 캄캄할 때도 저랬지.

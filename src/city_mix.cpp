@@ -25,25 +25,28 @@ struct Raw { char name[24]; uint32_t first, count; float level, near_, reach, be
 struct RawClip { uint32_t rate, frames, coding, bytes; uint64_t at; float gain; uint32_t cycles; };
 static_assert(sizeof(Raw) == 56 && sizeof(RawClip) == 32, "sound_kit.py");
 
-void unpack(const uint8_t* p, size_t n, int16_t* out) {         // sound_kit.py's ima()
+inline int16_t decode(const uint8_t* p,size_t i,int& v,int& k) {         // sound_kit.py's ima()
     static const int step[89] = {7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
         130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552,
         1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899,
         15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
     static const int turn[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
-    int v = 0, k = 0;
-    for (size_t i = 0; i < n; ++i) {
-        const int c = (p[i >> 1] >> (4 * (i & 1))) & 15, s = step[k];
-        const int e = (s >> 3) + (c & 4 ? s : 0) + (c & 2 ? s >> 1 : 0) + (c & 1 ? s >> 2 : 0);
-        v = clamp(c & 8 ? v - e : v + e, -32768, 32767);
-        k = clamp(k + turn[c & 7], 0, 88);
-        out[i] = int16_t(v);
-    }
+    const int c = (p[i >> 1] >> (4 * (i & 1))) & 15, s = step[k];
+    const int e = (s >> 3) + (c & 4 ? s : 0) + (c & 2 ? s >> 1 : 0) + (c & 1 ? s >> 2 : 0);
+    v = clamp(c & 8 ? v - e : v + e, -32768, 32767);
+    k = clamp(k + turn[c & 7], 0, 88);
+    return int16_t(v);
+}
+void unpack(const uint8_t* p,size_t n,int16_t* out) {
+    int v=0,k=0;
+    for(size_t i=0;i<n;++i) out[i]=decode(p,i,v,k);
 }
 }
 
 // ---------------------------------------------------------------------------------------------- the bank
 bool Bank::load(const uint8_t* d, size_t bytes, std::string& why) {
+    street_.clear();streetBegin_=size_t(-1);
+    gunStart_=gunEnd_=0; // BANG
     groups_.clear(); clips_.clear(); pcm_.clear(); steps_.clear();
     uint32_t h[6];
     if (bytes < 32 || memcmp(d, "TRCSND01", 8)) { why = "not a bank of sounds"; return false; }
@@ -77,12 +80,117 @@ bool Bank::load(const uint8_t* d, size_t bytes, std::string& why) {
         o.first = q.first; o.count = q.count; o.level = q.level; o.near_ = (std::max)(.5f, q.near_); o.reach = (std::max)(o.near_ * 1.5f, q.reach);
         o.bend = q.bend; o.flags = q.flags; o.pad = 0;
         groups_.push_back(o);
+        // BANG. The crowd and the individual cries get half the street trim.
+        if (!strncmp(o.name,"cry_",4) || !strncmp(o.name,"crowd_panic",11) ||
+            !strcmp(o.name,"crowd_gasp") || !strcmp(o.name,"crowd_scream") || !strcmp(o.name,"crowd_shaken"))
+            for (uint32_t i=o.first;i<o.first+o.count;++i) clips_[i].cry=true;
         for (uint32_t i = q.first; q.flags & Loop && i < q.first + q.count; ++i) {     // what lies past a loop's end is its start
             int16_t* p = &pcm_[clips_[i].at];
             const size_t n = clips_[i].frames;
             p[-2] = p[n - 2]; p[-1] = p[n - 1]; p[n] = p[0]; p[n + 1] = p[1]; p[n + 2] = p[2];
         }
     }
+    return true;
+}
+// Read last. Each take has a name, frame count, IMA stream and 50 Hz mouth curve.
+bool Bank::street(std::vector<uint8_t>& data) {
+    if(!street_.empty() || data.size()<16 || data.size()>(192u<<20) || memcmp(data.data(),"TRRHUM02",8)) return false;
+    uint32_t h[2];
+    memcpy(h,data.data()+8,8);
+    if(!h[0] || h[0]+clips_.size()>65535 || h[1]!=24000) return false;
+    std::vector<Clip> add;
+    add.reserve(h[0]);
+    size_t at=16;
+    for(unsigned i=0;i<h[0];++i) {
+        if(at+80>data.size() || !data[at] || data[at+63]) return false;
+        uint32_t n;
+        uint32_t number;
+        float pause;
+        memcpy(&number,data.data()+at+64,4);
+        memcpy(&n,data.data()+at+72,4);
+        memcpy(&pause,data.data()+at+76,4);
+        if(number>=32 || !(pause>=-1 && pause<=60)) return false;
+        if(n<16 || n>24000*360) return false;
+        at+=80;
+        add.push_back({h[1],n,at,1,0,false,true});
+        at+=(n+1)/2+(n+479)/480;
+    }
+    if(at!=data.size()) return false;
+    clips_.reserve(clips_.size()+add.size());
+    streetBegin_=clips_.size();
+    clips_.insert(clips_.end(),add.begin(),add.end());
+    street_.swap(data);
+    return true;
+}
+// GUNS: append the separately packed takes before publication. Keep city PCM in place.
+bool Bank::append(const uint8_t* d,size_t bytes,std::string& why,bool movement) { // JOY sound
+    if (movement) { // JOY sound
+        why="bad joy pack";
+        if (!d || bytes<32 || bytes>=24000000 || groups_.empty()) return false;
+        uint32_t h[2];
+        memcpy(h,d+8,sizeof h);
+        if (h[0]!=55 || !h[1] || h[1]>512 || bytes<32+55*sizeof(Raw)+h[1]*sizeof(RawClip)) return false;
+        size_t total=0;
+        for (unsigned i=0;i<h[1];++i) {
+            RawClip q;
+            memcpy(&q,d+32+55*sizeof(Raw)+i*sizeof q,sizeof q);
+            total+=q.frames;
+            if (total>24000000 || q.cycles || q.frames>q.rate*20ull) return false;
+        }
+    }
+    Bank b;
+    if(!b.load(d,bytes,why)) return false;
+    why=movement?"bad joy pack":"bad fight pack"; // JOY sound
+    if(movement && b.find("hair_wind")<0) return false; // JOY sound
+    if(b.bytes()>(100u<<20) || b.find(movement?"palm_brick":"gun_pistol_blow")<0 || clips_.size()+b.count()>65535 || // JOY sound
+       groups_.size()+b.groups_.size()>4096) return false;
+    for(const Group& g:b.groups_) if(g.flags>(movement?1u:0u) || find(g.name)>=0 || !(g.level>0 && g.level<=4 && // JOY sound
+        g.bend>=0 && g.bend<.3f && g.reach<=500 && g.near_<=20)) return false;
+    for(const Clip& c:b.clips_) if(!(c.gain>0 && c.gain<=4)) return false;
+    clips_.reserve(clips_.size()+b.count());
+    groups_.reserve(groups_.size()+b.groups_.size());
+    for(auto& c:b.clips_) c.at+=pcm_.size()+steps_.size();
+    for(auto& g:b.groups_) g.first+=uint32_t(clips_.size());
+    steps_.insert(steps_.end(),b.pcm_.begin(),b.pcm_.end());
+    if (!movement) gunStart_=groups_.size(); // JOY sound
+    groups_.insert(groups_.end(),b.groups_.begin(),b.groups_.end());
+    if (!movement) gunEnd_=groups_.size(); // JOY sound
+    clips_.insert(clips_.end(),b.clips_.begin(),b.clips_.end());
+    why.clear();
+    return true;
+}
+// Any number of sounds with names nobody has yet; everything or nothing. VENICE
+bool Bank::tale(const uint8_t* d, size_t bytes, std::string& why) {
+    why = "bad story pack";
+    if (!d || bytes < 32 || bytes >= 24000000 || groups_.empty()) return false;
+    uint32_t h[2];
+    memcpy(h, d + 8, sizeof h);
+    if (!h[0] || h[0] > 64 || !h[1] || h[1] > 256 || bytes < 32 + h[0] * sizeof(Raw) + h[1] * sizeof(RawClip)) return false;
+    size_t total = 0;
+    for (unsigned i = 0; i < h[1]; ++i) {
+        RawClip q;
+        memcpy(&q, d + 32 + h[0] * sizeof(Raw) + i * sizeof q, sizeof q);
+        total += q.frames;
+        if (total > 24000000 || q.cycles || !q.rate || q.frames > q.rate * 120ull) return false;
+    }
+    Bank b;
+    if (!b.load(d, bytes, why)) return false;
+    why = "bad story pack";
+    if (clips_.size() + b.count() > 65535 || groups_.size() + b.groups_.size() > 4096) return false;
+    for (size_t i = 0; i < b.groups_.size(); ++i) {
+        const Group& g = b.groups_[i];
+        if (g.flags > 1 || find(g.name) >= 0 || b.find(g.name) != int(i) ||
+            !(g.level > 0 && g.level <= 4 && g.bend >= 0 && g.bend < .3f && g.near_ > 0 && g.near_ <= g.reach && g.reach <= 500)) return false;
+    }
+    for (const Clip& c : b.clips_) if (!(c.gain > 0 && c.gain <= 4)) return false;
+    clips_.reserve(clips_.size() + b.count());
+    groups_.reserve(groups_.size() + b.groups_.size());
+    for (auto& c : b.clips_) c.at += pcm_.size() + steps_.size();
+    for (auto& g : b.groups_) g.first += uint32_t(clips_.size());
+    steps_.insert(steps_.end(), b.pcm_.begin(), b.pcm_.end());
+    groups_.insert(groups_.end(), b.groups_.begin(), b.groups_.end());
+    clips_.insert(clips_.end(), b.clips_.begin(), b.clips_.end());
+    why.clear();
     return true;
 }
 bool Bank::footsteps(const uint8_t* d, size_t bytes, std::string& why, bool rewind) {
@@ -132,6 +240,11 @@ bool Bank::footsteps(const uint8_t* d, size_t bytes, std::string& why, bool rewi
     why.clear();
     return true;
 }
+// BANG. The pack has no _r variants. Skip the hundreds of street names.
+int Bank::shot(const char* name) const {
+    for (size_t i=gunStart_;i<gunEnd_;++i) if (!strcmp(name,groups_[i].name)) return int(i);
+    return -1;
+}
 int Bank::find(const char* name) const {
     int plain = -1;
     const size_t n = strlen(name);
@@ -149,6 +262,10 @@ Mixer::Mixer() {
     static const int length[kDelays] = {1129, 1327, 1559, 1823, 2131, 2477, 2857, 3323};         // primes, 26 to 75 ms
     for (int i = 0; i < kDelays; ++i) comb_[i].assign(size_t(length[i]), 0.f);
 }
+bool Mixer::below() const {
+    for (const Voice& v : voices_) if (v.on && (v.now.flags & Lower)) return true;
+    return false;
+}
 void Mixer::wipe() {
     for (Voice& v : voices_) v.on = false;
     std::fill(line_.begin(), line_.end(), 0.f);
@@ -157,6 +274,7 @@ void Mixer::wipe() {
     for (Echo& e : echo_) e = Echo();
     send_low_ = wet_ = held_peak_ = 0;
     lim_ = 1;
+    water_ = muffled_[0] = muffled_[1] = 0;
     for (int h = 0; h < 2; ++h) low_[h] = body_[h] = howl_[h] = Svf();
     wind_ = Wind();
     memset(held_, 0, sizeof held_);
@@ -167,10 +285,11 @@ float Mixer::noise() {
 }
 void Mixer::start(const Bank& bank, Voice& v, const Play& p) {
     v = Voice();
-    v.key = p.key; v.now = p; v.on = v.fresh = true;
+    v.source = &bank; v.key = p.key; v.now = p; v.on = v.fresh = true;
     v.wait = int((std::max)(0.f, p.wait) * kRate);
     const Clip& c = bank.clip(p.clip);
-    if (p.flags & Loop) {
+    if ((p.flags & Contact) && p.skip<c.frames && !c.street) v.head[0].pos=p.skip; // JOY sound
+    if ((p.flags & Loop) && !c.street) {
         const float n = float(c.frames);
         v.head[0].pos = (noise() * .5f + .5f) * (n - 1);
         // Pieces of five to nine seconds; the second head sleeps until the first is nearly through.
@@ -185,7 +304,8 @@ void Mixer::take(const Bank& bank, const Scene& s) {
     const int n = clamp(s.count, 0, kPlays);
     for (int i = 0; i < n; ++i) {
         const Play& p = s.play[i];
-        if (!p.key || p.clip >= bank.count() || !sane(p)) continue;
+        const Bank* source = p.flags & Lower ? s.deep : &bank;
+        if (!source || !p.key || p.clip >= source->count() || !sane(p)) continue;
         Voice* mine = nullptr;
         Voice* spare = nullptr;
         for (Voice& v : voices_) {
@@ -193,11 +313,11 @@ void Mixer::take(const Bank& bank, const Scene& s) {
             if (!v.on) { if (!spare) spare = &v; }
         }
         if (mine) {
-            if (mine->now.clip != p.clip) { mine->key = 0; mine = nullptr; }    // another take of it: the old one dies away
+            if (mine->source != source || mine->now.clip != p.clip) { mine->key = 0; mine = nullptr; }    // another take of it: the old one dies away
             else { mine->now = p; mine->dying = false; continue; }
         }
         if (!spare) for (Voice& v : voices_) if (v.dying && (!spare || v.env * v.gain < spare->env * spare->gain)) spare = &v;
-        if (spare) start(bank, *spare, p);
+        if (spare) start(*source, *spare, p);
     }
     for (int i = 0; i < kTaps; ++i) {
         Echo& e = echo_[i];
@@ -231,12 +351,32 @@ void Mixer::voice(const Bank& bank, Voice& v, float* l, float* r, float* send) {
         const float m = .5f * (d - a), o = .5f * (e - b);
         return b + t * (m + t * (3 * (d - b) - 2 * m - o + t * (2 * (b - d) + m + o)));
     };
-    bool over = false;
-    if (!(p.flags & Loop)) {
+    // JOY sound. A short take may finish several controls before its order disappears.
+    // Keep the key until then. A new key can still sound immediately.
+    if (c.street) {
+        const uint8_t* bytes=bank.ima(c);
+        double q=v.head[0].pos,st=v.step;
+        for(int i=from;i<kPiece;++i) {
+            if(q>=n) {
+                if(!(p.flags & Loop)) break; // keep the key until the director retires it
+                q-=n;v.next=v.index=v.predictor=0;
+            }
+            int j=int(q);
+            while(v.next<=j+2) {
+                v.last[v.next&3]=v.next<int(c.frames)?float(decode(bytes,v.next,v.predictor,v.index)):0.f;
+                ++v.next;
+            }
+            float a=j?v.last[(j-1)&3]:0,b=v.last[j&3],d=v.last[(j+1)&3],e=v.last[(j+2)&3];
+            float m=.5f*(d-a),o=.5f*(e-b),t=float(q-j);
+            mono[i]=b+t*(m+t*(3*(d-b)-2*m-o+t*(2*(b-d)+m+o)));
+            q+=st;st+=dstep;
+        }
+        v.head[0].pos=q;
+    } else if (!(p.flags & Loop)) {
         double q = v.head[0].pos, st = v.step;
         for (int i = from; i < kPiece; ++i) {
-            if (q >= n - 1) { over = true; break; }
-            mono[i] = read(q);
+            if (q >= n - 1) break;
+            mono[i] = read(q) * float((std::min)(1., (n-1-q) * 500 / c.rate));
             q += st; st += dstep;
         }
         v.head[0].pos = q;
@@ -281,10 +421,11 @@ void Mixer::voice(const Bank& bank, Voice& v, float* l, float* r, float* send) {
 
     // Air and walls, then what each ear gets of it: later and duller on the far side of the head.
     const float k1 = one_pole(p.cut), k0 = v.fresh ? k1 : v.k, dk = (k1 - k0) / kPiece;
-    const float g1 = p.gain * c.gain, g0 = v.fresh ? g1 : v.gain, dg = (g1 - g0) / kPiece;
+    const float g1 = p.gain * c.gain * (c.cry ? cry_ : 1.f), // BANG
+                 g0 = v.fresh ? g1 : v.gain, dg = (g1 - g0) / kPiece;
     const float s1 = p.send, s0 = v.fresh ? s1 : v.send, ds = (s1 - s0) / kPiece;
-    const float env1 = v.dying ? (std::max)(0.f, v.env - float(kPiece) / (kRate * .12f)) :
-                                 (std::min)(1.f, v.env + float(kPiece) / (kRate * (p.flags & Loop ? .25f : .002f)));
+    const float env1 = v.dying ? (std::max)(0.f, v.env - float(kPiece) / (kRate * (c.street || (p.key>>24)==0xce ? .018f : .12f)) /* CRY */) :
+                                 (std::min)(1.f, v.env + float(kPiece) / (kRate * (p.flags & Loop ? (p.flags & Contact ? .025f : .25f) : .002f))); // JOY sound
     const float de = (env1 - v.env) / kPiece;
     float work[kPiece];
     float a = v.lp1, b = v.lp2, k = k0, g = g0, e = v.env, se = s0;
@@ -312,7 +453,15 @@ void Mixer::voice(const Bank& bank, Voice& v, float* l, float* r, float* send) {
         if (v.fresh) { q.delay = itd; q.b0 = n0; q.b1 = n1; }
         const float dd = (itd - q.delay) / kPiece, d0 = (n0 - q.b0) / kPiece, d1 = (n1 - q.b1) / kPiece;
         float x1 = q.x1, y1 = q.y1, d = q.delay, c0 = q.b0, c1 = q.b1;
-        for (int i = 0; i < kPiece; ++i) {
+        if (dd == 0 && d == 0 && d0 == 0 && d1 == 0) {
+            // The nearer ear has no delay. Most pieces are between control changes.
+            for (int i = 0; i < kPiece; ++i) {
+                const float x = work[i];
+                y1 = c0 * x + c1 * x1 - a1 * y1;
+                x1 = x;
+                out[h][i] += y1;
+            }
+        } else for (int i = 0; i < kPiece; ++i) {
             d += dd; c0 += d0; c1 += d1;
             const float at = float(64 + i) - d;
             const int j = int(at);
@@ -325,7 +474,7 @@ void Mixer::voice(const Bank& bank, Voice& v, float* l, float* r, float* send) {
     }
     memcpy(v.ring, work + kPiece - 64, sizeof v.ring);
     v.k = k1; v.gain = g1; v.send = s1; v.env = env1; v.fresh = false;
-    if (over || (v.dying && env1 <= 0)) { v.on = false; v.key = 0; }
+    if (v.dying && (env1 <= 0 || (!(p.flags & Loop) && v.head[0].pos >= n-1))) { v.on = false; v.key = 0; }
 }
 
 float Mixer::Svf::band(float x, float g, float k) {
@@ -346,7 +495,7 @@ void Mixer::render(int16_t* stereo, size_t frames, const Bank& bank, const Scene
     const auto room_for = [&](size_t from, size_t to) {
         int full = 0;
         for (size_t i = from * 2, e = (std::min)(frames, to) * 2; i < e; ++i) full = (std::max)(full, std::abs(int(stereo[i])));
-        return (std::min)(kTop, (std::max)(7000.f, 32300.f - float(full)));
+        return (std::min)(kTop - focus_ * (kTop - 8400.f), (std::max)(7000.f, 32300.f - float(full))); // BANG
     };
     {   // The first samples of this buffer were made ready before anybody knew what the game would put into it.
         const float room = room_for(0, 2 * size_t(kPiece));
@@ -365,10 +514,14 @@ void Mixer::render(int16_t* stereo, size_t frames, const Bank& bank, const Scene
             const float m0 = master_, goal = live ? goal_ : 0.f;
             master_ += clamp(goal - master_, -float(kPiece) / (kRate * .15f), float(kPiece) / (kRate * .30f));
             const float dm = (master_ - m0) / kPiece;
+            // BANG. Dialogue is mixed separately. Compensate cries by half the trim in dB.
+            focus_ = clamp(focus_ + float(kPiece)/kRate*(s.armed && live ? 1.25f : -1.f/3),0.f,1.f);
+            street_ = std::exp(-.69077553f*focus_);
+            cry_ = 1/std::sqrt(street_);
             loud = 0;
             if (!silent) for (Voice& v : voices_) if (v.on) {
                 const int b = v.now.bus < Buses ? v.now.bus : 0;
-                voice(bank, v, bus[b][0], bus[b][1], send);
+                voice(*v.source, v, bus[b][0], bus[b][1], send);
                 ++loud;
             }
             for (int b = 0; b < Buses; ++b) for (int i = 0; i < kPiece; ++i) {
@@ -378,7 +531,11 @@ void Mixer::render(int16_t* stereo, size_t frames, const Bank& bank, const Scene
             // Echoes off what stands round, then the tail of the place.
             const Room& q = s.room;
             const float ec = one_pole(q.cut), tc = one_pole(q.bright);
-            for (int i = 0; i < kDelays; ++i) comb_gain_[i] = std::pow(10.f, -3.f * float(comb_[i].size()) / (kRate * clamp(q.tail, .15f, 6.f)));
+            const float decay = clamp(q.tail, .15f, 6.f);
+            if (decay_ != decay) {
+                decay_ = decay;
+                for (int i = 0; i < kDelays; ++i) comb_gain_[i] = std::pow(10.f, -3.f * float(comb_[i].size()) / (kRate * decay));
+            }
             for (int i = 0; i < kPiece && !silent; ++i) {
                 send_low_ += .012f * (send[i] - send_low_);                         // walls do not echo what is longer than they
                 const float x = send[i] - send_low_;
@@ -434,10 +591,21 @@ void Mixer::render(int16_t* stereo, size_t frames, const Bank& bank, const Scene
                     }
                 }
             }
+            // Also catch the old reflections and retiring voices as the ear goes under.
+            if (s.submerged || water_ > .0001f) {
+                for (int i=0; i<kPiece; ++i) {
+                    water_ += .002f * ((s.submerged ? 1.f : 0.f) - water_);
+                    for (int h=0; h<2; ++h) {
+                        float& x = mix[h][i];
+                        muffled_[h] += .106f * (x - muffled_[h]);
+                        x += water_ * (muffled_[h] - x);
+                    }
+                }
+            }
             // The limiter sees one piece ahead, so it has turned down before the peak is there.
             float peak = 0, all = 0;
             for (int h = 0; h < 2; ++h) for (int i = 0; i < kPiece; ++i) {
-                mix[h][i] *= m0 + dm * float(i + 1);
+                mix[h][i] *= (m0 + dm * float(i + 1)) * street_; // BANG
                 all += std::fabs(mix[h][i]);
                 peak = (std::max)(peak, std::fabs(mix[h][i]));
                 sum[Buses + 2] += mix[h][i] * mix[h][i];
@@ -461,7 +629,13 @@ void Mixer::render(int16_t* stereo, size_t frames, const Bank& bank, const Scene
         const size_t n = (std::min)(frames - done, size_t(kPiece - spent_));
         for (size_t i = 0; i < n; ++i) for (int h = 0; h < 2; ++h) {
             int16_t& o = stereo[(done + i) * 2 + size_t(h)];
-            o = int16_t(clamp(float(o) + give_[h][size_t(spent_) + i], -32768.f, 32767.f));
+            // JOY sound. The safety floor of the look-ahead limiter still allows
+            // 7000 counts over a loud host sample. Round only that excess.
+            const float add = give_[h][size_t(spent_) + i];
+            if (add == 0) continue;
+            const float combined = float(o) + add;
+            const float high = std::fabs(combined) - 29500.f;
+            o = int16_t(high > 0 ? std::copysign(29500.f + high / (1 + high / 3000.f), combined) : combined);
         }
         spent_ += int(n);
         done += n;

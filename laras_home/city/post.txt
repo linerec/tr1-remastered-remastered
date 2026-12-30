@@ -13,15 +13,15 @@ To looking at it again, as I did not believe it the first time: £20. || 처음�
 To a cup of tea, which I had not asked for and which was very good: nothing. || 부탁하지도 않은 차 한 잔, 아주 맛있었음: 0파운드.
 The roof itself will be another letter. I should sit down for it. || 지붕 수리비는 따로 보내겠습니다. 앉아서 읽으십시오.
 - I sat down for it, Madam. || 앉아서 읽었습니다, 아가씨.
-== talk | invitation | | The Oddfellows, at the Arms || 오드펠로스 회관
-The Oddfellows would be honoured if you would give us a talk, on any Thursday, on any subject you like. || 목요일 아무 때나, 어떤 주제로든 강연을 해 주시면 영광이겠습니다.
+== talk | invitation | | The Mariners' Guild, at the Arms || 선원 회관
+The Mariners' Guild would be honoured if you would give us a talk, on any Thursday, on any subject you like. || 목요일 아무 때나, 어떤 주제로든 강연을 해 주시면 영광이겠습니다.
 Only not snakes. Mr Dobbs had a turn last time, and that was only slides. || 다만 뱀은 빼고요. 지난번에 도브스 씨가 쓰러지셨는데, 그땐 슬라이드 사진뿐이었습니다.
 == light | bill | | Mere Valley Electricity || 미어밸리 전기
 Your bill for the quarter is £611.40. || 이번 분기 요금은 611파운드 40펜스입니다.
 We have sent a man to see whether that can be right. He has not come back. || 이게 맞는 숫자인지 확인하러 직원을 보냈습니다. 아직 안 돌아왔습니다.
 - He was in the east wing, Madam. He has been fed and shown the door. The right one. || 동쪽 별채에 있더군요, 아가씨. 식사를 대접하고 나가는 문을 알려 드렸습니다. 맞는 문으로요.
 == hamster | child | | Kieran Boyle, aged eight || 키어런 보일, 여덟 살
-Dear Miss Croft, do you get homesick in tombs? I got homesick at my nan's and she has a telly. || 크로프트 누나께. 무덤 속에 있으면 집에 가고 싶어요? 저는 할머니 집에서도 집에 가고 싶었어요. 거긴 텔레비전도 있는데요.
+Dear Miss Croft, do you get homesick in tombs? I got homesick at my nan's and she has a telly. || 라라 누나께. 무덤 속에 있으면 집에 가고 싶어요? 저는 할머니 집에서도 집에 가고 싶었어요. 거긴 텔레비전도 있는데요.
 My hamster is called Lara but he is a boy. || 제 햄스터 이름은 라라예요. 근데 수컷이에요.
 You don't have to write back if you are in one. || 지금 무덤 속이면 답장 안 하셔도 돼요.
 - I took the liberty of enclosing a stamp in your reply, Madam, for the hamster. || 답장에 햄스터 몫의 우표도 한 장 넣었습니다, 아가씨.
@@ -70,7 +70,7 @@ The room's still yours, and the kettle's new. Bring the good coat. Your loving s
 December. One pair of boots. One pair of boots. One pair of boots. || 12월분. 장화 한 켤레. 장화 한 켤레. 장화 한 켤레.
 We should like to wish our best customer a dry new year. || 최고의 고객님께 물기 없는 새해가 되기를 바랍니다.
 == valentine | card | 02-13..02-20 | No name || 이름 없음
-Roses are red, violets are blue, I was behind you in the Co-op queue. || 장미는 빨갛고 제비꽃은 파래요. 생협에서 당신 뒤에 줄 선 게 저예요.
+Roses are red, violets are blue, I was behind you in the Northfield Stores queue. || 장미는 빨갛고 제비꽃은 파래요. 노스필드 상점에서 당신 뒤에 줄 선 게 저예요.
 - There are eleven of these, Madam. I have put them in order of spelling. || 이런 카드가 열한 장 왔습니다, 아가씨. 맞춤법이 좋은 순서로 정리해 두었습니다.
 == bells | letter | 03-20..04-10 | The Minster, the Ringing Chamber || 대성당 종탑
 We are one short for Easter. It is the third bell. || 부활절에 종 칠 사람이 한 명 모자랍니다. 세 번째 종입니다.
@@ -84,7 +84,7 @@ Would you start the regatta? One stands on the mole and fires a small gun. || �
 We have a gun. We understand that you have your own. || 총은 저희에게 있습니다. 하지만 갖고 계신 걸로 압니다.
 == class | child | 09-08..09-26 | Class Four, Provost Street School || 프로보스트 스트리트 초등학교 4반
 Dear Miss Croft, please will you come and show us something old. Not a wolf. || 크로프트 선생님께. 저희 반에 오셔서 오래된 걸 보여 주세요. 늑대는 말고요.
-Miss Adeyemi says you can be the something old if you are busy. We told her that was rude. || 담임 선생님이 바쁘시면 그냥 선생님이 오셔도 된대요. 저희가 그건 실례라고 했어요.
+Miss Adeyemi says you can be the something old if you are busy. We told her that was rude. || 담임 선생님이 바쁘시면 그냥 선생님 본인이 '오래된 물건' 대신 오셔도 된대요. 저희가 그건 실례라고 했어요.
 == leeks | invitation | 09-15..10-10 | Kingsmere Allotments Association || 킹스미어 주말농장 협회
 Will you judge the leeks? || 대파 품평회 심사를 맡아 주시겠습니까?
 It has to be somebody nobody dares to argue with. We thought of the Bishop, but he grows leeks. || 아무도 감히 못 따질 분이어야 합니다. 주교님을 생각했는데, 주교님도 대파를 기르십니다.

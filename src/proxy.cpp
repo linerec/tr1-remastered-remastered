@@ -14,9 +14,15 @@
 #include <locale.h>
 #include <share.h>
 
+#include "lamp.h"
 #include "home_tone.h"
 #include "stall.h"
+#include "stride.h" // JOY stride
+#include "grace.h"
+#include "strip_link.h" // JOY strip
 #include "common.h"
+#include "account.h" // JOY account
+#include "own_things.h" // JOY account
 #include "report.h"
 #include "update_net.h"
 #include "film_play.h"
@@ -25,6 +31,7 @@
 #include "machines.h"
 #include "game_tr1.h"
 #include "engine.h"
+#include "hook.h"
 #include "action_key.h"
 #include "keys.h"
 #include "dash_input.h"
@@ -80,7 +87,7 @@ bool g_test_ini_on = false;
 // facing so its pre() can redirect the air direction facing set up for the tick. wheel comes before the movement mods:
 // while it is open its pre() holds the camera angles still and takes fire / action out of the input. quest is second
 // so its post() runs nearly last: its barriers and NPCs correct where she ended up after everyone else moved her.
-Mod* const k_mods[] = {&bike_mod, &autopilot_mod, &sound_mod, &quest_mod, &kofont_mod, &giveall_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
+Mod* const k_mods[] = {&bike_mod, &autopilot_mod, &sound_mod, &quest_mod, &kofont_mod, &giveall_mod, &hook_mod, &lamp_mod, &quiet_mod, &wheel_mod, &map_mod, &minimap_mod, &fly_mod, &god_mod, &air_mod, &featherfall_mod, &noslide_mod, &grab_mod, &facing_mod,
                        &dash_mod, &weapon_mod, &jump_mod, &infjump_mod, &camera_mod, &aim_mod, &fireproof_mod,
                        &flare_mod, &aimfire_mod, &fair_mod, &hitfx_mod, &headshot_mod, &rock_mod, &climb_mod};
 constexpr int k_mod_count = sizeof(k_mods) / sizeof(k_mods[0]);
@@ -95,6 +102,7 @@ bool on_foot_only(const Mod* m) {
 }
 
 eng::LaraControlFn g_orig_lara_control = nullptr;
+void __fastcall native_lara(uintptr_t arg) { if(!strip::flying || *reinterpret_cast<int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)!=0) city::native_lara(g_orig_lara_control,arg); } // JOY strip
 
 void __fastcall lara_control_hook(uintptr_t arg) {
     menu_suppress_game_input();  // no-op unless the menu is open
@@ -110,10 +118,14 @@ void __fastcall lara_control_hook(uintptr_t arg) {
         if (k_mods[i]->available && k_mods[i]->pre && !(riding && on_foot_only(k_mods[i]))) ours([i] { k_mods[i]->pre(); });
         if (i == 0) riding = bike_riding();
     }
-    eng::tick_control(g_orig_lara_control, arg);
+    ours([] { stride::before(); }); // JOY stride
+    eng::tick_control(native_lara, arg);
+    ours([] { stride::after(); }); // JOY stride
     for (int i = k_mod_count - 1; i >= 0; --i)
         if (k_mods[i]->available && k_mods[i]->post && !(riding && on_foot_only(k_mods[i]))) ours([i] { k_mods[i]->post(); });
     ours([] { city::after_lara(); });
+    ours([] { stride::finish(); }); // JOY stride
+    ours([] { grace::tick(); }); // GRACE
     ours([] { city::listen(); });
     ours([] { machines::tick(); });
     eng::tick_ends();
@@ -267,8 +279,19 @@ void hair_range_patch() {
 }
 
 // A film puts her where the level has no floor for her: her braid hangs there as in the game's own cut scenes.
+// Set down far away in one turn (the list of places, a lift, a ride's end) it hangs anew: every link does three quarters of what it did
+// before, and after two kilometres of that her braid stood on end for a second.
 void hair_control(int scene, int object) {
-    reinterpret_cast<void (*)(int, int)>(g_base + tr1::RVA_HAIR_CONTROL)(filmplay::live() ? 1 : scene, object);
+    if (const uint8_t* her = tr1::lara_item()) {
+        static int32_t was[3] = {};
+        int32_t p[3];
+        memcpy(p, her + tr1::ITEM_POS_X, sizeof p);
+        bool far_off = false;
+        for (int i = 0; i < 3; ++i) far_off = far_off || std::llabs(int64_t(p[i]) - was[i]) > 2048;
+        memcpy(was, p, sizeof was);
+        if (far_off) reinterpret_cast<void (*)(int)>(g_base + tr1::RVA_HAIR_ANEW)(object);
+    }
+    reinterpret_cast<void (*)(int, int)>(g_base + tr1::RVA_HAIR_CONTROL)(filmplay::live() || city::under_sea(tr1::lara_item()) ? 1 : scene, object);
 }
 
 // Redirect the `call expected` at `site` to `hook`. Refuses to patch if the bytes
@@ -607,6 +630,7 @@ static bool start_mods() {
         log("stages: behind the credits comes the title");
     wide::setup();
     shortage::spare(shortage::Picture, [] { filmplay::open(); });
+    account::start(); // JOY account
     testctl::install();   // (only with trr_test.ini; before rock, whose SwapBuffers hook goes around it)
 
     for (int i = 0; i < k_mod_count; ++i) {
@@ -628,6 +652,7 @@ static bool start_mods() {
     remote_mouse_init();
     {   // what the prompts call the mod's own keys (keys.h), and where a pad has them
         using namespace keys;
+        bind(Signal, cfg_vk(L"signal", L"key", L"Y"));  // railway signal
         bind(Map, cfg_vk(L"map", L"key", L"M")); bind(Wheel, cfg_vk(L"wheel", L"key", L"MButton")); bind(Menu, cfg_vk(L"menu", L"cheat_key", L"F11"));
         bind(Features, cfg_vk(L"menu", L"key", L"Home")); bind(Dash, cfg_vk(L"dash", L"key", L"Shift")); bind(Torch, cfg_vk(L"flare", L"key", L"F"));
         if (cfg_int(L"menu", L"pad", 1)) { bind(Map, OnPad | PadRB); bind(Wheel, OnPad | PadRB); bind(Wheel, OnPad | WithBack | PadBack);

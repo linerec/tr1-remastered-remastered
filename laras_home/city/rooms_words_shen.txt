@@ -1,0 +1,19 @@
+# East side of the warehouse
+shen_tea|Shen Tea Room|선 다방
+do_shen_buy|Tea for one, 50p|차 한 잔, 50펜스
+do_shen_sit|Sit in the window|창가에 앉기
+do_shen_photo|Read the inscription|사진에 적힌 글 읽기
+do_shen_fleet|Read the shipping lines|선사 이름 읽기
+do_shen_bill|Read the playbill|공연 전단 읽기
+do_shen_joke|Look at the gift tag|선물 꼬리표 보기
+shen_paid|“Window seat. Mind the handle.”|“창가 자리예요. 손잡이 조심해요.”
+shen_honour|Honesty box. A cup by the window.|자율 계산함. 창가에 찻잔이 있다.
+shen_short|Fifty pence. The chair is free.|50펜스. 의자는 공짜다.
+shen_left|There's still tea in the cup.|아직 잔에 차가 남아 있다.
+shen_drink|Drink|차 마시기
+shen_empty|A hot ring and a cold fifty pence.|뜨거운 찻잔 자국과 차가운 50펜스짜리 동전.
+shen_uncle|Kingsmere, 1946. “Our uncle.” Thirty-three signatures. Thirty-three different surnames.|킹스미어, 1946년. ‘우리 삼촌.’ 서른세 명의 서명. 성이 전부 다르다.
+shen_lines|Eleven shipping lines. In pencil underneath, “One cup from each. The saucers were given.”|선사 열한 곳. 아래에 연필로 쓴 글. ‘한 곳에서 한 잔씩. 받침은 선물 받았음.’
+shen_poster|Saturday evenings at the Pavilion on the pier. Shadow theatre. Repairs permitting.|토요일 저녁, 잔교의 파빌리온. 그림자극. 수리가 끝나면 공연함.
+shen_now|TONIGHT, by request. Both stage stairs open.|요청 특별 공연, 오늘 밤. 무대 양쪽 계단 개방.
+shen_tag|“For the electric light you keep promising us.” Christmas, 1953.|“늘 달아 주시겠다던 전등 대신.” 1953년 성탄절.

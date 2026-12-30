@@ -17,8 +17,8 @@
 //     the right by as much as that framing needs (at most `side`), looking parallel to the line;
 //   * the sideways move is probed with the engine's own GetFloor/GetHeight/GetCeiling from the camera's room
 //     (end point, a gap beyond it, and halfway). When the right side is cramped the camera comes in closer (down
-//     to back_min) so the smaller shift still frames her the same; only in very tight spots is the view turned
-//     for the rest (at most max_turn degrees, eased; past that she slides toward the middle);
+//     to back_min) so the smaller shift still frames her the same; in very tight spots she slides toward the
+//     middle and the camera rises to look over her shoulder. The view is never turned: it points where the mouse does;
 //   * the framing uses the game's field of view (tan of half the vertical FOV at RVA_FOV_TAN) and the game window's
 //     aspect ratio (menu.cpp).
 // Published for the other mods: aim_view_offset() (yaw of the drawn view minus the camera->target line),
@@ -29,11 +29,15 @@
 #include <initializer_list>
 
 #include "common.h"
+#include "dagger_door.h" // DAGGER door
 #include "city_bus.h"
 #include "city_game.h"
 #include "city_rooms.h"
+#include "city_play.h"
 #include "street_traffic.h"
 #include "engine.h"
+#include "gaze.h"
+#include "hook.h"
 #include "quest_logic.h"
 #include "testctl.h"
 #include "vehicle_render.h"
@@ -82,14 +86,14 @@ double g_aim_back_min = 200.0;  // ...but no closer than this when it comes in b
 double g_aim_side = 260.0;      // ...at most this far to the right
 double g_aim_up = 64.0;         // ...and this much higher
 double g_screen_x = 0.22;       // where her upper body sits across the screen (0 = left edge, 0.5 = middle)
-double g_max_turn = 15.0 * 3.14159265358979323846 / 180.0;   // most the view may turn away from the mouse (rad)
 double g_blend_ms = 250.0;      // time to move between the normal and the aiming camera
 double g_blend = 0.0;           // 0 = normal, 1 = aiming
 ULONGLONG g_last_ms = 0;
 double g_dt = 0.0;              // ms since the previous drawn frame (capped)
+gaze::Trail g_trail;            // where the close lens holds on to her
+gaze::Spring g_back;            // how far behind her it stands, in shares of gaze::near_: farther in the water and on a ledge
 double g_side_s = 0.0;          // sideways shift in use: shrinks at once near a wall, grows back smoothly
 bool g_side_init = false;
-double g_turn_s = 0.0;          // view turn in use (eased, so the aim never jumps)
 int g_view_off = 0;             // yaw of the drawn view minus the camera->target line, last frame (65536 = 360 degrees)
 volatile bool g_cross_want = false;   // read by the overlay thread
 volatile ULONGLONG g_cross_ms = 0;
@@ -106,7 +110,6 @@ ULONGLONG g_diag_ms = 0;
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kWallGap = 96.0;   // the aiming camera stays this far from walls on its right
 constexpr double kGrowMs = 300.0;   // time for the sideways shift to grow back to full after a wall
-constexpr double kTurnRate = 90.0 * kPi / 180.0 / 1000.0;   // how fast that view turn may change (rad per ms)
 constexpr double kKickMs = 140.0;  // a hit's view kick fades out over this long
 
 double clampd(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -130,7 +133,8 @@ double aim_blend() {
 // once they are drawn; with the Modern Controls drawing them starts the aiming camera anyway.
 double shoulder_blend() {
     double target = 1.0;
-    if (g_center_unarmed) {
+    if (gaze::close_) target = 0.0;          // the close lens does not turn away from her: it stands beside her
+    else if (g_center_unarmed) {
         target = tr1::armed() ? 1.0 : 0.0;   // drawing or ready, as aim_mode_now()
     }
     if (!g_arm_init) { g_arm = target; g_arm_init = true; }
@@ -141,7 +145,7 @@ double shoulder_blend() {
 }
 
 // On the motorbike; in the second game in its boat or on its skidoo.
-bool riding() { return eng::two() ? tr1::in_vehicle() : bike_riding(); }
+bool riding() { return (eng::two() || eng::three()) ? tr1::in_vehicle() : bike_riding(); }
 
 bool gate(int tx, int tz) {
     uint8_t* item = tr1::lara_item();
@@ -229,42 +233,16 @@ double wrap(double a) {
     return a;
 }
 
-// Yaw for a view pitched like the camera line (horizontal part hn, vertical part uy, no roll) that shows the point
-// at d (from the camera) at -sign*tan_a across the screen (in tan units: 0 = centre, +-tan_w = the edges). The
-// screen x of a point is (d.R)/(d.F) with F = (sin(yaw) hn, uy, cos(yaw) hn) and R = (cos(yaw), 0, -sin(yaw)); with
-// th = (yaw of d) - yaw that is  rho sin(th) = -sign tan_a (hn rho cos(th) + uy dy). Of the two solutions the one
-// in front of the camera and nearest `hint` is used; `hint` is also the answer when there is none.
-double frame_yaw(const double d[3], double hn, double uy, double tan_a, double hint) {
-    const double rho = std::sqrt(d[0] * d[0] + d[2] * d[2]);
-    if (rho < 1.0) return hint;
-    const double phi = std::atan2(d[0], d[2]);
-    const double A = rho, B = g_sign * tan_a * hn * rho, C = -g_sign * tan_a * uy * d[1];
-    const double M = std::sqrt(A * A + B * B);
-    if (std::fabs(C) > M) return hint;
-    const double beta = std::atan2(B, A), r = std::asin(C / M);
-    const double cands[2] = {r - beta, kPi - r - beta};
-    double best = hint, best_err = 1e9;
-    for (double th : cands) {
-        th = wrap(th);
-        if (std::cos(th) <= 0.0) continue;   // behind the camera
-        const double yaw = wrap(phi - th);
-        const double err = std::fabs(wrap(yaw - hint));
-        if (err < best_err) { best_err = err; best = yaw; }
-    }
-    return best;
-}
-
-// One log line when aiming starts and whenever the framing changes noticeably (cramped side, turned view).
-void diag_aim(double screen_x, double tan_w, double back, double side, double want, double lift, double turn) {
-    const int key = static_cast<int>(side / 40.0) * 10000 + static_cast<int>(back / 40.0) * 100 +
-                    static_cast<int>(std::fabs(turn) * 180.0 / kPi / 3.0);
+// One log line when aiming starts and whenever the framing changes noticeably (cramped side).
+void diag_aim(double screen_x, double tan_w, double back, double side, double want, double lift) {
+    const int key = static_cast<int>(side / 40.0) * 10000 + static_cast<int>(back / 40.0) * 100;
     const ULONGLONG now = GetTickCount64();
     if (key == g_diag_key || (g_diag_key != -1 && now - g_diag_ms < 500)) return;
     g_diag_key = key;
     g_diag_ms = now;
     log("camera: aiming view: her upper body at %.2f of the screen width (view %.0f deg across); camera %.0f back, "
-        "%.0f right (wanted %.0f), %.0f up, view turned %.1f deg",
-        screen_x, 2.0 * std::atan(tan_w) * 180.0 / kPi, back, side, want, -lift, turn * 180.0 / kPi);
+        "%.0f right (wanted %.0f), %.0f up",
+        screen_x, 2.0 * std::atan(tan_w) * 180.0 / kPi, back, side, want, -lift);
 }
 
 void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
@@ -272,10 +250,23 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
     g_view_off = 0;
     g_cross_want = false;
     g_ray_valid = false;
-    if (b <= 0.0) { g_side_init = false; g_diag_key = -1; }
+    if (b <= 0.0) { if (!gaze::close_) g_side_init = false; g_diag_key = -1; }
     if (!gate(tx, tz)) return;
-    const double cx = x, cy = y, cz = z;      // engine camera
-    const double gx = tx, gy = ty, gz = tz;   // engine camera target (her upper body)
+    // The close lens (gaze.h) holds on to a point that comes after her: when she takes off she leaves it by a hand's breadth or two, when she
+    // stops it settles. It only moves the picture, it never turns it.
+    static int32_t g_tick_seen = 0;
+    const int32_t clock = *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_TIMER);
+    const double ticks = clampd(double(clock) - g_tick_seen, 0.0, 4.0) / 30.0;   // the picture's points are the ticks': a real clock would tremble
+    g_tick_seen = clock;
+    double sx_ = 0, sy_ = 0, sz_ = 0;
+    if (gaze::close_ && !riding()) {
+        const double at[3] = {double(tx), double(ty), double(tz)}; double to[3];
+        g_trail.step(at, (.10 * gaze::weight_ * .01 + .02) * (1 - .65 * b), 118 - 60 * b, ticks, to);
+        const double moved[3] = {x + to[0] - at[0], y + to[1] - at[1], z + to[2] - at[2]};
+        if (open_space(moved[0], moved[1], moved[2], 16)) sx_ = to[0] - at[0], sy_ = to[1] - at[1], sz_ = to[2] - at[2];
+    } else g_trail.on = false;
+    const double cx = x + sx_, cy = y + sy_, cz = z + sz_;      // engine camera
+    const double gx = tx + sx_, gy = ty + sy_, gz = tz + sz_;   // engine camera target (her upper body)
 
     // Normal modern camera: pulled in, look-at shifted to the right (with center_unarmed only while armed).
     // On the motorbike it stays back where bike.cpp wants it: the bike has to be in the picture, and the road.
@@ -297,15 +288,23 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
     }
     double fx = nx, fy = ny, fz = nz, fl_x = lx, fl_y = ly, fl_z = lz;
     // Look over the upper deck without lifting the chase view through a ceiling.
-    if(!eng::two() && street::state().ready && street::state().model==138 && b<=0.0){
+    if(!eng::two() && !eng::three() && street::state().ready && street::state().model==138 && b<=0.0){
         const double start[3]={fx,fy,fz},up[3]={0,-1520,0};
         const double raise=clear_fraction(start,up)*ride;
         fy-=1520*raise;
         fl_y-=935*raise;
     }   // final camera and look-at
 
-    if (b > 0.0) {
-        // Aiming: over the shoulder, looking parallel to the engine's camera line.
+    // Walking about the same lens stands close behind her shoulder, she a little left of the middle, and looks where the mouse looks.
+    const double beside = gaze::close_ ? std::fmax(b, 1.0 - ride) : b;
+    if (beside > 0.0) {
+        // Over the shoulder, looking parallel to the engine's camera line. With a gun in her hand (b) as [aimmode] says.
+        const uint8_t* const her = tr1::lara_item(); const uint8_t* const info = tr1::lara_info();
+        const int state = her ? *reinterpret_cast<const int16_t*>(her + tr1::ITEM_STATE) : 2, water = her ? *reinterpret_cast<const int16_t*>(info + tr1::INFO_WATER_STATUS) : 0;
+        const bool hangs = state == 10 || state == 30 || state == 31 || (state >= 56 && state <= 61);
+        const double far_ = g_back.step(water == 1 || water == 2 ? 1.42 : hangs ? 1.32 : her && (*reinterpret_cast<const uint16_t*>(her + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) ? 1.10 : double(gaze::farther), 5.5, ticks);
+        const auto mix = [b](double walk, double aim) { return walk + (aim - walk) * b; };
+        const double t_back = mix(gaze::near_ * far_, g_aim_back), t_min = mix(230.0, g_aim_back_min), t_side = mix(420.0, g_aim_side), t_up = mix(46.0, g_aim_up), t_place = mix(gaze::place_ * .01, g_screen_x);
         double ux = gx - cx, uy = gy - cy, uz = gz - cz;
         const double len = std::sqrt(ux * ux + uy * uy + uz * uz);
         const double h = std::sqrt(ux * ux + uz * uz);
@@ -314,18 +313,18 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
             const double hn = h / len;                                   // its horizontal part
             const double rx = uz / hn * g_sign, rz = -ux / hn * g_sign;  // horizontal unit vector to the right
             const double tan_w = tan_half_width();
-            const double tan_a = std::fmax(0.0, (1.0 - 2.0 * g_screen_x) * tan_w);   // her angle off the centre
-            const double back_max = std::fmin(g_aim_back, len * 0.9);
-            const double back_min = std::fmin(g_aim_back_min, back_max);
+            const double tan_a = std::fmax(0.0, (1.0 - 2.0 * t_place) * tan_w);   // her angle off the centre
+            const double back_max = std::fmin(t_back, len * 0.9);
+            const double back_min = std::fmin(t_min, back_max);
             double p[3] = {gx - ux * back_max, gy - uy * back_max, gz - uz * back_max};   // on the camera line
-            const double up[3] = {0.0, -g_aim_up, 0.0};                                   // engine y grows downward
+            const double up[3] = {0.0, -t_up, 0.0};                                   // engine y grows downward
             const double lift = up[1] * clear_fraction(p, up);
             p[1] += lift;
             // Looking parallel to the line from p, her upper body shows at side/depth across the screen, where depth
             // = back - lift*uy (the lift moves the camera along the view too when the line slopes).
             const double e = -lift * uy;
             const double depth_max = back_max + e;
-            const double want = std::fmin(g_aim_side, depth_max * tan_a);   // the shift that gives the framing
+            const double want = std::fmin(t_side, depth_max * tan_a);   // the shift that gives the framing
             const double ratio = depth_max > 1.0 ? want / depth_max : 0.0;  // side/depth that keeps it
             double avail = clear_side(p, rx, rz, want);
             if (avail < want && ratio > 0.0) {
@@ -335,33 +334,29 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
                 avail = clear_side(q, rx, rz, std::fmin(want, (b2 + e) * ratio));
             }
             const bool first = !g_side_init;   // first aiming frame: no easing
-            if (first || avail < g_side_s) g_side_s = avail;   // a wall: at once
+            if (first || (avail < g_side_s && b > 0.5)) g_side_s = avail;   // a wall: at once
+            else if (avail < g_side_s) g_side_s = std::fmax(avail, std::fmin(g_side_s - 1500.0 * g_dt * .001, avail + kWallGap * .6));   // on a walk within a few pictures: the gap is there for that
             else g_side_s = std::fmin(avail, g_side_s + want * g_dt / kGrowMs);
             g_side_init = true;
-            const double back = ratio > 0.0 ? clampd(g_side_s / ratio - e, back_min, back_max) : back_max;
+            // Where there is no room beside her the lens rises instead and looks over her shoulder, and needs its distance for that. The view
+            // itself stays parallel to the camera line, exactly where the mouse points: nothing here ever turns it.
+            const double short_ = want > 1.0 ? 1.0 - clampd(g_side_s / want, 0.0, 1.0) : 0.0;
+            const double back = ratio > 0.0 ? std::fmax(clampd(g_side_s / ratio - e, back_min, back_max), back_max * short_) : back_max;
             p[0] = gx - ux * back + rx * g_side_s;
             p[1] = gy - uy * back + lift;
             p[2] = gz - uz * back + rz * g_side_s;
-            // Turn the view for whatever framing the shift could not give (very tight spots, or `side` set small).
-            // In the open this is 0: the view stays parallel to the camera line, i.e. exactly where the mouse points.
-            const double line_yaw = yaw_of(ux, uz);
+            if (short_ > 0.0) { const double more[3] = {0.0, -170.0 * short_, 0.0}; p[1] += more[1] * clear_fraction(p, more); }
+            const double yaw = yaw_of(ux, uz);
             const double dg[3] = {gx - p[0], gy - p[1], gz - p[2]};
-            // Capped at max_turn (past that she slides toward the middle instead) and eased.
-            const double turn_want = clampd(wrap(frame_yaw(dg, hn, uy, tan_a, line_yaw) - line_yaw), -g_max_turn,
-                                            g_max_turn);
-            if (first) g_turn_s = turn_want;
-            else g_turn_s += clampd(turn_want - g_turn_s, -kTurnRate * g_dt, kTurnRate * g_dt);
-            const double turn = g_turn_s;
-            const double yaw = line_yaw + turn;
             const double vx = std::sin(yaw) * hn, vz = std::cos(yaw) * hn;
             const double ax = p[0] + vx * 1024.0, ay = p[1] + uy * 1024.0, az = p[2] + vz * 1024.0;
-            fx += (p[0] - fx) * b; fy += (p[1] - fy) * b; fz += (p[2] - fz) * b;
-            fl_x += (ax - fl_x) * b; fl_y += (ay - fl_y) * b; fl_z += (az - fl_z) * b;
+            fx += (p[0] - fx) * beside; fy += (p[1] - fy) * beside; fz += (p[2] - fz) * beside;
+            fl_x += (ax - fl_x) * beside; fl_y += (ay - fl_y) * beside; fl_z += (az - fl_z) * beside;
             if (b >= 1.0) {
                 const double dr = dg[0] * std::cos(yaw) - dg[2] * std::sin(yaw);
                 const double df = (dg[0] * std::sin(yaw) + dg[2] * std::cos(yaw)) * hn + dg[1] * uy;
                 const double sx = df > 1.0 ? 0.5 + 0.5 * dr / df / tan_w : 0.5;
-                diag_aim(sx, tan_w, back, g_side_s, want, lift, turn);
+                diag_aim(sx, tan_w, back, g_side_s, want, lift);
             }
         }
     }
@@ -391,6 +386,8 @@ void transform(int& x, int& y, int& z, int& tx, int& ty, int& tz) {
         g_ray_d[0] = rx / rl; g_ray_d[1] = ry / rl; g_ray_d[2] = rz / rl;
         g_ray_valid = true;
     }
+
+    if (rl > 1.0) gaze::sight = float(std::atan2(-ry, std::sqrt(rx * rx + rz * rz)));
 
     // Hit kick (hitfx): the drawn view jolts, then settles. Only what is drawn moves; the aim ray and her facing
     // above come from the steady view.
@@ -708,6 +705,10 @@ void road_eye(int x, int& y, int z, int ground) {
 }
 
 void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int roll) {
+    if (eng::three() && !eng::active_three()) {
+        g_orig_lookat.third(x, y, z, tx, ty, tz, roll);
+        return;
+    }
     // A cut scene's camera is the scene's own. Neither game says so in the camera's type (it stays at "chase"), but their loops
     // ask from a place of their own.
     if (eng::offset_of(reinterpret_cast<uintptr_t>(_ReturnAddress())) == tr1::RVA_SCENE_LOOKAT_RET.rva()) {
@@ -721,11 +722,11 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
         return;
     }
     const int engine_eye[] = {x, y, z};
-    const bool first_game = !eng::two();   // Home, its town, the talks, the editor: only there
+    const bool first_game = !eng::two() && !eng::three();   // Home, its town, the talks, the editor: only there
     const double pivot[3] = {double(tx), double(ty), double(tz)}; // before the shoulder transform shifts the target
     // A reset may come from a reload, outside LookAt. Resolve the next ordinary view's room afresh instead of
     // leaving the last orbit's room attached to the engine's chase position.
-    if (g_look_room_changed && !g_look_on) {
+    if (!eng::three() && g_look_room_changed && !g_look_on) {
         __try {
             uint8_t* lara = tr1::lara_item();
             if (lara) {
@@ -749,11 +750,17 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
             log("camera: access violation while reading game memory; disabling");
         }
     }
+    if (eng::three()) {
+        // The native mouse orbit feeds transform. No Home look, vehicle, line or editor camera.
+        g_render_eye[0] = x, g_render_eye[1] = y, g_render_eye[2] = z;
+        g_orig_lookat.third(x, y, z, tx, ty, tz, roll);
+        return;
+    }
     bool looking = false;
     __try { looking = look_view(x, y, z, tx, ty, tz, pivot); }
     __except (EXCEPTION_EXECUTE_HANDLER) { camera_look_reset(); }
     const bool editor_cam = first_game && editor_camera(&x, &y, &z, &tx, &ty, &tz);   // (the editor's free camera over all)
-    const bool quest_cam = editor_cam || (first_game && (film_home::camera(&x, &y, &z, &tx, &ty, &tz) || machines::eye(&x, &y, &z, &tx, &ty, &tz) || city::rooms_camera(&x, &y, &z, &tx, &ty, &tz) || city::bus_camera(&x, &y, &z, &tx, &ty, &tz) || quest_camera(&x, &y, &z, &tx, &ty, &tz)));
+    const bool quest_cam = editor_cam || (first_game && (film_home::camera(&x, &y, &z, &tx, &ty, &tz) || machines::eye(&x, &y, &z, &tx, &ty, &tz) || city::rooms_camera(&x, &y, &z, &tx, &ty, &tz) || city::bus_camera(&x, &y, &z, &tx, &ty, &tz) || quest_camera(&x, &y, &z, &tx, &ty, &tz) || city::playground::camera(x, y, z, tx, ty, tz)));
     const bool test_cam  = first_game && !editor_cam && apply_test_orbit_camera(&x, &y, &z, &tx, &ty, &tz);
     if (quest_cam || looking || test_cam) {   // a talk's or test orbit camera over the free look
         g_view_off = 0;
@@ -829,6 +836,12 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
             }
         }
     }
+    if (first_game && !editor_active() && !quest_cam && !test_cam) {
+        city::eye(pivot, x, y, z, tx, ty, tz);
+        if(!looking && *reinterpret_cast<int32_t*>(g_base+tr1::RVA_LEVEL_NUMBER)==0)door::clearance(x,y,z,tx,ty,tz); // DAGGER door
+        if (g_ray_valid) { g_ray_o[0] = x; g_ray_o[1] = y; g_ray_o[2] = z; }      // the shot leaves from where the crosshair is seen from
+    }
+    if (!quest_cam && !test_cam && hook::link().camera) hook::link().camera(x,y,z,tx,ty,tz);
     if (testctl::camera_samples().load(std::memory_order_relaxed) > 0) {
         --testctl::camera_samples();
         const uint8_t* item = tr1::lara_item();
@@ -847,7 +860,6 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
                 int(quest_cam || looking || test_cam));
         }
     }
-    if (first_game && !editor_active() && !quest_cam && !test_cam) city::eye(tx, ty, tz, x, y, z);
     g_render_eye[0]=x;
     g_render_eye[1]=y;
     g_render_eye[2]=z;
@@ -876,6 +888,7 @@ double cfg_double(const wchar_t* key, const wchar_t* def, const wchar_t* section
 }
 
 bool camera_init() {
+    gaze::init();
     if (!cfg_int(L"camera", L"enabled", 1)) return false;
     g_dist = cfg_double(L"distance", L"0.65");
     g_shoulder = cfg_double(L"shoulder", L"0.18");
@@ -889,7 +902,6 @@ bool camera_init() {
     g_aim_side = clampd(cfg_double(L"side", L"260", L"aimmode"), 0.0, 800.0);
     g_aim_up = clampd(cfg_double(L"up", L"64", L"aimmode"), -300.0, 400.0);
     g_screen_x = clampd(cfg_double(L"screen_x", L"0.22", L"aimmode"), 0.05, 0.5);
-    g_max_turn = clampd(cfg_double(L"max_turn", L"15", L"aimmode"), 0.0, 45.0) * kPi / 180.0;
     g_blend_ms = clampd(cfg_double(L"blend_ms", L"250", L"aimmode"), 0.0, 2000.0);
     g_center_unarmed = cfg_int(L"camera", L"center_unarmed", 1) != 0;
     g_chase.valid = false;
@@ -911,14 +923,16 @@ bool camera_init() {
         tr1::RVA_LOOKAT.one, g_dist, g_shoulder, g_center_unarmed ? " (weapons out only)" : "", g_height, side,
         (int)camera_mod.on);
     log("camera: aiming over the shoulder: her upper body at %.2f of the screen width; back %.0f (min %.0f), side up "
-        "to %.0f, up %.0f, view turn up to %.0f deg near walls, blend %.0f ms", g_screen_x, g_aim_back, g_aim_back_min,
-        g_aim_side, g_aim_up, g_max_turn * 180.0 / kPi, g_blend_ms);
+        "to %.0f, up %.0f, blend %.0f ms", g_screen_x, g_aim_back, g_aim_back_min,
+        g_aim_side, g_aim_up, g_blend_ms);
     return true;
 }
 
 }  // namespace
 
 int aim_view_offset() { return g_view_off; }
+bool camera_at_shoulder() { return g_blend > 0.0; }
+bool camera_look_on() { return g_look_on; }
 bool camera_hook_install() { return lookat_install(); }
 
 void camera_look_pre() {
@@ -1040,6 +1054,6 @@ bool aim_ray(double origin[3], double dir[3]) {
     return true;
 }
 
-Mod camera_mod = {"camera", "Modern Camera (close, over-shoulder)", camera_init, nullptr, nullptr, nullptr, false, false, BOTH_GAMES};
+Mod camera_mod = {"camera", "Modern Camera (close, over-shoulder)", camera_init, nullptr, gaze::after, nullptr, false, false, BOTH_GAMES, true};
 
 }  // namespace trmod

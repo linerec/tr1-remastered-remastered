@@ -181,7 +181,7 @@ def parts(name, lod=0):
         for s, side in ((1, 'left'), (-1, 'right')):
             q = Mesh().add(w, turn=0 if s > 0 else 180)
             if twin > 1:
-                q.add(w, (-s*T*1.1*MM, 0, 0), 0 if s > 0 else 180)
+                q.add(carbody.inner_twin(R, T) if lod == 0 else w, (-s*T*1.1*MM, 0, 0), 0 if s > 0 else 180)
             out[f'wheel_{i}_{side}'] = (q, (s*(wide-T/2)*MM, R*MM, z*MM), (1, 0, 0), 0.)
     return out
 

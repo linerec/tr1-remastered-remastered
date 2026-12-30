@@ -25,9 +25,10 @@ namespace quest {
 // One condition: a flag, an item Lara carries, a talk already played, a chapter of the three games she has really
 // finished (city_fame.h, by its name), or how things are just now ("is rain", "is hour 21..28"). neg: "!" in front.
 struct Cond {
-    enum Kind { kFlag, kHas, kSeen, kFinished, kIs } kind = kFlag;
+    enum Kind { kFlag, kHas, kSeen, kFinished, kIs, kOwns, kMoney } kind = kFlag;
     bool neg = false;
     std::string arg;
+    int count=1; // JOY account
 };
 
 // One thing a talk does when its lines are over (`do =` lines, in order). They run one after another; wait and fade
@@ -39,7 +40,8 @@ struct Action {
         kSound, kLook, kChapter, kCue, kStopSound,
         kJourney,                 // to a stage no hall leads to: greece, egypt, island, home
         kPut,                     // she is set down in another place, whatever room it is in: x z y facing
-        kBefriend, kPay,          // somebody of the town thinks better of her for good; pounds into her purse
+        kBefriend, kPay, kBuy,          // somebody of the town thinks better of her for good; pounds into her purse
+        kRecord,                  // a region is behind her: into the book of regions, and its line on the screen (region_book.h)
         kCar,                     // a stalled [car] of the script: tries (it does not catch), starts, goes
         kFilm                     // the film of ours that is due at this place (film_hook.h); if none is shown, the rest of the talk is left out
     } kind = kSet;
@@ -378,7 +380,10 @@ struct Walk {
     int level = -1;
     std::vector<Cond> when;
     std::vector<double> way;                  // x z x z .. in blocks
-    double waits = 9;                         // metres
+    double waits = 9;                         // metres, 0: goes on alone
+    bool hurry = false, glass = false;
+    std::string hurry_when;
+    double pause = 0, facing = 0;             // seconds, degrees at the last point
 };
 // Something that may go wrong, or only takes its time, while the conditions hold. It sets the flag when it is over, and
 // begins anew when they hold again.
@@ -391,6 +396,8 @@ struct Strain {
     int knocks = 0;                           // after so many hard knocks of her car, or falls of her own
     std::string seer;                         // when this npc sees her
     double metres = 14;                       // and how far he sees
+    bool lit = false;
+    std::vector<std::string> windows, shade;  // zones of extra light and cover
 };
 // A vehicle of the town that stands ready for her while the conditions hold: for an errand, or because it is hers.
 struct Wheels {
@@ -410,7 +417,7 @@ struct Prop {
     bool has_y = false;
     int y = 0;
     uint32_t tint = 0xFFFFFF;
-    double light = 0, power = 0;             // a lamp: how far its flame shines, metres, and how brightly
+    double light = 0, power = 0, lift = 130; // a lamp: how far its flame shines, metres, how brightly, how high over its foot
     std::vector<Cond> when;
 };
 // A room of Kingsmere in which scenes play: Lara's place at its table, whatever way the house stands.
@@ -486,6 +493,7 @@ std::wstring talk_prompt(const Script& s, const std::wstring& name);
 struct Journeys {
     std::atomic<bool (*)(const char* where)> go{nullptr};
     std::atomic<bool> home{false};                // she is in a stage she came to that way, and can go back
+    std::atomic<std::wstring (*)(const char* region, bool ko)> book{nullptr};      // do = record <region>: what the note says
 };
 inline Journeys& journeys() { static Journeys j; return j; }
 
@@ -498,12 +506,14 @@ struct World {
     virtual bool flag(const std::string& name) const = 0;
     virtual bool has(int object) const = 0;
     virtual bool seen(const std::string& talk) const = 0;
+    virtual int owns(const std::string&) const { return 0; } // JOY account
+    virtual int money() const { return -1; }
     virtual bool finished(int chapter) const { (void)chapter; return false; }
     virtual bool is(const std::string& what) const { (void)what; return false; }     // town_people.inl; the words are known_state()'s
 };
 // "rain", "driving van", "hour 21..28": whether that can be asked, and what it is made of.
 struct State {
-    enum What { Unknown, Night, Rain, Snow, Fog, Driving, Still, Lamps, Swimming, Wet, Hour, Dates, Days, Radio, Room, Near, With, Told } what = Unknown;
+    enum What { Unknown, Night, Rain, Snow, Fog, Driving, Still, Lamps, Swimming, Wet, Hour, Dates, Days, Radio, Room, Near, With, Told, Riding } what = Unknown;
     double from = 0, to = 0;                  // hours, days of the year, metres (from)
     unsigned days = 0;                        // as Occasion::days
     std::string who;                          // a car, a station, a room, an npc, a word of the exchange
@@ -550,7 +560,11 @@ struct QuestUi {
         enum { mostChoices=9 };                 // mode 4, a talk: what she can say, under what was said to her
         wchar_t choice[mostChoices][80]{};
         int choices=0;
+        int writes=0;                           // mode 4: ticks his answer has been in the making, 0: nothing is
+        wchar_t working[64]{};                  // and the words for that
     } town;
+    wchar_t street[96] = L"";
+    bool street_reply=false;
     wchar_t resident[48] = L"", ambient[192] = L""; // optional, non-blocking street subtitle
     // The Home companion, for the small mark in the corner: 0 none, 1 built-in lines, 2 AI connected, 3 AI answering.
     int ai = 0, ai_show = 0;       // ai_show: [residents] ai_indicator (0 off, 1 dot, 2 dot and label)
@@ -563,6 +577,7 @@ struct QuestUi {
     bool complete = false;         // the line is shown whole (a press)
     int cps = 45;                  // typewriter characters a second (0: at once)
     bool more = false;             // another line follows
+    wchar_t counter[96] = L""; // JOY account
     wchar_t prompt[96] = L"";      // in reach of something: "Talk to Winston"
     int beat = -1, beat_end = 0;    // optional rhythm strip under the combat prompt
     uint32_t beat_windows = 0;

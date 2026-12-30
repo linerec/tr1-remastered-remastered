@@ -221,6 +221,7 @@ void impact(int slot,reaction::Zone part,float dx,float dz,float x,float z) {
     const int id=int(w.id);
     if (t.world.book->age(id)<18 || part==reaction::Miss) return;
     const bool zombie=e.g.hostile(id);
+    if (!zombie && !hooks().killing.load(std::memory_order_relaxed)) return;
     if(wounds.empty()) wounds.resize(t.world.book->citizens());
     if(w.id>=wounds.size()) return;
     t.folk->injury=&mobility;
@@ -240,9 +241,9 @@ void impact(int slot,reaction::Zone part,float dx,float dz,float x,float z) {
         effect(t.world.book->woman(w.id)?(down?"rw_fdown":"rw_fpain"):(down?"rw_down":"rw_pain"),"hit_cloth",w,.61f,.89f+.035f*(id%6));
     } else {
         e.exact=0;
-        t.folk->alarm(w.now.x,w.now.z,10*kM);
+        // Let the witnesses choose who runs and who can come back to help.
         if(critical || (second && (part==reaction::Chest || part==reaction::Belly))) {
-            if(falls(slot,1,x,z)) a={};
+            if(impact_at(slot,1,x,z)) a={}; // BODY
         }
     }
     sound(critical?"hit_post":"hit_cloth",w.now.x,w.now.y,w.now.z,.46f);
@@ -287,14 +288,6 @@ void fire(const Her& h,float x,float y,float z,float dx,float dy,float dz) {
     reaction::Zone part;
     const int slot=ahead(x,y,z,dx,dy,dz,best,part);
     if(slot>=0) impact(slot,part,dx,dz,h.x,h.z);
-}
-void shoot(const Her& h) {
-    if (t.now.room >= 0) return;
-    double o[3]={},v[3]={};
-    const bool aimed = aim_ray(o,v);
-    float x = h.x, y=h.y+1.3f*kM, z=h.z, dx=std::sin(h.yaw), dy=0, dz=std::cos(h.yaw);
-    if (aimed) { x=float(o[0])-city::kX*1024; y=2560-float(o[1]); z=float(o[2])-city::kZ*1024; dx=float(v[0]); dy=-float(v[1]); dz=float(v[2]); }
-    fire(h,x,y,z,dx,dy,dz);
 }
 bool dress(const walkers::Walker& w, city::PersonState& s) {
     const auto& a=injury(w.id);
@@ -668,15 +661,15 @@ void test(std::istringstream& in) {
     if (!cfg_testing() || !t.folk) return;
     std::string cmd; in>>cmd;
     if (cmd=="reset") {
-        contactpose::channel(0,true).set();
-        contactpose::channel(1,true).set();
+        contactpose::channel(0,contactpose::Trial).set();
+        contactpose::channel(1,contactpose::Trial).set();
         reset();
     }
     if(cmd=="hand") {
         std::string side,name; float phase=0; int attached=1;
         if(in>>side>>name>>phase && (side=="right" || side=="left")){
             in>>attached;
-            contactpose::channel(side=="right",true).set({contactpose::id(name.c_str()),phase,attached!=0});
+            contactpose::channel(side=="right",contactpose::Trial).set({contactpose::id(name.c_str()),phase,attached!=0});
         }
     }
     if (cmd=="start") start(true);

@@ -156,7 +156,8 @@ path bud 0 0 0 36
 act bud open
 shine bud 3 > 1.4
 path her 0 0 .35 .1 180
-act her film_rise at 2200
+act her film_rise at 2100 speed 0
+act her film_rise at 2200 blend 0
 hide her
 show her 2100
 flatten people 07060b .93

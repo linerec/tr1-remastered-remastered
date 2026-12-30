@@ -44,12 +44,14 @@ struct Tuning {
     float side = 9.5f;                         // the most side force, units a tick squared
     float lean_g = 11.0f, lean_max = 0.68f;    // the lean for a side force, and its limit (39 degrees)
     float climb = 280, drop = 2600;            // a step it rides up (TR's step is 256), a fall it will not take
+    float tyre = 0;                    // town machines: roll a round tyre over a kerb
     float gravity = 6.0f, stick = 52;          // a tick squared; how far the ground may drop away and be followed
 };
 
 struct State {
     float x = 0, z = 0, yaw = 0;
     float axle = kAxle;
+    float reach = 0;                   // horizontal projection of axle on a steep ramp
     float yf = 0, yr = 0;             // the heights of the two axles' contact points
     float vf = 0, vr = 0;             // and their vertical speeds
     bool gf = true, gr = true;        // on the ground
@@ -74,6 +76,8 @@ struct State {
 
 // Puts it down at rest. The heights come from the world.
 void place(State& s, World& w, float x, float y, float z, float yaw, float axle = kAxle);
+Ground wheel(World& w, const State& s, const Tuning& t, bool front);
+void resettle(State& s, World& w, const Tuning& t);
 // One tick of riding. idle_lean: what it leans to standing still (her foot is down).
 void step(State& s, const Input& in, World& w, const Tuning& t, float idle_lean);
 // The controls for coming to a stand, whichever way it rolls (the brake alone, held at a stand, walks it back).

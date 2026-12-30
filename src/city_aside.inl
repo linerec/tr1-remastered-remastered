@@ -2,7 +2,7 @@
 // name down. Shown as any line overheard in the street is. Inside quest.cpp, after city_talk.inl; simulation thread only.
 // Who, when and with what gesture is city_mind_play's business; here it only waits until nothing else has the stage.
 namespace cityAside {
-struct State { uint32_t who=~0u; std::wstring text; int now=0,from=0,until=0; bool car=false; };           // car: of her open car, called after it
+struct State { uint32_t who=~0u; std::wstring text; int now=0,from=0,until=0; bool car=false, street=false; };           // car: of her open car, called after it
 State s;
 void drop(){
     if(s.who==~0u)return;
@@ -38,9 +38,9 @@ void tick(uint8_t* lara,bool calm,bool free){
         c.citizen=who;
         return city::life_whereabouts(c) && std::hypot(c.x-a.x,c.z-a.z)<reach && std::fabs(c.y-a.y)<900;
     };
-    if(s.who!=~0u && (!(free || (rides && s.car)) || s.now>=s.until || !near_(s.who,17000)))drop();
+    if(s.who!=~0u && (s.street ? (!calm || s.now>=s.until) : (!(free || (rides && s.car)) || s.now>=s.until || !near_(s.who,17000))))drop();
     mindplay::Said said;
-    const bool own=free && mindplay::says(said) && near_(said.who,said.loud?17000.f:3300.f);
+    const bool own=calm && mindplay::says(said) && (said.description || (free && near_(said.who,said.loud?17000.f:3300.f)));
     // THOUGHT: or they have touched in passing (city::life_touched). It is taken off in any case: a late "sorry" is none.
     uint32_t bumped=~0u;
     std::wstring words;
@@ -58,14 +58,30 @@ void tick(uint8_t* lara,bool calm,bool free){
     // His own second sentence may take the place of the first; into anybody else's he does not break.
     const bool mine=s.who==said.who && s.now>s.from+75;
     if(!mine && !said.first && (cityTalk::busy() || g_ui.ambient[0] || g_ui.town.mode))return;
-    const auto whole=cityTalk::label(said.who);                  // his name only if she knows it
+    const auto whole=said.description?std::wstring(said.description):cityTalk::label(said.who);                  // his name only if she knows it
     s.who=said.who;
-    s.car=of_car;
+    s.car=of_car;s.street=said.description!=nullptr;
     s.from=s.now;
     s.until=s.now+75+int(said.text.size())*(cityTalk::korean()?4:2);
     set_wstr(g_ui.resident,48,whole);
     set_wstr(g_ui.ambient,192,said.text);
     s.text=g_ui.ambient;
+    if(s.street){
+        s.until=s.now+40+int(said.english?wcslen(said.english):0);
+#ifdef QUEST_SPEECH
+        char bytes[512];
+        if(said.voice && WideCharToMultiByte(CP_UTF8,0,said.english,-1,bytes,sizeof bytes,nullptr,nullptr)){
+            const auto key=speech::key(said.voice,bytes);
+            const int ms=speech::length_ms(key);
+            city::Chat c{};c.citizen=said.who;
+            if(ms>0 && city::life_whereabouts(c)){
+                const float at[]={c.x,c.y-640.f,c.z};
+                speech::say(key,at,speech::Face);
+                s.until=(std::max)(s.until,s.now+(ms*30+999)/1000+5);
+            }
+        }
+#endif
+    } else if(own)s.until=(std::max)(s.until,s.now+cityTalk::train_voice(said.who,s.text));
     ui_dirty();
     if(own)mindplay::said(float(s.until-s.now)/30.f);
     if(cfg_testing())log("city: k%05u says to her: %u letters",said.who,unsigned(said.text.size()));

@@ -6,22 +6,23 @@
 #include <cstring>
 namespace trmod { namespace card {
 enum Part : int { None, Lists, ShadowNear, ShadowMid, ShadowFar, Depth, Plain, Windows, Special, Leaves, Moving, Fronts, People, Hair, Panes, Loose, Rooms, Glass, Year,
-                  Machines, SkyCopy, SceneCopy, Occlusion, Fill, Bloom, Smooth, Finish, Froxels, Sea, Country, Sheet, Overlay, Overhead, Parts };
+                  Machines, SkyCopy, SceneCopy, Occlusion, Fill, Bloom, Smooth, Finish, Froxels, Sea, Country, Sheet, Overlay, Overhead, Bounce, Parts };
 inline const char* const kName[Parts] = {"the game and its rooms", "lists and poses", "shadow near", "shadow mid", "shadow far", "depth first", "plain", "windows", "special", "leaves", "moving", "far fronts",
     "people", "hair", "car windows", "loose", "rooms", "room glass", "year", "machines", "sky copy", "scene copy", "occlusion", "sky and haze", "bloom",
-    "edges", "last pass", "froxels", "sea", "country", "sheet", "overlay", "from above"};
+    "edges", "last pass", "froxels", "sea", "country", "sheet", "overlay", "from above", "bounced light"};
 inline void (*listener)(int) = nullptr;
 // For comparing on one spot ("trial N" on the test channel, "trials A B" in cityview); 0 is what players have.
 // 1: the city's old way, one program for everything and no depth beforehand; 2: the finish reads a copy of the picture, the sky behind it is as large as the picture;
 // 4: the governor keeps its hands off, as it must while one measures; 8: things vanish and change their mesh as near as at 1080 lines;
 // 16 32 48 64: as if the governor had taken one to four steps (cityview only); in the game 32: all of the country's ground, also behind her;
-// 64: the sea, whether any of it is in the picture or not.
+// 64: the sea, whether any of it is in the picture or not; 512: every point painted by itself (city_rate.inl); 256: Kingsmere without its bounced light and the finish that goes with it.
 inline std::atomic<int> trial{0};
 // "card N" on the test channel: the governor and Auto believe that a picture took the card N percent of what it did. A weaker card, on this one.
 inline std::atomic<int> percent{100};
 // "card N T": and as if Auto had chosen quality T for it (0 Lowest to 4 Ultra). Not kept in trr.ini; -1: nothing asked.
 inline std::atomic<int> tier{-1};
-inline void part(int p) { if (listener) listener(p); }
+inline void (*between)() = nullptr;             // whoever has something to see to between two passes (overlap.inl)
+inline void part(int p) { if (between) between(); if (listener) listener(p); }
 
 // A ring of four pictures' timestamps, read when they are there and never waited for.
 struct Clock {

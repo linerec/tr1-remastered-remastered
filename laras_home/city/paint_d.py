@@ -896,7 +896,7 @@ def _(p):
         if i in marks:
             p.d.line([(x+48, y), (x+53, y+6)], fill=(20, 40, 150), width=2)
             p.d.line([(x+53, y), (x+48, y+6)], fill=(20, 40, 150), width=2)
-    p.words('8 from 11 @ 1/2p', (150, 6, 202, 18), 'light', (40, 50, 46))
+    p.words('8 from 11 @ 2p', (150, 6, 202, 18), 'light', (40, 50, 46))
     p.words("H's numbers", (150, 18, 202, 30), 'hand', (20, 40, 150))
 
 

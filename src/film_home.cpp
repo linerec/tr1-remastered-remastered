@@ -1,4 +1,5 @@
 #include "film_home.h"
+#include "strip_link.h" // JOY strip
 
 #include <windows.h>
 #include <atomic>
@@ -48,8 +49,8 @@ void survey() {
 }   // namespace
 
 bool on() { return g_on.load(std::memory_order_relaxed); }
-float town_reach() { return on() ? 560.f : 420.f; }
-double open_reach() { return on() ? 96. : 40.; }
+float town_reach() { return on() || strip::flying ? 560.f : 420.f; /* JOY strip */ }
+double open_reach() { return on() || strip::flying ? 96. : 40.; /* JOY strip */ }
 float clear_air() { return on() ? clear(g_eye.load(std::memory_order_relaxed)) : 1.f; }
 
 const char* place() {

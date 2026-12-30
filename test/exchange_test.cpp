@@ -147,6 +147,8 @@ int main(int argc, char** argv) {
     {
         Exchange x; x.place_boxes(town()); put_time(x, 4, 1, 14); x.now.stamp();
         Payphone p; std::vector<Noise> n;
+        static int charged=0;
+        p.charge=[](int cost){charged+=cost;return true;};
         p.lift(x, 3);
         expect(!strcmp(p.display(), "10") && p.flashing() && p.call.tone() == Tone::Dial,
             "off the hook: 10 flashes, dial tone");
@@ -159,11 +161,13 @@ int main(int argc, char** argv) {
         expect(p.call.connected() && p.credit() <= 10, "answered: the smallest charge is gone", p.credit());
         run(x, p, 4); p.call.speak(); run(x, p, 20); expect(p.credit() < 10, "then it falls by the penny", p.credit());
         p.hang(x); expect(p.tray() == 2, "a started coin is not given back", p.tray());
+        expect(charged==20,"one started coin, charged once",charged);
         p.take(x); expect(x.purse() == purse + 2, "the tray empties into the purse", x.purse() - purse);
     }
     {
         Exchange x; x.place_boxes(town()); put_time(x, 4, 1, 14); x.give(C50, 5);
         Payphone p; p.lift(x, 3);
+        p.charge=[](int){expect(false,"a returned coin cannot cost money");return false;};
         int got = 0;
         for (int i = 0; i < 6 && got < 2; ++i) {
             const int c = p.credit();

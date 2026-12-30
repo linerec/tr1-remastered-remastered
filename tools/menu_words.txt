@@ -330,6 +330,117 @@ k 열기
 = GIVE
 e Take
 k 받기
+= Go to a place in Kingsmere
+k 킹스미어로 이동 (지하와 시내)
+= Places in Kingsmere
+k 킹스미어로 이동
+= On foot. The gates behind you open as well.
+k 걸어서만 이동합니다. 지나온 문도 함께 열립니다
+= Go
+k 이동
+= RESTART
+e Restart
+k 처음부터
+= Ways down
+k 지하로 들어가는 입구
+= High Street station, from the street
+k 하이 스트리트역 입구
+= Kingsmere Central, from the street
+k 킹스미어 중앙역 지하철 입구
+= South Side station, from the street
+k 남쪽 주택가역 입구
+= Seafront station, from the street
+k 바닷가역 입구
+= Ocean Terminal station, from the street
+k 오션 터미널역 입구
+= Docklands station, from the street
+k 도크랜즈역 입구
+= The underground
+k 지하철역 안
+= High Street, the platform
+k 하이 스트리트역 승강장
+= Kingsmere Central, the great hall
+k 중앙역 지하 대합실
+= Kingsmere Central, the deep platforms
+k 중앙역 깊은 승강장
+= South Side, the platforms
+k 남쪽 주택가역 승강장
+= Seafront, the platforms
+k 바닷가역 승강장
+= Ocean Terminal, the platforms
+k 오션 터미널역 승강장
+= Docklands, the platforms
+k 도크랜즈역 승강장
+= Between the stations, on foot
+k 역과 역 사이 터널 (걸어서)
+= Kingsmere Central to High Street, the tram bore
+k 중앙역 - 하이 스트리트역: 전차 터널
+= High Street to South Side, Market Bank
+k 하이 스트리트역 - 남쪽 주택가역: 시장 비탈
+= South Side to Seafront, Battery Road
+k 남쪽 주택가역 - 바닷가역: 기관차 측선
+= Seafront to Ocean Terminal, under the harbour
+k 바닷가역 - 오션 터미널역: 항구 아래
+= Ocean Terminal to Docklands, North Works
+k 오션 터미널역 - 도크랜즈역: 북쪽 공사장
+= The closed line
+k 폐쇄된 노선 (버려진 역)
+= The green door at the end of High Street
+k 입구: 하이 스트리트역 끝의 초록 문
+= The walk along the old track
+k 옛 선로 통로
+= I  Beacon Halt, shut in 1962
+k 1구역 비컨 간이역
+= I  The cable galleries
+k 1구역 케이블 통로
+= II  The carriage shed
+k 2구역 차량 기지
+= II  The inspection pits
+k 2구역 정비 갱도
+= III  The storm drain
+k 3구역 빗물 터널
+= The passage without light
+k 빛이 없는 통로
+= The waiting room
+k 대합실
+= IV  The bath house
+k 4구역 목욕탕
+= IV  The lift shaft
+k 4구역 승강기 수직갱
+= V  The buried river
+k 5구역 묻힌 강
+= V  The lock
+k 5구역 갑문
+= V  The deep shelter
+k 5구역 깊은 대피소
+= VI  The signal
+k 6구역 마지막 신호기
+= Begin the closed line again
+k 폐쇄된 노선을 처음부터 다시
+= The town
+k 시내
+= High Street
+k 하이 스트리트
+= Market Place
+k 장터와 십자가
+= The Minster
+k 대성당
+= Exchange Square
+k 거래소 광장
+= Queen's Park
+k 퀸스 공원
+= The seafront and the pier
+k 바닷가와 부두
+= The rides on the pier
+k 부두 놀이기구
+= The big wheel
+k 대관람차
+= The harbour and the Titanic
+k 항구와 타이타닉
+= Home
+k 라라의 집
+= The museum: grappling hook and lamp
+k 박물관: 갈고리와 램프
 = A37  /  Manor gate
 k A37, 저택 정문
 = A37  /  Beech Hollow
@@ -362,6 +473,8 @@ k 말리기
 k 비
 = Snow
 k 눈
+= Fog
+k 안개
 = Morning
 k 아침
 = Noon
@@ -723,9 +836,9 @@ k 물가의 돌은 들쭉날쭉한 선까지 젖어 짙고 번들거립니다. �
 = WEATHER AND TIME
 e Weather and time
 k 날씨와 시각
-= Rain wets the ground and fills pools that mirror the lamps and the sky; they dry again slowly. Snow falls and settles. Auto has the weather that day of 1997 had. It changes while you watch.
-e Auto has the weather of that day in 1997. Rain fills pools that dry slowly; snow settles.
-k 자동이면 1997년 그날의 날씨입니다. 비가 오면 웅덩이가 고였다 천천히 마르고, 눈은 쌓입니다.
+= Rain wets the ground and fills pools that mirror the lamps and the sky; they dry again slowly. Snow falls and settles. Fog lies in the streets of the town, and its high places look out over it. Auto has the weather that day of 1997 had: fog then comes of itself, out of a cold damp still night or in from the sea.
+e Auto has the weather of that day in 1997, its fog too. Rain fills pools that dry slowly; snow settles.
+k 자동이면 1997년 그날의 날씨입니다. 비가 오면 웅덩이가 고였다 천천히 마르고, 눈은 쌓입니다. 안개가 거리를 덮으면 높은 곳에서 안개 바다가 내려다보입니다.
 = Time of day
 k 시각
 = Auto lets the town's clock run (a day and a night of its own). The others hold the light at that hour: the sun, the dusk, the street lamps, the lit windows and the coast's sky follow.
@@ -1170,3 +1283,18 @@ k 라라의 집에서만 볼 수 있습니다. 집에서 두 발로 선 다음 �
 k 여기서는 안 됨
 = This graphics card cannot draw its set.
 k 이 그래픽 카드로는 영화 세트를 그릴 수 없습니다.
+
+= LIFEBOAT No. 7
+k 제7호 구명정
+= Use the line thrower
+k 구조줄 발사기 사용 범위
+= Once found in the museum, the thrower can travel with Lara into the original levels.
+k 박물관에서 발견한 구조줄 발사기를 원작 스테이지에도 가져갈 수 있습니다.
+= Everywhere
+k 모든 지역
+= Home and Kingsmere
+k 저택과 킹스미어
+= Take it along
+k 휴대하기
+= Leave it packed away without losing it or any improvements.
+k 꺼 두셔도 발사기와 개조한 부품은 그대로 보관됩니다.

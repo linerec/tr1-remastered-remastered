@@ -157,12 +157,12 @@ def fabric(r):
 
 
 SIGNS = """Harcourt & Sons|The Copper Kettle|Pennington Bakers|A. Whitlock Butcher|Mere Records|Kingsmere Savings Bank|Star of Bengal|Fairweather Travel
-The Three Herons|Oddfellows Arms|Trimble & Co. Tailors|Marlowe Books|Lantern Chinese Kitchen|Saddler's Yard|Quayside Chandlery|Nell's Cafe
+The Three Herons|Mariners' Arms|Trimble & Co. Tailors|Marlowe Books|Lantern Chinese Kitchen|Saddler's Yard|Quayside Chandlery|Nell's Cafe
 Bright's Pharmacy|Dunmore Jewellers|The Crossed Keys|Hobb's Hardware|Regal Shoes|Amber Dry Cleaners|Fenwicke's|The Anchor
 Papworth Pianos|Corner Greengrocer|Golden Fry|Swift Repairs|Bellamy Antiques|Wren Florist|Tolliver's Toys|Minster Tea Rooms
 Kowalski & Daughter|Le Petit Four|Haddon Opticians|The Mitre|Victory Video|Bakhshi Textiles|Rosetti Ices|Mapstone Maps
 The Old Dock|Fernley Dairy|Cutler & Webb|Moon & Sixpence|Portside Radio|Seven Stars|Linden Studio|Gallery on the Walls
-Hartwell Insurance|Kemp Estate Agents|The Weaver|Nightingale Knits|Tandem Cycles|Oxley Tobacconist|Blue Door Bistro|Northfield Co-op
+Hartwell Insurance|Kemp Estate Agents|The Weaver|Nightingale Knits|Tandem Cycles|Oxley Tobacconist|Blue Door Bistro|Northfield Stores
 Sovereign Cinema|Aldhelm Press|Pike & Perch|Cobbler's Last|Tide Tables|The Ferryman|Ballantyne|Lost Property"""
 
 
@@ -208,13 +208,13 @@ def signs(r):
     return Image.fromarray(a.astype(np.uint8))
 
 
-POSTERS = [('KINGSMERE\nJAZZ', 'Assembly Rooms  Fridays'), ('SAIL\nTONIGHT', 'Night ferry from the Old Dock'), ('CIRCUS\nZARELLI', "Queen's Park"), ('ORBIT', 'the cola with a pull'),
-           ('MERE\nMARATHON', 'Sunday 8 am'), ('MINSTER\nORGAN', 'Recitals at one'), ('THE LAST\nTRAM', 'A film by I. Vance'), ('HALCYON', 'holidays by rail'),
+POSTERS = [('KINGSMERE\nJAZZ', 'Assembly Rooms  Fridays'), ('SAIL\nTONIGHT', 'Night Star Ferries from the Docks'), ('CIRCUS\nZARELLI', "Queen's Park"), ('ORBIT', 'the cola with a pull'),
+           ('MERE\nMARATHON', 'Sunday 8 am'), ('MINSTER\nORGAN', 'Recitals at one'), ('LAST TRAM\nTO MARSH END', 'A film by I. Vance'), ('HALCYON', 'holidays by rail'),
            ('CITY\nROVERS', 'v Port Athletic'), ('DINE\nOUT', 'Blue Door Bistro'), ('LOST:\nONE CAT', 'answers to Admiral'), ('BRIGHTER\nHOMES', 'Fenwicke\'s summer sale'),
-           ('TIDE\nWARNING', 'Mind the quay'), ('GIANTS OF\nTHE DEEP', 'Museum of Kingsmere'), ('ELECTRO\nNITE', 'Warehouse 9'), ('PEDAL', 'Tandem Cycles')]
+           ('TIDE\nWARNING', 'Mind the quay'), ('GIANTS OF\nTHE DEEP', 'Toll House Museum'), ('ELECTRO\nNITE', 'Warehouse 9'), ('PEDAL', 'Tandem Cycles')]
 
 
-def posters(r):
+def posters(r, folder=None):
     w, h = 256, 384
     im = Image.new('RGB', (8*w, 4*h), (60, 50, 40))
     faces = fonts()
@@ -269,6 +269,12 @@ def posters(r):
         n = np.asarray(Image.fromarray((np.random.default_rng(i).random((h//16, w//16))*255).astype(np.uint8)).resize((w, h), 3), np.float32)/255
         g = g*(.8+.25*n[..., None])+8
         im.paste(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)), (i % 8*w, i//8*h))
+    if folder:
+        # Use the second edition of the bills. Leave one museum listing.
+        order = [29, 18, 16, 17, 19, 20, 21, 22, 23]
+        for i, p in zip(order, sorted((Path(folder)/'job_s_pic_print/art').glob('poster_*.png'))):
+            with Image.open(p) as src:
+                im.paste(src.convert('RGB').resize((w, h), Image.LANCZOS), (i % 8*w, i//8*h))
     return im
 
 

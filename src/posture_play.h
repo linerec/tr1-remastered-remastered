@@ -54,9 +54,9 @@ inline bool read(const uint8_t* item, Joint* j) {
     }
     return true;
 }
-inline void write(uint8_t* item, const Joint* j) {
-    int32_t* m = reinterpret_cast<int32_t*>(item + ::tr1::ITEM_JOINT_MATRICES) + 12 * Chest;
-    for (int k = Chest; k < Pieces; ++k, m += 12) {
+inline void write(uint8_t* item, const Joint* j, int first = Chest) {
+    int32_t* m = reinterpret_cast<int32_t*>(item + ::tr1::ITEM_JOINT_MATRICES) + 12 * first;
+    for (int k = first; k < Pieces; ++k, m += 12) {
         const Mat& r = j[k].r;
         const float row[12] = {r.x.x, r.y.x, r.z.x, j[k].p.x, r.x.y, r.y.y, r.z.y, j[k].p.y, r.x.z, r.y.z, r.z.z, j[k].p.z};
         for (int i = 0; i < 12; ++i) m[i] = int32_t(std::lround(double(row[i]) * 16384.));
@@ -113,10 +113,11 @@ inline void lay(uint8_t* item, bool staged) {
     if (due > 0) c.open = to < c.open ? (std::fmax)(c.open - 2 * due, to) : (std::fmin)(c.open + .54f * due, to);
     Way w = c.now;
     w.body *= much() * c.open;
+    if (film && home_draw::cache().sample[home_draw::player].upright == 0) w.body = 0;
     const bool carried = posture::lay(j, w);
-    const bool corrected = film && filmcontact::clear(j) > .06f;
-    if (!carried && !corrected) return;
-    write(item, j);
+    if (film) filmcontact::finish(j);
+    else if (!carried) return;
+    write(item, j, film ? ThighL : Chest);
     if (!c.told) { c.told = true; log("lara: upright %.2f, chest %.0f degrees, shoulders %.1f back %.1f out", much(), kTurn * 180 / street::pi, kBack * w.cloth, kOut * w.cloth); }
 }
 // Her fifteen pieces in a frame, before that, in the item's own axes.

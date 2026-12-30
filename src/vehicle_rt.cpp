@@ -27,9 +27,11 @@
 #include "city_hurt.h"
 #include "city_life.h"
 #include "city_physics.h"
+#include "city_loose.h"
 #include "city_mind_play.h"
 #include "city_sound.h"
 #include "city_game.h"
+#include "city_gl.h" // JOY grid
 #include "game_tr1.h"
 #include "get_up.h"
 #include "home_daylight.h"
@@ -44,6 +46,7 @@
 #include "grip.h"
 #include "driver_response.h"
 #include "kept_file.h"
+#include "account_garage.h" // JOY account
 #include "vehicle_audio.h"
 #include "vehicle_damage.h"
 #include "vehicle_def.h"
@@ -194,8 +197,6 @@ struct Config {
     bool    ride_log       = false;
     float   engine_volume  = 0.85f;
     int     max_hd_cars    = kDefaultMaxHdCars;
-    wchar_t test_garage[MAX_PATH] = {};
-    wchar_t prod_garage[MAX_PATH] = {};
 };
 Config g_cfg;
 
@@ -245,6 +246,8 @@ struct BailState {
     int          side = 1;
     bool         use_ragdoll = false;
     bool         struck = false;    // thrown by something, not out of something
+    bool         dead = false;      // and never gets up by herself
+    float        drop = 0;
     street::Body body{};
     street::Frame stand{};
     bool         have_stand = false;
@@ -700,27 +703,18 @@ void maybe_hot_reload_defs() {
     }
 }
 
-void resolve_garage_paths() {
-    g_cfg.prod_garage[0] = L'\0';
-    wchar_t appdata[MAX_PATH] = {};
-    if (GetEnvironmentVariableW(L"LOCALAPPDATA", appdata, MAX_PATH) > 0) {
-        wchar_t trr_dir[MAX_PATH];
-        swprintf_s(trr_dir, L"%ls\\TRR", appdata);
-        CreateDirectoryW(trr_dir, nullptr);
-        swprintf_s(g_cfg.prod_garage, L"%ls\\Garage.bin", trr_dir);
-    } else {
-        swprintf_s(g_cfg.prod_garage, L"%ls\\Garage.bin", module_dir());
-    }
-    g_cfg.test_garage[0] = L'\0';
-    if (cfg_testing()) {
-        cfg_str(L"vehicles", L"test_garage_file", L"", g_cfg.test_garage, MAX_PATH);
-    }
+bool test_garage_override() {
+    return cfg_testing() && !account::workshop().overridePath.empty();
 }
 
-const wchar_t* test_garage_override() {
-    return (cfg_testing() && g_cfg.test_garage[0]) ? g_cfg.test_garage : nullptr;
+// JOY account: the account carries the whole new garage until VEH1 catches up.
+bool keep_work(veh::GarageData& g,int change){
+    auto& s=account::store();
+    if(!account::workshop().write(s,g,change)){account::trouble();return false;}
+    if(change)account::changed(change>0?change:0);
+    if(!s.book.garage.empty())account::trouble();
+    return true;
 }
-
 bool save_garage() {
 #if TRMOD_ENABLE_POPULATION_BRIDGE
     if (g_rt.pop_native_repair_pending ||
@@ -728,7 +722,7 @@ bool save_garage() {
         return false;
     }
 #endif
-    const bool ok = kept::second() || veh::garage_save_file(g_cfg.prod_garage, g_rt.garage, cfg_testing(), test_garage_override());
+    const bool ok = keep_work(g_rt.garage,0);
     g_rt.garage_save_dirty = !ok;
     return ok;
 }
@@ -815,6 +809,14 @@ constexpr uint32_t kInLeft         = 0x0404u;
 constexpr uint32_t kInRight        = 0x0808u;
 constexpr uint32_t kInRoll         = 0x0100u;
 
+// JOY grid. The saved level's surface bank stops at the old edge.
+veh::Surface road_surface(int room,float x,float z,veh::Surface fallback) {
+    if ((room==253 || room==179) && (z>=1000*1024 || x>=332*1024)) {
+        const int s=city::lies(x,z);
+        if (s>=0 && (s&7)<=6) return veh::Surface(s&7);
+    }
+    return g_rt.srf.sample(room,x,z,fallback);
+}
 int world_ceiling(void* f, int x, int y, int z) {
     if (!f || !g_base) return tr1::NO_HEIGHT;
     return reinterpret_cast<int(__fastcall*)(void*, int, int, int)>(g_base + tr1::RVA_GET_CEILING)(f, x, y, z);
@@ -924,7 +926,7 @@ public:
         } else if (snow_cov > 0.35f) {
             out.surface = veh::Surface::Snow;
         } else {
-            veh::Surface s = g_rt.srf.sample(valid_room_index(r_floor) ? r_floor : room, x, z, veh::Surface::Asphalt);
+            veh::Surface s = road_surface(valid_room_index(r_floor) ? r_floor : room, x, z, veh::Surface::Asphalt);
             // Dry playable coastal shore/cove beach cells (not ROOM_FLAGS underwater) act as coastal beach sand.
             if (s == veh::Surface::Water && !out.barrier_water) {
                 s = veh::Surface::Sand;
@@ -2687,8 +2689,9 @@ void handle_damage_events(VehicleInstance& inst, const veh::VehicleDef& def, con
         sync_native_item_mesh_bits_seh(inst);
 
         veh_audio::push_cue_3d(veh::SoundCue::ExplosionBoom, 1.0f, bx, by, bz);
+        if(inst.room==253) fight::shock(outcry::Blast,inst.sim.x-city::kX*1024.f,inst.sim.z-city::kZ*1024.f); // CRY
         veh::apply_blast_impulse(inst.sim, -ev.blast_lift, (frand01() - 0.5f) * 14.0f, (frand01() - 0.5f) * 14.0f);
-        camera_kick(2.0);
+        if (inst.room != 253) camera_kick(2.0); // GUNS
         for (int k = 0; k < 28; ++k) {
             emit_particle(k < 14 ? FxSpriteKind::Fireball : FxSpriteKind::Smoke,
                           inst.sim.x + (frand01() - 0.5f) * 420.0f,
@@ -2794,11 +2797,13 @@ float city_shot(const LosVec& s, float dx, float dy, float dz, float reach, int 
         said = now; said_of = matter;
         citysound::hit(at_, uint8_t(matter), power * 8, mass, false, thing);
     };
+    const int article = s.z >= city::kZ * 1024 ? loose::trace(from, way, end) : -1;
     if (city::life_shot(from, way, end)) {
         const float at_[3] = {from[0] + way[0] * end, from[1] + way[1] * end, from[2] + way[2] * end}, back[3] = {-way[0], -way[1], -way[2]};
         chips(at_, back, cityphys::STEEL);
         sound(at_, cityphys::STEEL, 1200, -1);
-    } else if (r.hit && r.kind != cityphys::GROUND) {                                   // the ground answers as the game has it
+    } else if (article >= 0) loose::shot(article, way, power);
+    else if (r.hit && r.kind != cityphys::GROUND) {                                     // the ground answers as the game has it
         const bool prop = r.kind == cityphys::PROP, car = prop && city::car_shot(r.index, r.at, way);
         const bool gave = prop && !car && cityphys::shot(r.index, r.at, way, power);
         chips(r.at, r.normal, r.matter);
@@ -2810,6 +2815,29 @@ float city_shot(const LosVec& s, float dx, float dy, float dz, float reach, int 
     last = now;
     city::alarm(static_cast<float>(s.x), static_cast<float>(s.z), 45 * 1024.0f);
     return end;
+}
+
+// GUNS: the same vehicle damage after either first-contact test.
+void damage_at(const GunHitResult& hit,int weapon,float wx,float wz) {
+    // Apply gunfire damage to struck vehicle
+    if (VehicleInstance* inst = g_rt.reg_owner.find(hit.handle)) {
+        if (const veh::VehicleDef* def = g_rt.defs.find(inst->def_id)) {
+            const float cal = (weapon == 2) ? 28.0f : (weapon == 3) ? 9.0f : (weapon == 4) ? 14.0f : 12.0f;
+            const auto ev = veh::apply_gunshot(inst->health, *def, inst->upgrades, hit.local_hit, cal);
+            handle_damage_events(*inst, *def, ev);
+            sync_native_item_mesh_bits_seh(*inst);
+            // Also ignite nearby petrol trail at impact point
+            if (veh::ignite_fuel_trail(inst->health, wx, wz, 220.0f)) {
+                veh_audio::push_cue_3d(veh::SoundCue::FireRoar, 0.85f, wx / 1024.0f,
+                                       inst->sim.y / 1024.0f, wz / 1024.0f);
+            }
+            if (inst->bay_index >= 0) {
+                veh::garage_sync_deployed_gen(g_rt.garage, inst->bay_index, inst->bay_gen, *def, inst->health,
+                                              inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw, inst->room,
+                                              veh::garage_bay_at(inst->sim.x, inst->sim.z, inst->room) < 0);
+            }
+        }
+    }
 }
 
 bool on_vehicle_shot(int weapon, uint8_t* target, uint8_t* src, const int16_t* angles, uintptr_t ret) {
@@ -2889,27 +2917,7 @@ bool on_vehicle_shot(int weapon, uint8_t* target, uint8_t* src, const int16_t* a
         reinterpret_cast<SoundFxFn>(g_base + tr1::RVA_SOUND_EFFECT)(sample, pos3, 0);
     }
 
-    // Apply gunfire damage to struck vehicle
-    if (VehicleInstance* inst = g_rt.reg_owner.find(hit.handle)) {
-        if (const veh::VehicleDef* def = g_rt.defs.find(inst->def_id)) {
-            const float cal = (weapon == 2) ? 28.0f : (weapon == 3) ? 9.0f : (weapon == 4) ? 14.0f : 12.0f;
-            const auto ev = veh::apply_gunshot(inst->health, *def, inst->upgrades, hit.local_hit, cal);
-            handle_damage_events(*inst, *def, ev);
-            sync_native_item_mesh_bits_seh(*inst);
-            // Also ignite nearby petrol trail at impact point
-            const float wx = static_cast<float>(start.x) + dx * hit.dist;
-            const float wz = static_cast<float>(start.z) + dz * hit.dist;
-            if (veh::ignite_fuel_trail(inst->health, wx, wz, 220.0f)) {
-                veh_audio::push_cue_3d(veh::SoundCue::FireRoar, 0.85f, wx / 1024.0f,
-                                       inst->sim.y / 1024.0f, wz / 1024.0f);
-            }
-            if (inst->bay_index >= 0) {
-                veh::garage_sync_deployed_gen(g_rt.garage, inst->bay_index, inst->bay_gen, *def, inst->health,
-                                              inst->sim.x, inst->sim.y, inst->sim.z, inst->sim.yaw, inst->room,
-                                              veh::garage_bay_at(inst->sim.x, inst->sim.z, inst->room) < 0);
-            }
-        }
-    }
+    damage_at(hit,weapon,float(start.x)+dx*hit.dist,float(start.z)+dz*hit.dist);
 
     // Clipped gunfire air wake
     if (gunfire_air_wanted()) {
@@ -3299,7 +3307,7 @@ bool tick_bail_out(uint8_t* lara) {
     }
 
     // Check cliff / ledge drop (> 260 u) -> immediate native TR1 fall
-    if (hf != tr1::NO_HEIGHT && hf > whole(b.y) + 260) {
+    if (!b.dead && hf != tr1::NO_HEIGHT && hf > whole(b.y) + 260) {
         at<int32_t>(lara, tr1::ITEM_POS_X) = whole(nx);
         at<int32_t>(lara, tr1::ITEM_POS_Y) = whole(b.y);
         at<int32_t>(lara, tr1::ITEM_POS_Z) = whole(nz);
@@ -3318,7 +3326,12 @@ bool tick_bail_out(uint8_t* lara) {
         return false;
     }
 
-    if (!hit_wall && hf != tr1::NO_HEIGHT && std::abs(hf - whole(b.y)) <= 260) {
+    if (b.dead && !hit_wall && hf != tr1::NO_HEIGHT && hf > whole(b.y) + 24) {
+        b.x = nx;
+        b.z = nz;
+        b.drop += 6.0f;
+        b.y = (std::min)(b.y + b.drop, static_cast<float>(hf));
+    } else if (!hit_wall && hf != tr1::NO_HEIGHT && std::abs(hf - whole(b.y)) <= 260) {
         b.x = nx;
         b.z = nz;
         b.y = static_cast<float>(hf);
@@ -3351,7 +3364,12 @@ bool tick_bail_out(uint8_t* lara) {
         g_rt.has_pending_lara_frame = true;
     } else if (roll_clip && roll_clip->size() > 0) {
         const int offset = (exit_clip && exit_clip->size() > 0) ? (b.ticks - exit_clip->size() - 1) : (b.ticks - 1);
-        const int fi = (offset >= 0) ? (offset % roll_clip->size()) : 0;
+        int fi = (offset >= 0) ? (offset % roll_clip->size()) : 0;
+        if (b.dead) {               // as far as where she lies lowest, and no farther
+            int low = 0;
+            for (int i = 1; i < roll_clip->size(); ++i) if (roll_clip->at(i).root[1] > roll_clip->at(low).root[1]) low = i;
+            fi = (std::min)((std::max)(0, offset), low);
+        }
         g_rt.pending_lara_frame = roll_clip->at(fi);
         g_rt.has_pending_lara_frame = true;
     }
@@ -3359,10 +3377,10 @@ bool tick_bail_out(uint8_t* lara) {
     // A leap that is a whole take ends when she stands. The short ones of older banks go round until she has come to rest.
     const float spd = std::hypot(b.vx, b.vz);
     const int leap = exit_clip ? exit_clip->size() : 0;
-    const bool over = leap > 24 ? b.ticks >= leap + (b.struck && roll_clip ? roll_clip->size() : 0)
+    const bool over = b.dead ? b.ticks > leap + 150 : leap > 24 ? b.ticks >= leap + (b.struck && roll_clip ? roll_clip->size() : 0)
                                 : (spd < 3.0f && b.ticks >= 24) || b.ticks >= 56;
     // The last pictures go over into the stance she stands in afterwards, as this game has it.
-    const int left = leap > 24 ? leap + (b.struck && roll_clip ? roll_clip->size() : 0) - b.ticks : 99;
+    const int left = b.dead ? 99 : leap > 24 ? leap + (b.struck && roll_clip ? roll_clip->size() : 0) - b.ticks : 99;
     if (left < 8 && g_rt.has_pending_lara_frame) {
         street::Frame& f = g_rt.pending_lara_frame;
         const uint8_t* rest = *reinterpret_cast<uint8_t* const*>(anim_at(ANIM_STOP));
@@ -3476,7 +3494,7 @@ int build_garage_menu(const VehicleInstance* inst, const veh::VehicleDef* def, s
     const auto add = [&](const wchar_t* en, const wchar_t* kr, const wchar_t* en_about, const wchar_t* kr_about, int id, int32_t cost, bool en_) {
         out.push_back({ko ? kr : en, ko ? kr_about : en_about, id, cost, en_});
     };
-    const auto pays = [&](int32_t cost) { return g_rt.garage.pence >= cost; };
+    const auto pays = [&](int32_t cost) { return account::money() >= cost && !account::store().locked && !kept::second() && account::store().book.garage.empty(); };
 
     const int bay = g_rt.ui.bay;
     const bool owned_here = (inst && inst->bay_index >= 0 && inst->bay_index < veh::kGarageBays);
@@ -3584,6 +3602,7 @@ void execute_garage_action(const GarageMenuItem& item) {
         return;
     }
 
+    g_rt.garage.pence=(std::max)(0,account::money()); // JOY account
     wchar_t pending_notice[96] = {};
     const auto done = [&](const wchar_t* en, const wchar_t* ko) { wcscpy_s(pending_notice, quest_in_korean() ? ko : en); };
     int rebuilt_bay = -1;
@@ -3694,7 +3713,7 @@ void execute_garage_action(const GarageMenuItem& item) {
         return ok;
     };
     auto run_commit = [&](veh::GarageData& g, const veh::GarageData& prior) -> bool {
-        return kept::second() || veh::garage_commit_or_rollback(g_cfg.prod_garage, g, prior, cfg_testing(), test_garage_override());
+        return keep_work(g,g.pence-prior.pence); // JOY account
     };
 
     bool committed = false;
@@ -3767,7 +3786,7 @@ void render_garage_overlay(const std::vector<GarageMenuItem>& items) {
     };
     hud::Panel p;
     p.title = g_rt.ui.is_coachworks ? (ko ? L"\uc815\ube44\uc18c" : L"The Coach House") : (ko ? L"\uc800\ud0dd \ucc28\uace0" : L"Manor garage");
-    p.side = money(g_rt.garage.pence, true);
+    wchar_t balance[32];account::format(balance,account::money());p.side=balance;
     wchar_t under[128];
     wchar_t what[64];
     wcsncpy_s(what, def ? vehicle_names::title(def->name, ko).c_str() : L"", _TRUNCATE);
@@ -3779,7 +3798,7 @@ void render_garage_overlay(const std::vector<GarageMenuItem>& items) {
     p.at = g_rt.ui.cursor;
     if (g_rt.ui.notice_ticks > 0 && g_rt.ui.notice[0]) p.foot = g_rt.ui.notice;
     else if (p.at >= 0 && p.at < int(items.size()))
-        p.foot = !items[p.at].enabled && items[p.at].cost_pence > g_rt.garage.pence ? (ko ? L"\ub3c8\uc774 \ubaa8\uc790\ub78d\ub2c8\ub2e4." : L"Not enough money.") : items[p.at].about.c_str();
+        p.foot = !items[p.at].enabled && items[p.at].cost_pence > account::money() ? (ko ? L"\ub3c8\uc774 \ubaa8\uc790\ub78d\ub2c8\ub2e4." : L"Not enough money.") : items[p.at].about.c_str();
     if (p.foot.empty()) p.foot = L" ";
     p.keys = {{L"{updown}", ko ? L"\uace0\ub974\uae30" : L"Choose"}, {L"{enter}", ko ? L"\ud558\uae30" : L"Do it"}, {L"{back}", ko ? L"\ub2eb\uae30" : L"Close"}};
     hud::panel(&p);
@@ -4399,7 +4418,7 @@ void publish_vehicle_audio(const VehicleInstance* pv, const veh::VehicleDef* def
     ap.rim_spark = rim_spark ? clampf(ap.speed / 120.0f, 0.2f, 1.0f) : 0.0f;
     ap.fire_intensity = pv->fx.fire_intensity;
     ap.gain = def->engine.volume * g_cfg.engine_volume;
-    ap.surface = g_rt.srf.sample(pv->room, pv->sim.x, pv->sim.z, veh::Surface::Asphalt);
+    ap.surface = road_surface(pv->room, pv->sim.x, pv->sim.z, veh::Surface::Asphalt);
     ap.wet = weather::effective(current_world_ticks()).wet;
     ap.shift_dip = (pv->sim.shift_ticks > 0);
     ap.backfire = pv->sim.backfire_pop;
@@ -4568,8 +4587,6 @@ bool init() {
         return false;
     }
 
-    // Only create/resolve %LOCALAPPDATA%\TRR and install hooks when [vehicles] enabled=1
-    resolve_garage_paths();
     level_lifecycle_install();
     level_lifecycle_register(&on_level_lifecycle_cb);
     skin_bones_register(&on_vehicle_skin_bones);
@@ -5010,7 +5027,14 @@ void on_level_load(int level, const uint8_t* drv_bytes, size_t drv_len, int bike
     }
 
     // Load & reconcile Garage.bin (never touches user's real file when cfg_testing())
-    veh::garage_load_file(g_cfg.prod_garage, g_rt.garage, cfg_testing(), test_garage_override());
+    if(account::workshop().path.empty())veh::garage_init_default(g_rt.garage);
+    else if(!account::workshop().read(g_rt.garage))account::trouble();
+    if(!account::store().book.garage.empty()){
+        auto& bytes=account::store().book.garage;
+        veh::garage_deserialize_wire(bytes.data(),bytes.size(),g_rt.garage);
+        g_rt.garage.read_only=true;
+    }
+    g_rt.garage.pence=(std::max)(0,account::money());
     const int room_count = global<int16_t>(tr1::RVA_ROOM_COUNT);
     veh::garage_reconcile(g_rt.garage, g_rt.defs, room_count > 0 ? room_count : 200);
     reconcile_owned_bays(tr1::lara_item());
@@ -5321,12 +5345,18 @@ void pre_tick(uint8_t* lara) {
                     h.result_ticks = 240;
                 }
             };
+            g_rt.garage.pence=(std::max)(0,account::money());
+            const auto prior=g_rt.garage;
             if (veh::activity_tick(g_rt.activity, g_rt.activity.bound_def,
                                    pv->sim.x, pv->sim.y, pv->sim.z,
                                    pv->native_item, dmg, g_rt.garage,
                                    &payout, &medal, g_rt.events)) {
                 g_rt.activity_veh = VehicleHandle{};
-                if (!save_garage()) log("vehicles: save_garage failed after activity payout");
+                if(!keep_work(g_rt.garage,payout)){
+                    g_rt.garage=prior;
+                    payout=0;
+                    medal=0;
+                }
                 log("vehicles: activity complete! medal=%u payout=%d pence", medal, payout);
                 show(medal, payout);
             } else if (!g_rt.activity.active) {
@@ -6230,6 +6260,21 @@ bool knock_lara(uint8_t* lara, float vx, float vz, float speed) {
     g_rt.phase = RidePhase::Bailing;
     return true;
 }
+bool strike_lara(uint8_t* lara, float vx, float vz, bool dead) {
+    if (!knock_lara(lara, vx, vz, std::hypot(vx, vz))) return false;
+    g_rt.bail.dead = dead;
+    if (dead) at<int16_t>(lara, tr1::ITEM_HITPOINTS) = 1;               // to the engine she lives: its own end of the game does not know the way back
+    return true;
+}
+void raise_lara(uint8_t* lara) {
+    if (!lara || g_rt.phase != RidePhase::Bailing || !g_rt.bail.dead) return;
+    g_rt.bail = BailState{};
+    g_rt.has_pending_lara_frame = false;
+    g_rt.phase = RidePhase::Idle;
+    stand_lara_clean(lara);
+    at<int16_t>(lara, tr1::ITEM_HITPOINTS) = tr1::LARA_MAX_HITPOINTS;
+    update_lara_room(lara);
+}
 bool is_garage_ui_open() { return g_rt.ui.open; }
 bool is_leased_or_owned(int native_item) {
     const VehicleInstance* inst = g_rt.reg_owner.find_by_item(native_item);
@@ -6307,11 +6352,7 @@ bool tourer(TourerState& out) {
 }
 bool horn_just_now() { return g_rt.ready && g_horn_at && g_rt.tick - g_horn_at < 30u; }
 void tourer_lamps(bool on) { g_tourer_lamps.store(on, std::memory_order_relaxed); }
-void earn(int pence) {
-    if (!g_rt.ready || pence <= 0) return;
-    g_rt.garage.pence += pence;
-    if (!save_garage()) log("vehicles: her purse is not written yet");
-}
+bool earn(int pence) { return account::earn(pence); } // JOY account
 int active_model() {
     const VehicleInstance* inst = g_rt.reg_owner.find(g_rt.player_veh);
     return inst ? inst->object_id : -1;
@@ -7192,7 +7233,7 @@ bool drive_checkpoint(uint8_t* lara,const roads::Point& p,bool two_wheels) {
         car=g_rt.reg_owner.find(loaner);
         if (!car) return false;
     }
-    set_down(*car,placed,int16_t(p.room),g_rt.srf.sample(p.room,x,z,veh::Surface::Asphalt),!idle);
+    set_down(*car,placed,int16_t(p.room),road_surface(p.room,x,z,veh::Surface::Asphalt),!idle);
     if (idle) {
         car->occupied_by_player=true;
         car->locked=false;
@@ -7353,7 +7394,7 @@ bool testctl_command(const char* args) {
             if (inst->locked && inst->owner_npc < 0) {
                 inst->owner_npc = find_nearest_owner_npc(inst->sim.x, inst->sim.y, inst->sim.z);
             }
-            inst->last_surface = g_rt.srf.sample(inst->room, inst->sim.x, inst->sim.z, veh::Surface::Asphalt);
+            inst->last_surface = road_surface(inst->room, inst->sim.x, inst->sim.z, veh::Surface::Asphalt);
             sync_carrier_to_native(*inst);
             set_active_in_level(true);
             log("veh: spawned inst=%u item=%d def=%s locked=%d owner=%d",
@@ -7430,8 +7471,11 @@ bool testctl_command(const char* args) {
             log("veh: cash refused (no [vehicles] test_garage_file configured)");
             return false;
         }
+        if(cmd.pence<0 || cmd.pence>account::MaxPence)return false;
+        auto b=account::store().book;b.pence=cmd.pence;
+        if(!account::store().commit(std::move(b)))return false;
+        account::changed();
         g_rt.garage.pence = cmd.pence;
-        if (!save_garage()) log("veh: save_garage failed after cash set");
         log("veh: cash set to %d pence", g_rt.garage.pence);
         return true;
     }
@@ -7652,7 +7696,7 @@ bool testctl_command(const char* args) {
             const VehicleInstance* i1 = g_rt.reg_owner.find_by_bay(1);
             log("veh: garage pence=%d b0=%s:occ=%d:ins=%d:wrk=%d:eng=%d:tyr=%d:n2o=%d:inst=%u "
                 "b1=%s:occ=%d:inst=%u oneoff_special=%u trial_act=%d:cp=%d medal0=%u",
-                g_rt.garage.pence,
+                account::money(),
                 b0.def_id[0] ? b0.def_id : "none", b0.occupied ? 1 : 0, b0.insured ? 1 : 0, b0.wrecked ? 1 : 0,
                 static_cast<int>(b0.upgrades.engine), static_cast<int>(b0.upgrades.tyres),
                 b0.upgrades.nitrous ? 1 : 0, i0 ? i0->handle.id : 0u,
@@ -7686,6 +7730,7 @@ bool testctl_command(const char* args) {
             log("veh: garage write refused (no [vehicles] test_garage_file configured)");
             return false;
         }
+        g_rt.garage.pence=(std::max)(0,account::money());
         bool did_rebuild = false;
         VehicleHandle repaired_h{};
         bool changed = false;
@@ -7745,7 +7790,7 @@ bool testctl_command(const char* args) {
             return false;
         };
         auto run_commit = [&](veh::GarageData& g, const veh::GarageData& prior) -> bool {
-            return kept::second() || veh::garage_commit_or_rollback(g_cfg.prod_garage, g, prior, cfg_testing(), test_garage_override());
+            return keep_work(g,g.pence-prior.pence); // JOY account
         };
         bool committed = false;
 #if TRMOD_ENABLE_POPULATION_BRIDGE
@@ -7831,6 +7876,10 @@ bool testctl_command(const char* args) {
     default:
         return false;
     }
+}
+
+void street_damage(const GunHitResult& hit,int weapon,const float* at) { // GUNS
+    damage_at(hit,weapon,at[0]+city::kX*1024.f,at[2]+city::kZ*1024.f);
 }
 
 const VehicleRegistryOwner& registry_owner() { return g_rt.reg_owner; }

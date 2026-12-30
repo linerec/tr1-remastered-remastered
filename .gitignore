@@ -3,3 +3,6 @@ build/
 dist/
 .wrangler/
 *.log
+__pycache__/
+town.local.json
+.town-cache/

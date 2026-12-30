@@ -7,6 +7,7 @@
 // All of it belongs to the control thread, except moved(), which belongs to the render thread and never waits. Calls
 // before load() and after close() are safe: nothing is hit and nothing moves.
 #pragma once
+#include "hill.h" // JOY grid
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -19,7 +20,7 @@ constexpr float kUnits = 434.f, kPerStep = 434.f / 30.f;        // to a metre; u
 // What was hit. The ground's are SURF's own numbers, the rest is laras_home/city/bodies.py's MATTER.
 enum Matter : uint8_t { ASPHALT, COBBLES, GRAVEL, GRASS, SAND, SNOW, WATER,
                         STONE = 8, BRICK, WOOD, STEEL, PLASTIC, GLASS, PAPER, LEAVES, CLOTH, RUBBER, EARTH };
-// With an index: the row in PLAT (-1: not on stairs), PRSM, WALL, THNG.
+// With an index: the row in PLAT (-1: not on stairs), PRSM, WALL (then CLMB), THNG.
 enum Kind : uint8_t { NOTHING, GROUND, BUILDING, WALL, PROP };
 
 // The city file's sections; city::section of city_gl.h fits. They are read in place: close() before the file goes.
@@ -28,6 +29,14 @@ bool load(Section get, std::string& why);
 void liner(bool there);                 // before load(): is she at Ocean Quay (laras_home/city/ocean.py)?
 void close();                           // not from DllMain: it waits for the worker
 bool ready();
+// JOY grid. False outside the floating point terrain or on a raised tread.
+bool incline(float x,float y,float z,Hill::Grade& grade);
+// In the air her boots have come under the open slope: where it is.
+bool under_slope(float x,float y,float z,float& top);
+namespace walls { struct Outline; }
+// Extra BUILDING outlines (index <= -2) and the vertical limits of the occupied
+// underground room. Empty interval restores the street, including terrain rays.
+void machinery(const walls::Outline* boxes, size_t count, float low, float high, float x=0, float z=0);
 
 // Once per control step, after the step's slide(), push_box() and impulse() calls.
 void step(const float focus[3]);
@@ -53,10 +62,29 @@ struct Stand {
     float on = -1e9f;                   // a roof he sinks into: its top
 };
 Stand slide(const Walk& w);
+// Read-only tests for a climber. The exposed rims near her, and clearance even
+// inside the middle of a house, where a ray starting inside would see nothing.
+struct Rim { float ax, az, bx, bz, nx, nz, y; Kind kind; int index; };
+int rims(float x, float y, float z, Rim* out, int room);
+bool space(float x, float y, float z, float height, float radius);
+// Nearest faces on either side of a swimmer, including the underside of
+// a tread. Start with the basin bed and the waterline or vault as bounds.
+void channel(float x, float y, float z, float radius, float& bed, float& roof);
 
 // The top of whatever carries feet at this height: ground, or a prop or wall no higher than `climb` above them.
 struct Under { float y = 0; int index = -1; Kind kind = NOTHING; uint8_t matter = 0; };
 Under under(float x, float y, float z, float climb = 110, float radius = 30);
+// JOY mend: keep the horizontal part of a step while the boots clear
+// a crate or a bonnet. The street below is a landing, not a stair.
+inline bool step_off(float x,float y,float z,float next,bool car) {
+    // A seat or single stair is still a step. A car's deck can finish
+    // inside its collision box, so use the lower running step there.
+    if (y-next<=(car ? 195.3f : 256.f)) return false;
+    if (car) return true;
+    const auto s=under(x,y,z,12,40);
+    return s.kind==PROP && s.y>=y-24;
+}
+void treads(float x,float y,float z,float climb,float& best);
 // The same without the ground and without those props: a bench, a crate, a garden wall, a roof; nothing too thin to stand on. NOTHING: none.
 Under over(float x, float y, float z, float climb, float radius, const int* pass, int passes);
 
@@ -93,7 +121,7 @@ struct Ray {
     uint8_t matter = 0;
     int index = -1;
 };
-enum : unsigned { SEE_ALL = ~0u, SEE_FIXED = ~32u };            // a mask of 1 << Kind; bit 5: loose props
+enum : unsigned { SEE_ALL = ~0u, SEE_FIXED = ~32u, SEE_STEMS = 1u << 30 };            // a mask of 1 << Kind; bit 5: loose props; bit 30: the trunks of a wood
 Ray ray(const float from[3], const float to[3], unsigned see = SEE_ALL);
 void impulse(int thing, const float at[3], const float push[3]);        // kg m/s
 // A bullet of `power` kg m/s that flies along `way` (unit) has met a prop at `at`. What is loose gets more of it than a

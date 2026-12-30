@@ -9,6 +9,10 @@
 
 #include "common.h"
 #include "game_tr1.h"
+#include "game_tr2.h"
+#include "game_tr3.h"
+#include "engine.h"
+#include "sha256.h"
 #include "wide_tex.h"
 
 namespace trmod {
@@ -316,7 +320,115 @@ void unpeek() {
     g_look = nullptr;
 }
 
+namespace travel {
+bool present(const wchar_t* path) {
+    WIN32_FILE_ATTRIBUTE_DATA data{};
+    return GetFileAttributesExW(path, GetFileExInfoStandard, &data) && !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+           (data.nFileSizeLow || data.nFileSizeHigh);
+}
+trek::Access identify(const wchar_t* path, const uint8_t* expected) {
+    if (!present(path)) return trek::Missing;
+    uint8_t hash[32];
+    return sha256_file(path, hash) && !memcmp(hash, expected, sizeof hash) ? trek::Ready : trek::Different;
+}
+template<class Foot, size_t N>
+trek::Access files(const wchar_t* root, const regions::Region& r, const Foot (&feet)[N]) {
+    if (r.first < 1 || r.last < r.first || r.last > int(N)) return trek::Missing;
+    for (int i = r.first; i <= r.last; ++i) {
+        if (feet[i - 1].level != i) return trek::Missing;
+        constexpr const wchar_t* extensions[] = {L"TR2", L"TRG", L"TEX", L"PDP", L"MAP"};
+        for (int k = 0; k < (r.game == 3 ? 5 : 3); ++k) {
+            wchar_t path[MAX_PATH];
+            if (_snwprintf_s(path, _TRUNCATE, L"%ls\\DATA\\%hs.%ls", root, feet[i - 1].file, extensions[k]) < 0 || !present(path)) return trek::Missing;
+        }
+    }
+    return trek::Ready;
+}
+struct EngineFile {
+    const wchar_t* name;
+    const uint8_t* expected;
+    HMODULE known = nullptr;
+    trek::Access result = trek::Missing;
+
+    trek::Access check(bool refresh) {
+        const HMODULE m = GetModuleHandleW(name);
+        if (!m) return trek::Missing;
+        if (refresh || m != known) {
+            wchar_t path[MAX_PATH];
+            const auto n = GetModuleFileNameW(m, path, MAX_PATH);
+            result = n && n < MAX_PATH ? identify(path, expected) : trek::Missing;
+            known = m;
+        }
+        return result;
+    }
+};
+
+// Both guests borrow the exe's texture names and audio device. Unbind the old
+// mesh at each crossing. Leave class zero (shared by the games) in place.
+struct Handoff {
+    uint32_t tex[CLASSES];
+    int depth = slices();
+    int track = global<int>(0x41D778);
+
+    Handoff() { memcpy(tex, names(), sizeof tex); }
+    void silence() {
+        at<void(*)(int)>(iface(), 0x268)(-1);
+        at<void(*)()>(iface(), 0x2A8)();
+    }
+    void begin() {
+        for (int i = 1; i < CLASSES; ++i) names()[i] = 0;
+        slices() = wide::GAME_SLICES;
+        for (int i = 1; i < CLASSES; ++i) reinterpret_cast<void(*)(int)>(exe() + wide::X_CREATE_CLASS)(i);
+        at<void(*)(void*, int, int)>(iface(), 0x170)(nullptr, 0, 0);
+        rebind();
+    }
+    void end() {
+        silence();
+        at<void(*)(void*, int, int)>(iface(), 0x170)(nullptr, 0, 0);
+        uint32_t gone[CLASSES - 1];
+        for (int i = 1; i < CLASSES; ++i) gone[i - 1] = names()[i], names()[i] = tex[i];
+        wide::delete_textures(CLASSES - 1, gone);
+        slices() = depth;
+        rebind();
+    }
+    void music() {
+        // A visit can end in the middle of a fade. Restore the first game's volume and track.
+        const int loud = at<int16_t>(iface(), 0x85E);
+        at<void(*)(int)>(iface(), 0x2B0)(loud ? loud * 25 + 5 : 0);
+        if (track > 0) reinterpret_cast<void(*)(int, int)>(g_base + 0x55230)(track, 1);
+    }
+};
+}  // namespace travel
+
 #include "stage_two.inl"
+#include "stage_three.inl"
+
+#ifdef STAGE_BOX
+trek::Access test_files(const wchar_t* dll, const wchar_t* root, const regions::Region& r) {
+    if (r.game != 2 && r.game != 3) return trek::Missing;
+    const auto access = travel::identify(dll, r.game == 2 ? tr2::EXPECTED_DLL_SHA256 : tr3::EXPECTED_DLL_SHA256);
+    if (r.game == 3) return access == trek::Ready ? travel::files(root, r, three::feet) : access;
+    return access == trek::Ready ? travel::files(root, r, two::k_feet) : access;
+}
+#endif
+
+bool open_two() {
+    if (!two_there()) return false;
+    const auto open = eng::gate_opens();
+    return !open || (open() && eng::state().base != nullptr);
+}
+constexpr Visitor k_visitors[] = {
+    {2, check_two, open_two, visit_two, film_of_two, refuse_two},
+    {3, check_three, three_there, visit_three, nullptr, refuse_three},
+};
+const Visitor* visitor(int game) {
+    for (const auto& v : k_visitors) if (v.game == game) return &v;
+    return nullptr;
+}
+bool save_refused() {
+    for (const auto& v : k_visitors) if (v.refuse && v.refuse()) return true;
+    return false;
+}
 
 }  // namespace images
 }  // namespace trmod

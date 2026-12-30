@@ -68,14 +68,15 @@ void tick(uint8_t* lara, const World& w) {
 // She does not go to town in what she trains in. The prologue's wardrobe asks for it; whoever is past that story (the doors stand open then)
 // changes by herself, in the blink she also has before the mountain: as she sits down in a car, or on foot where the drive meets the road.
 // On the grounds she may run about as she likes. `town_wear`: nobody chose it, so for the mountain she changes again (stages.cpp).
+// Below nine degrees she takes the jacket.
 namespace townwear {
-constexpr int kHouse = 2, kTown = 9;
+constexpr int kHouse = 2, kTown = 9, kCold = 6;             // for the cold months the jacket with the collar
 constexpr float kDrive = 78 * float(kBlock);
 ULONGLONG since = 0;
 bool refused = false;
 void tick(uint8_t* lara, const World& w) {
     const int wears = lara_hd_wears();
-    if (wears != kTown && g_flags.count("town_wear")) g_flags.erase("town_wear");
+    if (wears != kTown && wears != kCold && g_flags.count("town_wear")) g_flags.erase("town_wear");
     if (!since) {
         if (refused || !lara || g_sess.level != 0 || wears != kHouse || !w.flag("door_open") || quest_scene_on()) return;
         if (!veh_rt::is_riding() && !bike_riding() && street_pose(lara).z < kDrive) return;
@@ -87,7 +88,8 @@ void tick(uint8_t* lara, const World& w) {
     if (!quest_is_dark() && GetTickCount64() - since < 150) return;     // (no black to be had: then so)
     since = 0;
     if (g_sess.level != 0 || lara_hd_wears() != kHouse) return;
-    refused = !lara_hd_wear(kTown);
+    const bool cold = year::now().warm < 9;
+    refused = !(cold && lara_hd_wear(kCold)) && !lara_hd_wear(kTown);
     if (!refused) g_flags.insert("town_wear");
     log("quest: she changes for the town%s", refused ? ": those clothes are not to be had" : "");
 }

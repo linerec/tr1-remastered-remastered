@@ -1,21 +1,45 @@
 // The test channel (testctl.h): commands from <dir>\trr_cmd.txt, keys held inside the game, pictures read back from GL.
+#include "tide_bay.h" // JOY tide
+#include "lock.h"
+#include "dive.h" // JOY dive
+#include "venice.h"
+#include "rig.h"
+#include "museum_play.h"
+#include "strip_link.h" // JOY strip
+#include "lamp.h"
 #include "city_crowd_play.h"
+#include "city_climb.h"
+#include "city_wild_detail.h"
 #include "film_loop.h"
 #include "home_gate.h"
 #include "film_play.h"
 #include "film_shoot.h"
 #include "city_game.h"
 #include "city_rooms.h"
+#include "warps.h"
+#include "boat.h" // JOY boat
+#include "zip.h" // JOY hill
+#include "ropeway.h" // JOY rope
+#include "beacon.h" // JOY beacon
 #include "city_bus.h"
 #include "city_rooms_cafe.h"
 #include "city_rooms_care.h"
 #include "common.h"
+#include "hook.h"
 #include "engine.h"
+#include "gaze.h"
 #include "testctl.h"
+#include "parlour.h" // VENICE parlour
+#include "chamber.h" // JOY chamber
 #include "card_clock.h"
 #include "street_traffic.h"
 #include "quest.h"
 #include "weather.h"
+#include "litter.h" // JOY leaves
+#include "airborne.h"
+#include "mist.h" // JOY mist
+#include "sea_glow.h"
+#include "whale.h"
 #include "vehicle_render.h"
 #include "editor.h"
 #include "machine_hooks.h"
@@ -23,6 +47,7 @@
 #include "mind_hooks.h"
 #include "posture.h"
 #include "stages.h"
+#include "stage_link.h"
 
 #include <cmath>
 #include <cstdio>
@@ -57,6 +82,35 @@ int16_t g_test_axes[2] = {};
 DashKey g_dash = DashKey::None, g_dash_poll = DashKey::None;
 uint32_t g_keys = 0;       // keys held
 int g_keys_left = 0;       // for so many more ticks
+
+// trace NAME TICKS: how she moves, a row a tick, to NAME.csv beside the DLL: what the keys were and what came of them.
+struct Trace {
+    struct Row { int32_t p[3]; int16_t yaw, state, goal, anim, frame, speed, fall; uint16_t air; uint32_t keys; int16_t axes[2]; };
+    std::vector<Row> rows;
+    std::string name;
+    int left = 0;
+    void step(uint32_t keys, const int16_t* axes) {
+        if (left <= 0) return;
+        const uint8_t* const it = tr1::lara_item();
+        if (it) {
+            const auto word = [&](int off) { return *reinterpret_cast<const int16_t*>(it + off); };
+            const auto whole = [&](int off) { return *reinterpret_cast<const int32_t*>(it + off); };
+            rows.push_back({{whole(tr1::ITEM_POS_X), whole(tr1::ITEM_POS_Y), whole(tr1::ITEM_POS_Z)}, word(tr1::ITEM_ROT_Y), word(tr1::ITEM_STATE), word(tr1::ITEM_GOAL),
+                            word(tr1::ITEM_ANIM), word(tr1::ITEM_FRAME), word(tr1::ITEM_SPEED), word(tr1::ITEM_FALL_SPEED),
+                            uint16_t(word(tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE ? 1 : 0), keys, {axes ? axes[0] : int16_t(0), axes ? axes[1] : int16_t(0)}});
+        }
+        if (--left) return;
+        if (FILE* f = _wfopen((std::wstring(module_dir()) + L"\\" + std::wstring(name.begin(), name.end()) + L".csv").c_str(), L"wb")) {
+            fputs("tick,x,y,z,yaw,state,goal,anim,frame,speed,fall,air,keys,ax,ay\n", f);
+            int n = 0;
+            for (const Row& w : rows)
+                fprintf(f, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%x,%d,%d\n", n++, w.p[0], w.p[1], w.p[2], w.yaw, w.state, w.goal, w.anim, w.frame, w.speed, w.fall, w.air, w.keys, w.axes[0], w.axes[1]);
+            fclose(f);
+        }
+        log("testctl: trace %s, %d ticks", name.c_str(), int(rows.size()));
+        rows.clear();
+    }
+} g_trace;
 
 // the picture asked for: taken by the render thread at the next SwapBuffers
 std::mutex g_shot_mx;
@@ -264,18 +318,22 @@ void teleport(int x, int y, int z, int room, double yaw) {
 
 void write_done() {
     int x = 0, y = 0, z = 0, room = -1;
-    double yaw = 0;
+    double yaw = 0, pitch = 0;
+    int wet = 0, air = 0;
     if (uint8_t* const lara = tr1::lara_item()) {
         x = *reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_X);
         y = *reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_Y);
         z = *reinterpret_cast<int32_t*>(lara + tr1::ITEM_POS_Z);
         room = *reinterpret_cast<int16_t*>(lara + tr1::ITEM_ROOM);
         yaw = *reinterpret_cast<uint16_t*>(lara + tr1::ITEM_ROT_Y) * 360.0 / 65536.0;
+        pitch = *reinterpret_cast<int16_t*>(lara + tr1::ITEM_ROT_X) * 360.0 / 65536.0;
+        wet = *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS);
+        air = *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_AIR);
     }
     FILE* f = nullptr;
     if (_wfopen_s(&f, g_done.c_str(), L"w") == 0 && f) {
-        fprintf(f, "done %d level %d lara %d %d %d %d %.0f\n", g_ran, tr1::level(),
-                x, y, z, room, yaw);
+        fprintf(f, "done %d level %d lara %d %d %d %d %.0f pitch %.0f water %d air %d\n", g_ran, tr1::level(),
+                x, y, z, room, yaw, pitch, wet, air);
         fclose(f);
     }
 }
@@ -285,8 +343,8 @@ int g_until = -1, g_there = 0, g_waited = 0, g_enough = 45;   // the level waite
 bool run_queue() {
     if (wait_tick_consume(g_wait)) return true;
     if (g_until >= 0) {                                 // `until N`: the live level is N and she stands in it (0x18: another game is on)
-        // (the first game's own number, whichever is on; the second game's stages are 201 and on, with the mod in it)
-        const bool there = eng::two() && g_until > eng::TWO_LEVELS ? tr1::level() == g_until && tr1::lara_item()
+        // The first game keeps local numbers. Visitors start at 201 and 401.
+        const bool there = (eng::two() || eng::active_three()) && g_until > eng::TWO_LEVELS ? tr1::level() == g_until && tr1::lara_item()
             : *reinterpret_cast<int32_t*>(g_base + ::tr1::RVA_LEVEL_NUMBER) == g_until && (::tr1::lara_item() || g_until == 0x18);
         g_there = there ? g_there + 1 : 0;
         if (g_there < g_enough && ++g_waited < 2400) return true;
@@ -325,6 +383,10 @@ bool run_queue() {
             std::string what, says;
             in >> what;
             log("testctl: %s", city::care::test(what, says) ? says.c_str() : "care lock|morning|state|fine|hurt|home");
+        } else if (op == "chamber") { // JOY chamber
+            if (!chamber::test(in,teleport)) log("testctl: chamber door|one|down|ears|first|second|four|vent|mist|third|rise|fourth|out|dummy|sleep|answer|book");
+        } else if (op == "parlour") { // VENICE parlour
+            if (!parlour::test(in,teleport)) log("testctl: parlour tray|act 1..3|done|record|sit");
         } else if (op == "cafe") {                              // the Copper Kettle: what a staged scene asks of it (city_rooms_cafe.h)
             std::string what;
             int on = 1;
@@ -336,6 +398,13 @@ bool run_queue() {
             else if (what == "drip") city::cafe::drip();
             else if (what == "who") city::rooms_log();
             else log("testctl: cafe reserve|hush|wait 0|1, cut, drip, who");
+        } else if (op == "ear" && cfg_testing()) { // BANG
+            int seconds;
+            std::string name,extra;
+            if (in >> seconds >> name && seconds>=1 && seconds<=300 && name.size()<=64 &&
+                name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")==std::string::npos &&
+                !(in>>extra)) city::ear(seconds,name.c_str());
+            else log("testctl: ear 1..300 NAME (letters, digits, _ or -)");
         } else if (op == "ears") {                              // ears tape SECONDS (city_ears.cpp)
             std::string what;
             int seconds = 0;
@@ -361,10 +430,21 @@ bool run_queue() {
                 g_keys_left=ticks;
             }
             else log("testctl: hold: no key '%s'", keys.c_str());
+        } else if (op == "trace") {
+            std::string name;
+            int ticks = 0;
+            if (in >> name >> ticks && ticks > 0 && ticks <= 9000 && name.size() <= 64 &&
+                name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos) {
+                g_trace.name = name; g_trace.left = ticks; g_trace.rows.clear(); g_trace.rows.reserve(size_t(ticks));
+            } else log("testctl: trace NAME 1..9000 (small letters, digits, _)");
         } else if (op == "hotkey") {   // the game's own weapon and medipack keys by number (game_tr1.h, game_tr2.h)
             int n = -1;
             uint8_t* const ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
             if (in >> n && ifc && n >= 0 && n <= 10) *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_HOTKEY) = n;
+        } else if (op == "light") {    // the torch on or off, as its key does it
+            if (flare_mod.available && flare_mod.on) flare_press_key();
+        } else if (op == "guns") {     // every gun with ammunition, as the menu's row gives them
+            giveall_request(true, false);
         } else if (op == "picture") {  // picture classic|modern: 1996's or the remastered one, as F1 has it (the exe flips this bit in its poll, 0x2989)
             std::string which;
             in >> which;
@@ -373,6 +453,14 @@ bool run_queue() {
             uint8_t& bits = ifc[tr1::IFACE_FLAGS];
             bits = static_cast<uint8_t>(which == "modern" ? bits | tr1::IFACE_NEW_GFX : bits & ~tr1::IFACE_NEW_GFX);
             log("testctl: picture %s", which.c_str());
+        } else if (op == "modern") {   // modern 0|1: the controls as in the game's own menu, for this run only
+            int on = 1;
+            in >> on;
+            uint8_t* const ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
+            if (!ifc) continue;
+            ifc[tr1::IFACE_FLAGS] = uint8_t(on ? ifc[tr1::IFACE_FLAGS] | 2 : ifc[tr1::IFACE_FLAGS] & ~2);
+            *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_SCHEME) = on ? 1 : 3;
+            log("testctl: controls %s", on ? "modern" : "classic");
         } else if (op == "release") {
             g_keys = 0;
             g_keys_left = 0;
@@ -422,6 +510,38 @@ bool run_queue() {
                 if(in >> dx >> dy >> dz)quest_test_follow(target,ticks,dx,dy,dz);
                 else quest_test_follow(target,ticks);
             }
+        } else if (op == "lamp" && lamp::link().test) {
+            std::string cmd; std::getline(in >> std::ws,cmd); lamp::link().test(cmd.c_str());
+        } else if (op == "hook" && hook::link().test) {
+            std::string cmd; std::getline(in >> std::ws,cmd); hook::link().test(cmd.c_str());
+        } else if ((op=="strip" || op=="plane") && strip::hooks.test) { // JOY strip
+            std::string arg; std::getline(in >> std::ws,arg); strip::hooks.test((op+" "+arg).c_str());
+        } else if (op == "museum") {   // museum lay peru | take peru | at helmet | state
+            std::string cmd;
+            std::getline(in >> std::ws, cmd);
+            museum::test(cmd);
+        } else if (op == "lock") {     // lock open | shut | bet | state
+            std::string cmd;
+            in >> cmd;
+            if (cmd == "open" || cmd == "shut") lock::ask(cmd == "open");
+            else if (cmd == "bet") log("testctl: the bet %s", lock::begin_bet() ? "is on" : "waits for open gates");
+            log("%s", lock::state().c_str());
+        } else if (op == "dive" && dive::inspect) { // JOY dive
+            std::string cmd; in >> cmd; dive::inspect(cmd.c_str());
+        } else if (op == "venice") {   // venice now BITS | mark NAME (venice.h)
+            std::string cmd, name;
+            in >> cmd >> name;
+            if (cmd == "now") venice::test = unsigned(atoi(name.c_str()));
+            for (int i = 0; cmd == "mark" && i < venice::Marks; ++i)
+                if (name == venice::k_marks[i]) venice::happened(venice::Mark(i));
+            log("testctl: venice now %u, done %u", venice::now.load(), venice::done.load());
+        } else if (op == "rig") {      // rig now BITS | mark NAME (rig.h)
+            std::string cmd, name;
+            in >> cmd >> name;
+            if (cmd == "now") rig::test = unsigned(atoi(name.c_str()));
+            for (int i = 0; cmd == "mark" && i < rig::Marks; ++i)
+                if (name == rig::k_marks[i]) rig::happened(rig::Mark(i));
+            log("testctl: rig now %u, done %u", rig::now.load(), rig::done.load());
         } else if (op == "town") {
             std::string cmd;
             std::getline(in >> std::ws,cmd);
@@ -497,13 +617,48 @@ bool run_queue() {
         } else if (op == "stage") {   // stage goto N | save | load | state (stages.cpp)
             std::string cmd;
             std::getline(in >> std::ws, cmd);
-            if (!stages::test(cmd.c_str())) log("testctl: stage refused: %s", cmd.c_str());
+            if (!(city::stage::channel() && city::stage::channel()(cmd.c_str())) && !stages::test(cmd.c_str())) log("testctl: stage refused: %s", cmd.c_str());
         } else if (op == "sky") {   // sky <hour 0..24> | clock: the light's hour, over a scene's and the player's
             std::string h;
             in >> h;
             const float hour = h == "clock" ? -1.f : static_cast<float>(std::atof(h.c_str()));
             weather::test_hour().store(hour < 0.f || hour >= 24.f ? -1.f : hour);
             log("testctl: sky %s", h.c_str());
+        } else if (op == "leaves") { // JOY leaves
+            char answer[256];
+            litter::command(in,answer,sizeof answer);
+            log("testctl: %s",answer);
+        } else if (op == "sea") {
+            std::string word, file; in >> word;
+            if (word == "dump") { in >> file; sea_file() = file; sea_turn().store(2); }
+            else if (word == "own") sea_turn().store(3);
+            else { sea_file() = word; sea_turn().store(1); }
+        } else if (op == "glow") {      // glow HUNDREDTHS | glow auto: the sea sparkle (sea_glow.h)
+            std::string word; in >> word;
+            seaglow::forced = word == "auto" ? -1.f : (std::min)(1.f, (std::max)(0.f, float(std::atof(word.c_str())) / 100.f));
+        } else if (op == "whale") {     // whale [SECOND [hold]]: the great whale, from there; hold: and time stands still for it (whale.h)
+            double from = 0; std::string word; if (!(in >> from)) from = 0; in >> word; whale::ask(from, word == "hold");
+        } else if (op == "mist") { // JOY mist
+            std::string word;
+            float thick = 0, top = 0, creep = 0;
+            in >> word;
+            if (word == "off") mist::force(-1, 0, 0);
+            else if (std::istringstream(word) >> thick && in >> top >> creep && thick >= 0 && thick <= 1 && top >= 1 && top <= 1000 && creep >= 0 && creep <= 1)
+                mist::force(thick, top, creep);
+            else log("testctl: mist THICK TOP CREEP | off");
+        } else if (op == "fly") {       // fly KIND HUNDREDTHS (-1 = as the day has it) | fly all PERCENT: what is in the air (airborne.h)
+            std::string k; int n = -1;
+            in >> k >> n;
+            if (k == "all") airborne::amount = (std::max)(0, n) / 100.f; else airborne::force[(std::min)(8, (std::max)(0, std::atoi(k.c_str())))] = n;
+            log("testctl: fly %s %d", k.c_str(), n);
+        } else if (op == "tide") { // JOY tide
+            std::string word;
+            in >> word;
+            float metres;
+            if (word=="auto") tide::manual=tide::byTable;
+            else if (std::istringstream(word)>>metres && metres>=-2.2f && metres<=1.f) tide::manual=metres;
+            else { log("testctl: tide auto | metres (-2.2 to 1)"); continue; }
+            log("testctl: tide %s",word.c_str());
         } else if (op == "weather") {   // weather clear|rain|snow|auto [speed 0..3]
             std::string k;
             int speed = -1;
@@ -515,6 +670,7 @@ bool run_queue() {
             if (k == "clear") weather::set(weather::Clear);
             else if (k == "rain") weather::set(weather::Rain);
             else if (k == "snow") weather::set(weather::Snow);
+            else if (k == "fog") weather::set(weather::Fog);
             else if (k == "auto") weather::set_mode(weather::kAuto);
             else { log("testctl: weather: no kind '%s'", k.c_str()); continue; }
             if (speed >= 0) weather::set_speed(speed);
@@ -540,6 +696,20 @@ bool run_queue() {
             std::string rest;
             std::getline(in >> std::ws, rest);
             if (const auto f = mindplay::hooks().test.load()) f(rest.c_str()); else log("testctl: no minds here");
+        } else if (op == "wild" && !eng::two()) {
+            std::string what;
+            in >> what;
+            city::wild::report(what.c_str(), &trmod::log);
+            if (what=="water") if (const auto* it=::tr1::lara_item()) {
+                const auto value=[&](int offset) { return *reinterpret_cast<const int16_t*>(it+offset); };
+                log("wild water engine room %d state %d anim %d frame %d",value(::tr1::ITEM_ROOM),
+                    value(::tr1::ITEM_STATE),value(::tr1::ITEM_ANIM),value(::tr1::ITEM_FRAME));
+            }
+        } else if (op == "climb" && !eng::two()) {
+            std::string rest;
+            std::getline(in >> std::ws, rest);
+            int to[4] = {};
+            if (city::climb::test(rest.c_str(), to)) teleport(to[0], to[1], to[2], 253, to[3]);
         } else if (op == "crowd") {    // crowd <...>: people before her, to brush past (city_crowd_play.cpp)
             std::string rest;
             std::getline(in >> std::ws, rest);
@@ -562,6 +732,12 @@ bool run_queue() {
                 done = true;
             }
             log(done ? "testctl: %s %s" : "testctl: feature <name> 0|1 (%s %s)", name.c_str(), on > 0 ? "on" : "off");
+        } else if (op == "heal") {     // heal: whole again, with all her breath
+            uint8_t* const lara = tr1::lara_item();
+            if (lara && *reinterpret_cast<int16_t*>(lara + tr1::ITEM_HITPOINTS) > 0) {
+                *reinterpret_cast<int16_t*>(lara + tr1::ITEM_HITPOINTS) = 1000;
+                *reinterpret_cast<int16_t*>(tr1::lara_info() + tr1::INFO_AIR) = 1800;
+            }
         } else if (op == "upright") {  // upright 0..1: how much of her carriage (posture.h), to see her with and without it
             float v = 1;
             if (in >> v) posture::much() = v < 0 ? 0 : v > 1 ? 1 : v;
@@ -569,6 +745,71 @@ bool run_queue() {
         } else if (op == "wear") {     // wear 1..14: her clothes (lara_hd.cpp), not kept
             int n = 0;
             if (!(in >> n) || eng::two() || !lara_hd_wear(n)) log("testctl: she cannot wear %d", n);
+        } else if (op == "gaze") {     // gaze 0|1: the lens as it was, or close behind her (gaze.h)
+            int n = 1; in >> n; gaze::close_ = n != 0;
+        } else if (op == "mouse") {    // mouse YAW PITCH TICKS: the hand turns so many degrees a tick (gaze.h)
+            double a = 0, b = 0; int n = 1; in >> a >> b >> n; gaze::hand(int(a * 65536 / 360), int(b * 65536 / 360), n);
+        } else if (op == "face") {     // face DEGREES: she turns on the spot, to the right
+            double by = 0;
+            uint8_t* const lara = tr1::lara_item();
+            if (in >> by && lara) {
+                *reinterpret_cast<int16_t*>(lara + tr1::ITEM_ROT_Y) += static_cast<int16_t>(static_cast<int>(by * 65536.0 / 360.0) & 0xFFFF);
+                int16_t* const view = reinterpret_cast<int16_t*>(g_base + tr1::RVA_MOVE_REF_YAW);
+                view[0] = view[1] = *reinterpret_cast<int16_t*>(lara + tr1::ITEM_ROT_Y);
+            }
+        } else if (op == "train") {    // train LINE SECONDS: that line's next train is so far into its visit (city_deep_plan.h)
+            int line = 2;
+            float at = 0;
+            if (in >> line >> at) city::rooms_train(line, at);
+        } else if (op == "closed") {   // closed HEX PASS LEVEL: the closed line's story stands there (city_closed.h, Bit)
+            unsigned flags = 0;
+            int pass = 1, level = 0;
+            if (in >> std::hex >> flags >> std::dec) { in >> pass >> level; city::rooms_closed(flags, pass, level); }
+        } else if (op == "beach") {
+            std::string word;
+            in >> word;
+            if (word=="rescue") word="lifeboat";
+            if (word=="lighthouse") word="beam";
+            if (word=="crabber") word="dawn";
+            if (word=="plankton") word="glow";
+            bool ok=false;
+            for (int i=0;i<warps::count;++i) {
+                const auto& p=warps::places[i];
+                if (p.kind==warps::Street && p.room && word==p.room) { ok=warps::request(i); break; }
+            }
+            log("testctl: beach %s %s",word.c_str(),ok ? "queued" : "unknown or unavailable");
+        } else if (op == "boat") { // JOY boat
+            std::string cmd; std::getline(in >> std::ws,cmd);
+            int n=boat::test(cmd.c_str());
+            if (n>0 && wait_command_begin(g_wait,n)) return true;
+        } else if (op == "hill") { // JOY hill
+            std::string line, cabin;
+            int n;
+            double at[4];
+            if (in >> line >> cabin >> n && line == "line" && cabin == "cabin" && n >= 0 && rope::hill_cabin(n,at) >= 0)
+                teleport(int(at[0]),int(at[1]),int(at[2]),253,at[3]);
+            else log("testctl: hill line cabin N unavailable");
+        } else if (op == "zip") { // JOY hill
+            std::string cmd;
+            double seconds=0, at[4];
+            in >> cmd;
+            if (cmd=="at" && !(in >> seconds)) continue;
+            if (cmd=="let") { std::string go; in >> go; cmd+=" "+go; }
+            if (zip::test(cmd.c_str(),seconds,at)) teleport(int(at[0]),int(at[1]),int(at[2]),253,at[3]);
+        } else if (op == "rope") {     // rope in | roof SECOND: into or onto the cabin that is nearest to that second of its round
+            std::string cmd;
+            float second = 0;
+            double at[4];
+            in >> cmd >> second;
+            const int k = rope::near_to(second, cmd == "roof", at);
+            if (k >= 0) teleport(int(at[0]), int(at[1]), int(at[2]), 253, at[3]);
+            log("testctl: rope %s %.0f: cabin %d", cmd.c_str(), second, k);
+        } else if (op == "beacon") { // JOY beacon
+            double at[4];
+            if (beacon::test(in,at)) teleport(int(at[0]),int(at[1]),int(at[2]),253,at[3]);
+        } else if (op == "warp") {     // warp N: that place of the list in the cheats (warps.h)
+            int place = -1;
+            if (in >> place) warps::request(place + warps::seas);         // -5..-1: the thing in the fog
         } else if (op == "tp") {
             g_sweep.left=0;
             int x = 0, y = 0, z = 0, room = -1;
@@ -715,6 +956,7 @@ uint32_t poll(uint32_t flags, void* block) {
             axes[1] = g_test_axes[1];
         }
     }
+    g_trace.step(flags, static_cast<const int16_t*>(block));
     return flags;
 }
 

@@ -149,13 +149,35 @@ COAST = [(120, 170), (128, 170), (134, 171), (140, 173), (146, 175), (152, 178),
          (480, 161), (488, 163.4), (500, 164)]
 
 
-def coast_x(z):
+def headland(z):
     """Where the land's edge drops into the sea, for each z: from the headland north a cliff of chalk; south of it the
     edge lies under water, before the brook's mouth and the sands."""
     k = np.array(COAST, float)
     z = np.asarray(z, float)
     wob = 1.1*noise(z/5.3, 0*z, 5)+.55*noise(z/2.1, 0*z, 6)
     return PchipInterpolator(k[:, 0], k[:, 1])(np.clip(z, 120, 500))+wob*ease((z-250)/12)*(1-ease((z-478)/9))
+
+
+WALL_X = 150.                                       # u 330, the end of the sea wall
+BEND = 474.
+
+
+def coast_x(z):
+    """Turn the chalk into the last pier of the sea wall, square on at the joint."""
+    z = np.asarray(z, float)
+    x = headland(z)
+    return x+(WALL_X-x)*ease((z-BEND)/(NORTH-BEND-1))
+
+
+def seabed(edge, x):
+    """The submerged end of the beach, in units above the street. Old surveys lack SAND."""
+    if 'SAND' in edge:
+        return np.interp(x, np.arange(193)/4+148, edge['SAND'][:, 0], right=-4260)
+    # The original survey stored only H and F. The same beach at half-block intervals.
+    bed = [-3444, -3424, -3502, -3614, -3686, -3736, -3816, -3920, -3994, -4020, -4040,
+           -4064, -4066, -4094, -4112, -4124, -4132, -4138, -4140, -4142, -4144, -4148,
+           -4152, -4160, -4172, -4186, -4202, -4218, -4232, -4244, -4254, -4260]
+    return np.interp(x, WALL_X+np.arange(len(bed))/2, bed)
 
 
 def shore_x(z):
@@ -338,7 +360,6 @@ def solve(keep, edge):
     rim &= ~((z < 23) & (x < 71) & (z > -8) & (x > 1)) | (abs(z+7) < 1) | (abs(x-1) < 1)
     px, pz, pv = x[rim], z[rim], val[rim]
     e = edge['H'][:, 0].astype(float)                                            # Kingsmere's first row, two samples a block from x -180
-    row = np.arange(x.shape[0])
     ex = x[:, 0]
     k = ((ex+180)*2).round().astype(int)
     ev = e[np.clip(k, 0, len(e)-1)]
@@ -437,11 +458,19 @@ def solve(keep, edge):
     # The last blocks before the town: the verge comes up to the height of the kerbs that begin there, the road does not.
     d, i = along('a37', x, z)
     off = d.reshape(x.shape)-road_half(i).reshape(x.shape)
-    street = off < .05
     f.h = np.where((z > 478) & (z < NORTH) & (off < 9), f.h+KERB*ease((z-479)/8.5)*ease((off+.02)/.4)*(1-ease((off-3)/6)), f.h)
     for name in ('lychgate', 'green', 'church', 'west'):
         f.lanes[name] = profile(f.h, name, ends[name], 12, 230)
-    f.h[:, (NORTH-Z0)*SUB] = np.where(street[:, (NORTH-Z0)*SUB], ev-KERB, ev)
+    # A road is a kerb below HGHT. Water has no street there at all. Keep the shared
+    # top corner at the wall, then follow the submerged apron from the first wet post.
+    surf = edge['F'][:, 0]
+    wet = (surf & 7) == 6
+    if not np.array_equal(wet, np.arange(len(surf)) >= (WALL_X+180)*4):
+        raise ValueError('Check where the sea wall meets the country')
+    row = (NORTH-Z0)*SUB
+    f.h[:, row] = ev-KERB*((surf[((ex+180)*4).astype(int)] & 8) != 0)
+    off = ex > WALL_X
+    f.h[off, row:] = seabed(edge, ex[off])[:, None]
     return f
 
 

@@ -86,6 +86,9 @@ layout(location=11) in vec3 v_t;
 layout(location=12) in vec3 v_b;
 layout(location=13) flat in int v_inst;
 layout(location=14) in vec3 v_rest;
+#ifdef HERS
+layout(location=40) uniform vec4 uHers[15];
+#endif
 // A corner may have no normal (two sides of one sheet that cancel out): then as the triangle lies. A number that is none spreads over the whole picture.
 vec3 way(vec3 a, vec3 other) { float l = dot(a,a); return l > 1e-10 ? a*inversesqrt(l) : other; }
 void main() {
@@ -110,6 +113,20 @@ void main() {
     if ((flags&4) != 0) s.emit += s.c*(max(0.,-dot(flat_n,F.sun.xyz))*.55*F.sun.w*(1.-grey())*sunlight(rel,F.sun.xyz)+.06*(1.-F.hour.x));
     if (k.how.z > 0.) s.emit += c.rgb*k.colour.rgb*k.how.z*shine;
     snow_here = (flags&64) != 0 ? 0. : 1.;
+#ifdef HERS
+    if (inst[v_inst].tint.a > 1.5) {                          // the stage editor: Lara at Home in the engine's own light, six sides and what the film lights
+        vec3 m = vec3(n.x,-n.y,n.z), q = m*m, u = step(vec3(0.),m);
+        vec3 l = q.x*mix(uHers[1].rgb,uHers[0].rgb,u.x)+q.y*mix(uHers[3].rgb,uHers[2].rgb,u.y)+q.z*mix(uHers[5].rgb,uHers[4].rgb,u.z);
+        for (int i = 0; i < int(uHers[6].x); ++i) {
+            vec3 to = uHers[7+2*i].xyz-rel;
+            float d = length(to), r = uHers[7+2*i].w;
+            l += uHers[8+2*i].rgb*max(0.,dot(n,to/max(d,1.)))*r*r/(d*d+r*r);          // half as much at its reach, as the old games have it
+        }
+        float w = (flags&32) != 0 ? c.a*k.colour.a : 1.;
+        oColour = vec4(c.rgb*k.colour.rgb*l*2.*w,w);
+        return;
+    }
+#endif
     vec3 o = light(s,rel,flat_n);
     if ((flags&16) != 0) {                                    // a clear skin over it: an eye, wet scales, lacquer
         float f = .035+.965*pow(clamp(1.-dot(v,n),0.,1.),5.);
@@ -772,19 +789,21 @@ layout(location=0) uniform vec4 uG[14];       // exposure contrast saturation vi
 layout(location=0) in vec2 v_q;
 layout(location=0) out vec4 o;
 )GLSL" FILM_LENS R"GLSL(
-// Rain on a window right before the lens: how thick the water stands at a place of the pane (heights of the picture), and how clear it has wiped it.
+// One cell per light of the study window. A unit here is 120 level units, about 28 cm.
 // Small drops that sit, grow and go; and some that run, now slowly, now quickly, never quite straight, and leave a wet track with beads in it.
 float cap_(vec2 d, float r) { return sqrt(max(0.,r*r-dot(d,d))); }
-float water(vec2 p, float t, float wet, out float clear) {
+float water(vec2 p, float t, float wet, float pixel, out float clear) {
     float h = 0.;
     clear = 0.;
     for (int l=0;l<3;++l) {
         float size = l == 0 ? 17. : l == 1 ? 34. : 61.;
+        float seen = 1.-smoothstep(.25,.72,pixel*size);
+        if (seen == 0.) break;
         vec2 q = p*size+float(l)*7.3, i = floor(q);
         uint id = hash(uint(int(i.x)+4096)*7919u^uint(int(i.y)+4096)*104729u^uint(l)*1299709u);
         float life = fract(t*(.015+.045*rnd(id))+rnd(id+1u)), r = (.10+.26*rnd(id+2u)*rnd(id+3u))*smoothstep(0.,.12,life)*(1.-smoothstep(.90,1.,life))*step(rnd(id+4u),.25+.6*wet);
         vec2 d = fract(q)-.5-(vec2(rnd(id+5u),rnd(id+6u))-.5)*.5;
-        h += cap_(d*vec2(1.,.86),r)/size;
+        h += seen*cap_(d*vec2(1.,.86),r)/size;
     }
     for (int l=0;l<2;++l) {
         float w = l == 0 ? .135 : .081, x = p.x/w+float(l)*.37, i = floor(x);
@@ -797,7 +816,7 @@ float water(vec2 p, float t, float wet, out float clear) {
         float dx = (fract(x)-.5-(rnd(id+3u)-.5)*.45)*w, r = (.010+.011*rnd(id+4u))*(l == 0 ? 1. : .7), up = p.y-y;
         h += cap_(vec2(dx-at*w,up*(up > 0. ? .55 : .95)),r);
         if (up > 0.) {
-            float track = exp(-up*1.7), on = smoothstep(r*.95,r*.45,abs(dx-bend*w))*track;
+            float track = exp(-up*1.7), on = (1.-smoothstep(r*.45,r*.95,abs(dx-bend*w)))*track;
             clear = max(clear,on);
             float b = p.y*64., k = floor(b);
             uint m = hash(id^uint(int(k)+512)*86028121u);
@@ -821,15 +840,36 @@ void main() {
         uv += w*vec2(.0042,.0060)*k*clamp(uG[4].z*.12,.5,1.6);
     }
     vec3 c;
-    if (uG[13].x > 0.) {
-        vec2 p = vec2(v_q.x*F.port.x*F.port.w,v_q.y), e = vec2(.0011,0.);
-        float clear, none, h = water(p,uG[13].y,uG[13].x,clear), hx = water(p+e.xy,uG[13].y,uG[13].x,none), hy = water(p+e.yx,uG[13].y,uG[13].x,none);
-        vec2 g = vec2(hx-h,hy-h)/e.x;                                                       // a drop is a small lens: it shows the world upside down and small
-        float in_ = smoothstep(.0002,.0016,h);
-        uv = clamp(v_q-g*vec2(F.port.y*F.port.z,1.)*.085*(in_+.15),vec2(.002),vec2(.998));
-        c = textureLod(tColour,uv,mix(mix(2.6,.6,clear),.4,in_)+(1.-in_)*uG[13].x*.6).rgb;
-        c *= 1.-in_*.42*smoothstep(.55,1.6,length(g));                                       // dark at its rim
-        c += in_*vec3(.75,.82,.95)*.10*smoothstep(.35,1.1,g.y)*dot(textureLod(tColour,vec2(.5,.9),6.).rgb,vec3(.33));
+    // Intersect the actual west wall, in level units. The depth buffer cuts
+    // out the tracery, rails, props and people, even in a moving close-up.
+    vec3 d = ray(v_q);
+    float dist = uG[13].x > 0. && d.x < -.001 ? (uG[13].z-F.cam.x)/d.x : -1.;
+    vec2 glass = F.cam.zy + d.zy*dist - vec2(uG[13].w,2560.);
+    float z = glass.x, y = glass.y;
+    float dx = abs(z-(z < 4098. ? 3585. : 4612.));
+    float side = abs(dx-167.5);
+    bool leaf = side < 133. && side > 5. && y > 1625. && y < 2356.;
+    bool crown = (side < 64. && y > 2364. && y < 2440.) || (dx < 96. && y > 2410. && y < 2628.);
+    bool pane = dist > 0. && (leaf || crown) && away(v_q) >= dist-1.5;
+    if (pane) {
+        float bottom = leaf ? (y < 1950. ? 1625.+102.*floor((y-1625.)/102.) : 1950.+98.*floor((y-1950.)/98.))
+                            : (dx < 96. ? 2410. : 2364.);
+        vec2 p = vec2(z,y-bottom)/120.;
+        p.x += floor(bottom/30.)*2.74;
+        float pixel = dist*F.port.w/(60.*max(abs(F.proj[1][1]),.1));
+        vec2 e = vec2(max(.0011,.25*pixel),0.);
+        float clear, unused, t = uG[13].y, wet = uG[13].x;
+        float h = water(p,t,wet,pixel,clear), hx = water(p+e.xy,t,wet,pixel,unused), hy = water(p+e.yx,t,wet,pixel,unused);
+        vec2 g = vec2(hx-h,hy-h)/e.x;
+        float bead = smoothstep(.0002,.0016,h);
+        float mist = (1.-smoothstep(.0,.25+.09*hum(p*9.),p.y))*wet*(1.-clear);
+        float scale = clamp(230.*abs(F.proj[1][1])/dist,.1,1.6);
+        vec2 bent = clamp(v_q-g*vec2(F.port.y*F.port.z,1.)*.024*scale*bead,vec2(.002),vec2(.998));
+        if (away(bent) < dist-2.) bent = v_q;
+        c = textureLod(tColour,bent,mist*2.4+.4*bead).rgb;
+        c = mix(c,vec3(.63,.74,.82),mist*.27);
+        c *= 1.-bead*.38*smoothstep(.55,1.6,length(g));
+        c += bead*vec3(.75,.86,1.)*.30*smoothstep(.35,1.1,g.y);
     } else if (uG[9].y > 0.) {                                                                 // from the larger picture: four points between its points. Bright ones are held back, or an edge against the sun keeps its steps
         vec2 e = F.port.zw*uG[9].y;
         vec3 sum = vec3(0.); float n = 0.;
@@ -840,7 +880,7 @@ void main() {
         }
         c = sum/n;
     } else c = textureLod(tColour,uv,0.).rgb;
-    if (uG[4].x > 0. && uG[4].y > 0. && uG[13].x <= 0.) {
+    if (uG[4].x > 0. && uG[4].y > 0. && !pane) {
         vec3 flake = vec3(0.);
         if (uG[9].w > 0.) { vec3 q = calm(uv,c); flake = c-q; c = q; }
         // Back from half the size: of the nine round it (as many as the grain of the blur needs to vanish) those count that lie in the same sharpness, or a sharp edge would take its ground's blur
@@ -886,10 +926,18 @@ void main() {
         c = c*(1.+uG[6].z*.8*exp(-r*.8))+uG[7].rgb*s*uG[6].z;
     }
     c = mix(c,vec3(1.,.985,.95)*1.4,uG[7].w);
-    if (uG[8].w > 0.) {                                                                 // a storm one is in: streaks and grains go by in it
-        vec2 w = vec2(v_q.x*F.port.x*F.port.w,v_q.y);
-        float t = F.cam.w, s = hum(vec2(w.x*2.3-t*7.,w.y*17.+hum(vec2(w.x*1.5-t*3.5,w.y*2.6))*5.)), g = hum(vec2(w.x*26.-t*88.,w.y*230.+t*9.));
-        c = mix(c,uG[8].rgb*(.70+.46*s+.42*smoothstep(.74,1.,g)),uG[8].w);
+    if (uG[8].w > 0.) {
+        // Three depths of moving air. A close figure cuts off the layers
+        // behind it; the grains cross the set even when the camera moves.
+        float depth = away(v_q)/434.;
+        for (int i=0;i<3;++i) {
+            float m = .58*exp2(float(i)*1.7);
+            vec3 at = F.cam.xyz/434.+ray(v_q)*m;
+            vec2 w = at.xy+at.z*vec2(.57,-.29)-F.cam.w*vec2(4.,.31);
+            float a = hum(w*vec2(.8,3.2)), g = hum(w*vec2(18.,65.));
+            float density = smoothstep(.3*m,1.3*m,depth)*uG[8].w;
+            c = mix(c,uG[8].rgb*(.70+.46*a+.42*smoothstep(.74,1.,g)),density*.76);
+        }
     }
     c *= uG[0].x;
     if (uG[5].x > .5) {

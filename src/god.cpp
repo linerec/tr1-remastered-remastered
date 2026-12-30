@@ -82,6 +82,6 @@ bool god_init() {
 }  // namespace
 
 Mod god_mod = {"god", "God Mode (infinite health, cannot be crushed)", god_init, god_tick, god_tick, nullptr, false,
-               false, BOTH_GAMES};
+               false, BOTH_GAMES, true};
 
 }  // namespace trmod

@@ -1,5 +1,7 @@
 // How Kingsmere drives. See city_traffic.h; the lanes, conflicts and crossings are made by laras_home/city/lanes.py.
 #include "city_traffic.h"
+#include "city_prom.h"
+#include "cyclists_guard.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -28,6 +30,7 @@ Shape shapes[Kinds] = {
     {.90f * M, 2.30f * M, .90f * M, .95f * M, .70f * M, .8f * M, 6.7f * M},         // tractor
     {1.3f * M, 3.90f * M, 1.6f * M, 1.15f * M, .45f * M, 1.1f * M, 24.f * M},       // breakdown lorry
 };
+bool lamps_needed(const Scene& w) { return w.dim || (!w.watched && (w.hour < 7 || w.hour > 17.5f)) || w.rain > .12f || w.snow > .15f; }
 float tail_of(int kind) { return shapes[kind].base + shapes[kind].rear; }
 float length_of(int kind) { return shapes[kind].front + tail_of(kind); }
 
@@ -54,7 +57,7 @@ uint32_t paint(uint32_t seed, int kind) {
     static const uint32_t vans[] = {0xeceeee, 0xeceeee, 0xe0e4e6, 0x7a3a1c, 0x2020a0, 0x2e7ec8, 0x2c5020};
     static const uint32_t trucks[] = {0xd8dcde, 0x7a3a1c, 0x2020a0, 0x2c5020, 0x3096c8, 0x505050};
     switch (kind) {
-    case Cab: return seed % 7 ? 0x1c1a1a : 0x3a1620;
+    case Cab: return seed % 7 ? 0x121110 : 0x1f1c17;
     case Van: return vans[seed % 7];
     case Lorry: return trucks[seed % 6];
     case BusK: return 0x2a4a16;                          // the corporation's green
@@ -129,6 +132,14 @@ bool Traffic::start(Net& net, const Settings& s) {
     });
     for (size_t i = 0; i < kerbs.size() && goals_.size() < 110; ++i)
         goals_.push_back({kerbs[i].second, 0, float(kerbs[i].first)});
+    // Town taxi ranks: lanes with Stand bays inside the city (exit == 3)
+    for (uint32_t i = 0; i < n; ++i) {
+        if (net.lanes[i].flags & Country) continue;
+        int stands = 0;
+        for (uint32_t k = net.bay_first[i]; k < net.bay_first[i + 1]; ++k)
+            stands += net.bays[net.bay_of[k]].kind == Stand;
+        if (stands) goals_.push_back({uint16_t(i), 3, float(stands) * 3.f});
+    }
     survey();
     for (int k = 0; k < kSpare; ++k) goals_.push_back({goals_[0].lane, 0, 0.f});        // for whoever is called
     cost_.assign(size_t(goals_.size()) * n, 0xFFFF);
@@ -152,7 +163,7 @@ bool Traffic::start(Net& net, const Settings& s) {
             for (int k = 0; k < book_->buses; ++k) service_.push_back({int8_t(r), 0, -1, 0, 0, int8_t(k)});
             continue;
         }
-        const int buses = (std::max)(2, int(all / (5.f * M) / 300.f + .5f));           // one every five minutes
+        const int buses = (std::max)(4, int(all / (5.f * M) / 135.f + .5f));           // frequent town service so stops never starve without bunching
         for (int k = 0; k < buses; ++k) {
             float at = all * (k + .37f * r) / buses;
             Service v{int8_t(r), 0, -1, at, 0, -1};
@@ -243,6 +254,17 @@ float Traffic::density(const Lane& l, float hour) const {
 }
 
 int Traffic::pick_kind(float hour, uint8_t zone) {
+    // Early morning milk float (04:30..07:15) and late-night police patrol (21:30..05:00), at most one of each in town.
+    if (hour >= 4.5f && hour <= 7.25f && dice_.unit() < .18f) {
+        bool has_milk = false;
+        for (const Car& u : cars_) if (u.doing != Nothing && u.kind == MilkFloat) { has_milk = true; break; }
+        if (!has_milk) return MilkFloat;
+    }
+    if ((hour >= 21.5f || hour < 5.f) && dice_.unit() < .09f) {
+        bool has_pol = false;
+        for (const Car& u : cars_) if (u.doing != Nothing && u.kind == Police) { has_pol = true; break; }
+        if (!has_pol) return Police;
+    }
     const bool work = hour > 7 && hour < 18,
                trade = zone == Port || zone == WorksQ || zone == Wharf || zone == Docklands;
     const float w[] = {30,
@@ -269,6 +291,7 @@ void Traffic::dress(Car& c, int kind) {
 bool Traffic::give_goal(Car& c) {
     const bool trade = c.kind == Van || c.kind == Lorry;
     const bool home = c.kind <= EstateCar && dice_.unit() < .3f, drop = trade && dice_.unit() < .45f;
+    const bool rank = c.kind == Cab && dice_.unit() < .42f;
     const uint32_t n = net_->lanes.n;
     int best = -1;
     float all = 0;
@@ -277,8 +300,16 @@ bool Traffic::give_goal(Car& c) {
         const uint16_t cost = cost_[g * n + c.lane];
         if (cost == 0xFFFF || cost < 150 || q.weight <= 0) continue;
         float w = q.weight;
-        if (q.exit) { if (home || drop || int(g) < edges_ && edge_[g]) continue; }
-        else {
+        if (q.exit == 1) { if (home || drop || rank || int(g) < edges_ && edge_[g]) continue; }
+        else if (q.exit == 3) {
+            if (!rank) continue;
+            int room = 0;
+            for (uint32_t k = net_->bay_first[q.lane]; k < net_->bay_first[q.lane + 1]; ++k)
+                room += net_->bays[net_->bay_of[k]].kind == Stand && bay_car_[net_->bay_of[k]] < 0;
+            for (const Car& u : cars_) room -= (u.doing == Driving && u.goal == int(g) && u.bay < 0);
+            if (room <= 0) continue;
+            w = float(room) * 6.f / (1 + cost * .003f);
+        } else if (q.exit == 0) {
             int room = 0;
             for (uint32_t k = net_->bay_first[q.lane]; k < net_->bay_first[q.lane + 1]; ++k)
                 room += bay_car_[net_->bay_of[k]] < 0;
@@ -287,7 +318,7 @@ bool Traffic::give_goal(Car& c) {
             const bool loading = net_->bays[net_->bay_of[net_->bay_first[q.lane]]].kind == 1;
             if (!(home && !loading) && !(drop && loading)) continue;
             w /= 1 + cost * .004f;                       // not across the whole town to park
-        }
+        } else continue;
         all += w;
         if (dice_.unit() * all < w) best = int(g);
     }
@@ -611,7 +642,7 @@ bool Traffic::may_go(Car& c, int me, int k, float line, float& hold) {
         along += q.length;
     }
     const float top = (std::max)(l.speed * .55f, 5.f * M);
-    const float margin = c.blue ? .2f
+    const float margin = c.blue ? .65f
                                 : (1.3f - .9f * clampf(c.waited / 20.f, 0.f, 1.f)) * (1.4f - .5f * c.temper) +
                                       (c.kind >= Lorry && c.kind <= BusK ? .3f : 0.f);
     bool wait_inside = false;
@@ -712,7 +743,7 @@ bool Traffic::facing_clear(const Car& c, float need, float time) const {
 
 // The nearest thing in the way: distance from the front bumper, how fast it moves along, and what it leaves free.
 float Traffic::obstacle_ahead(Car& c, int me, const Scene& w, float look, float side, float& lead, float& left,
-                              float& right, bool& person) {
+                              float& right, uint8_t& person) {
     (void)me;
     const Shape& b = shapes[c.kind];
     float best = kFar;
@@ -726,7 +757,21 @@ float Traffic::obstacle_ahead(Car& c, int me, const Scene& w, float look, float 
         {
             const float hx = sinf(c.yaw), hz = cosf(c.yaw), lon = dx * hx + dz * hz, lat = dz * hx - dx * hz,
                         cs = fabsf(hx * os + hz * oc), sn = fabsf(hx * oc - hz * os);
-            flank = lon < b.base * .5f + b.front - .1f * M && fabsf(lat) > sn * len + cs * o.half + b.half + .04f * M;
+            const float width = sn * len + cs * o.half;
+            flank = lon < b.base * .5f + b.front - .1f * M && fabsf(lat) > width + b.half + .04f * M;
+            // Walking the future axle path misses the rear wheel of a
+            // rider travelling at nearly our own speed. Keep the current
+            // headway too, especially as the rider slows at a junction.
+            if (o.person == Rider && lon > 0 && !flank && fabsf(lat) < width + b.half + .48f * M) {
+                const float gap = lon - b.base * .5f - b.front - cs * len - sn * o.half;
+                if (gap < best && gap < look) {
+                    best = gap;
+                    lead = o.vx * hx + o.vz * hz;
+                    left = c.side + lat + width;
+                    right = c.side + lat - width;
+                    person = Rider;
+                }
+            }
         }
         // Walk along the way: where the front axle will be, and whether the thing will be there too.
         uint32_t hint = c.hint;
@@ -760,7 +805,7 @@ float Traffic::obstacle_ahead(Car& c, int me, const Scene& w, float look, float 
                     lead = o.vx * hx + o.vz * hz;
                     left = lat + ww;
                     right = lat - ww;
-                    person = o.person != 0;
+                    person = o.person;
                 }
                 return;
             }
@@ -790,6 +835,7 @@ void Traffic::think(Car& c, int me, const Scene& w) {
         const float weak = c.kind == MilkFloat || c.kind == Tractor ? 3.f : c.kind == Lorry || c.kind == BusK || c.kind == Coach || c.kind == Wrecker ? 6.5f : 1.6f;
         top *= 1 - clampf(weak * (fabsf(c.now.pitch) - .015f), 0.f, .6f);
     }
+    if (c.flat) top = (std::min)(top, 2.4f*M); // GUNS
     if (c.over) passing(c, top);
     const float own = top;
     if (c.over) top = (std::min)(top * 1.12f, b.top);
@@ -916,7 +962,7 @@ void Traffic::think(Car& c, int me, const Scene& w) {
             if (s >= free_right && o.hi > -.2f * kBlock) {
                 const float mid = -n.middle[c.lane] + b.half + .08f * M;
                 const float path = nose - c.s + tail;
-                if (s >= mid || c.bypass || c.blue || facing_clear(c, path + 3 * M, path / (3.5f * M))) {
+                if (s >= mid || c.bypass || facing_clear(c, path + 3 * M, path / ((c.blue ? 6.f : 3.5f) * M))) {
                     if (s < mid) { c.bypass = true; c.pass = 1.2f; }
                     squeeze = (std::min)(squeeze, s);
                     pass_end = nose;
@@ -1186,11 +1232,13 @@ void Traffic::think(Car& c, int me, const Scene& w) {
                     if (q2 < a) { a = q2; c.why = InJunction; c.whom = int16_t(has_[h].first); }
                     if (q2 < 0) blocked = true;
                 } else {
+                    const bool heavy_u = u.kind == BusK || u.kind == Coach;
+                    const float margin = heavy_u ? .55f : .25f;
                     if (unose < f.b0 - .1f * M) {
                         if (u.holding && f.b0 > n.lanes[f.other].hold - 60 || m.seq > me_.seq) continue;
-                        if (time_for(f.b1 - rear, u.v, 1.4f * M, 6 * M) + .25f < time_for(room, c.v, b.pull, 7 * M))
+                        if (time_for(f.b1 - rear + (heavy_u ? .9f * M : 0.f), u.v, 1.4f * M, 6 * M) + margin < time_for(room, c.v, b.pull, 7 * M))
                             continue;
-                    } else if (time_for(f.b1 - rear, u.v, 1.2f * M, 6 * M) + .1f < room / (std::max)(c.v, 1 * M))
+                    } else if (time_for(f.b1 - rear + (heavy_u ? .9f * M : 0.f), u.v, 1.2f * M, 6 * M) + (heavy_u ? .4f : .1f) < room / (std::max)(c.v, 1 * M))
                         continue;
                     const float q2 = stop_in(c.v, room);
                     if (q2 < a) { a = q2; c.why = InJunction; c.whom = int16_t(has_[h].first); }
@@ -1212,10 +1260,29 @@ void Traffic::think(Car& c, int me, const Scene& w) {
             const Crossing& x = n.crossings[xi];
             CrossBoard& t = n.cross[xi];
             const float d = base + v.s0 - c.s - front;
+            const float d_end = base + v.s1 - c.s - front;
             if (d < -.4f * M) continue;
             if (c.blue) t.relief = (std::max)(t.relief, 2.f);       // a siren: who is at the kerb stays there
-            const float span = x.left + x.right, lo = (x.left - v.c1 - b.half - .45f * M) / span,
-                        hi = (x.left - v.c0 + b.half + .45f * M) / span;
+            // Keep pedestrian crossings clear: do not pull onto a crossing when a stopped queue or held junction line
+            // immediately beyond it leaves no room for our body to clear the far side of the crossing.
+            if (!c.blue && d > -.15f * M && d < look && c.waited < 12.f) {
+                const bool q_blocks = leader < kFar && lead_v < 1.2f * M &&
+                                      leader > d - .6f * M && leader < d_end + length_of(c.kind) + .7f * M;
+                const bool j_blocks = k < 0 && stuck_at_line && !c.nclaim &&
+                                      (l.length - v.s0 + 1.1f * M) < 3.7f * M &&
+                                      (l.length - c.s - front) < d_end + length_of(c.kind) + .6f * M;
+                if (q_blocks || j_blocks) {
+                    const float q2 = stop_in(c.v, d - 1.1f * M);
+                    if (q2 < a) { a = q2; c.why = q_blocks ? Follows : c.why; c.whom = q_blocks ? int16_t(lead) : -1; }
+                    blocked = true;
+                    continue;
+                }
+            }
+            // The board predicts 1.4 seconds of walking. Allow for the rest
+            // of the stopping time, especially across several fast lanes.
+            const float spare = .65f * M + clampf((c.v / (4.f * M) - 1.4f) * 1.5f * M, 0.f, 3.f * M);
+            const float span = x.left + x.right, lo = (x.left - v.c1 - b.half - spare) / span,
+                        hi = (x.left - v.c0 + b.half + spare) / span;
             const int i0 = int(clampf(lo * 32, 0.f, 31.f)), i1 = int(clampf(hi * 32, 0.f, 31.f));
             const uint32_t mask = (i1 >= 31 ? 0xFFFFFFFFu : (1u << (i1 + 1)) - 1) & ~((1u << i0) - 1);
             const float hard = c.v * c.v / (2 * (std::max)(d - .8f * M, .05f * M));
@@ -1224,8 +1291,12 @@ void Traffic::think(Car& c, int me, const Scene& w) {
                 !c.blue && t.relief <= 0 && (x.kind == ZebraX ? (t.waiting || t.on) && hard < 2.9f * M :
                                              // out of kindness
                                 x.kind == Gap && t.asks > 9 + 14 * c.temper && c.v < 11 * M && hard < 1.8f * M);
-            if (there && hard < 9 * M || give) {
-                const float q2 = stop_in(c.v, d - .5f * M);
+            // A standalone pelican is on an uninterrupted lane. No junction
+            // approach controls this lane. Stop at this cover's own line.
+            const bool pelican = x.kind == LightsX && x.joint >= 0 && n.joints[x.joint].pad == prom::crossing;
+            const auto lamp = pelican ? n.aspect(x.joint,0) : Green;
+            if (there || give || (pelican && lamp != Green && (lamp != Amber || hard < 3.5f*M))) {
+                const float q2 = stop_in(c.v, d - 1.1f * M);
                 if (q2 < a) { a = q2; c.why = People; c.whom = int16_t(xi); }
                 blocked = true;
                 t.held = (std::max)(t.held, c.waited);
@@ -1233,7 +1304,7 @@ void Traffic::think(Car& c, int me, const Scene& w) {
                 continue;                                   // (they are not in order: there may be one before it)
             }
             // Somebody is on it, if not before him: no faster than he could stop.
-            if (t.on && !c.blue && d < look) {
+            if (t.on && d < look) {
                 const float ok = sqrtf(2 * 3.4f * M * (std::max)(d - .6f * M, 0.f)) + 1.7f * M;
                 if (c.v > ok) a = (std::min)(a, clampf((ok - c.v) * 2.5f, -3.2f * M, 0.f));
             }
@@ -1251,19 +1322,21 @@ void Traffic::think(Car& c, int me, const Scene& w) {
     // ---- things that do not belong on a road
     c.horn = (std::max)(0.f, c.horn - kStep);
     c.pass = (std::max)(0.f, c.pass - kStep);
+    bool person_front = false;
     float ov = 0, oleft = 0, oright = 0;
-    bool person = false;
+    uint8_t person = 0;
     if (w.count || !loose_.empty()) {
         const float gap = obstacle_ahead(c, me, w, c.v * 2.8f + 11 * M, squeeze < kFar && c.over ? squeeze : want, ov, oleft, oright, person);
         if (gap < kFar) {
             // Round it, if it stands: to the right or to the left, whichever is less out of the way.
             const float r = oright - b.half - (person ? .8f : .35f) * M,
                         lft = oleft + b.half + (person ? .8f : .35f) * M;
-            const bool still = fabsf(ov) < .6f * M;
+            const bool passing = person == Rider && ov > .6f * M && ov < 6.5f * M && l.length - c.s > 24 * M;
+            const bool still = fabsf(ov) < .6f * M || passing;
             float go = kFar;
-            if (still && l.kind == Road && (c.held > (person ? 3.f : 1.f) || c.pass > 0 || !person && gap > 9 * M)) {
+            if (still && l.kind == Road && (passing || c.held > (person ? 3.f : 1.f) || c.pass > 0 || !person && gap > 9 * M)) {
                 const float mid = -n.middle[c.lane] + b.half + .05f * M;
-                if (lft <= free_left) go = lft;
+                if (!passing && lft <= free_left) go = lft;
                 if (r >= free_right && (fabsf(r) < fabsf(go) || c.pass > 0 && c.way_round < 0) &&
                     !(c.pass > 0 && c.way_round > 0 && go < kFar)) {
                     const float path = gap + front + 2 * b.base + tail + 2 * M;
@@ -1282,7 +1355,7 @@ void Traffic::think(Car& c, int me, const Scene& w) {
                 c.way_round = go;
                 squeeze = kFar;
                 c.pass = 1.6f;
-                a = (std::min)(a, clampf(((person ? 2.2f : 3.6f) * M - c.v) * 1.5f, -3 * M, kPull));
+                a = (std::min)(a, clampf(((passing ? 8.f : person ? 2.2f : 3.6f) * M - c.v) * 1.5f, -3 * M, kPull));
             }
             if (go < kFar && l.kind == Road && c.v < .2f * M && c.held > 3.5f && !clear)
                 c.shunt = (std::max)(c.shunt, 1.f);
@@ -1295,23 +1368,113 @@ void Traffic::think(Car& c, int me, const Scene& w) {
                                               stop_in(c.v, gap - .9f * M));
                 if (hard > 5 * M && c.v > 4 * M && c.horn <= 0) {
                     say(Braked, me, c.v);
-                    say(Horn, me, .6f);
-                    c.horn = 2.5f;
-                    c.toots = (std::max)(c.toots, uint8_t(1));
+                    if (person != 1) {
+                        say(Horn, me, .6f);
+                        c.horn = 2.5f;
+                        c.toots = (std::max)(c.toots, uint8_t(1));
+                    }
                 }
-                if (q < a) { a = q; c.why = InTheWay; c.whom = -1; }
+                if (q < a) { a = q; c.why = person == 1 ? People : InTheWay; c.whom = -1; }
                 blocked = true;
-                c.held += kStep;
-                // One short toot, and most leave it at that. Some ask again, and one in fifteen is no gentleman.
-                const bool rude = c.temper > .93f;
-                if (c.v < .8f * M && c.horn <= 0 && c.held > 1.8f + 2.6f * (1 - c.temper) && !c.blue &&
-                    (!c.toots || c.toots < (rude ? 5 : c.temper > .55f ? 2 : 1))) {
-                    say(Horn, me, !c.toots ? .22f : rude ? .85f : .45f);
-                    ++c.toots;
-                    c.horn = rude ? 5.f + 3 * dice_.unit() : 11.f + 9 * dice_.unit();
+                if (person == 1) {
+                    person_front = true;
+                } else {
+                    c.held += kStep;
+                    const bool rude = c.temper > .93f;
+                    if (c.v < .8f * M && c.horn <= 0 && c.held > 1.8f + 2.6f * (1 - c.temper) && !c.blue &&
+                        (!c.toots || c.toots < (rude ? 5 : c.temper > .55f ? 2 : 1))) {
+                        say(Horn, me, !c.toots ? .22f : rude ? .85f : .45f);
+                        ++c.toots;
+                        c.horn = rude ? 5.f + 3 * dice_.unit() : 11.f + 9 * dice_.unit();
+                    }
                 }
             }
-        } else if ((c.held = (std::max)(0.f, c.held - 2 * kStep)) <= 0 && c.horn <= 0) c.toots = 0;
+        }
+    }
+    // ---- town pedestrians on or beside the carriageway
+    if (w.feet && w.nfeet > 0) {
+        const float look_f = c.v * 2.2f + 5.8f * M;
+        const float hx = sinf(c.yaw), hz = cosf(c.yaw);
+        const float b_front = b.base * .5f + front;
+        float fgap = kFar, fv = 0.f, fleft = 0.f, fright = 0.f;
+        for (int i = 0; i < w.nfeet; ++i) {
+            const Foot& f = w.feet[i];
+            const float dx = f.x - c.x, dz = f.z - c.z;
+            if (fabsf(dx) > look_f + 4 * M || fabsf(dz) > look_f + 4 * M) continue;
+            const float lon = dx * hx + dz * hz;
+            const float lat = -dx * hz + dz * hx;           // left positive
+            if (lon < b_front - .45f * M || lon > b_front + look_f) continue;
+            const float v_lon = f.vx * hx + f.vz * hz;
+            const float v_lat = -f.vx * hz + f.vz * hx;
+            const float t_arr = clampf((std::max)(0.f, lon - b_front) / (std::max)(c.v, 2.f * M), 0.f, 1.2f);
+            const float lat_p = lat + v_lat * t_arr;
+            const float lon_p = lon + v_lon * t_arr;
+            const float half_c = b.half + f.r + .20f * M;
+            const bool in_now = fabsf(lat) < half_c;
+            const bool in_pred = fabsf(lat_p) < half_c && lon_p > b_front - .3f * M;
+            const bool crosses = lat * lat_p <= 0.f && lon_p > b_front - .3f * M && lon_p < b_front + look_f;
+            if (!in_now && !in_pred && !crosses) continue;
+            // If walking steadily out of our path well ahead of us, do not slam on brakes
+            if (!in_pred && !crosses && fabsf(lat_p) > half_c + .45f * M && lon - b_front > c.v * .85f + 3.2f * M)
+                continue;
+            const float g = (std::min)(lon, lon_p) - b_front - f.r;
+            if (g < fgap) {
+                fgap = g;
+                fv = v_lon;
+                fleft = c.side + lat + f.r;
+                fright = c.side + lat - f.r;
+            }
+        }
+        if (fgap < kFar) {
+            // After waiting > 12 s on a straight road, try passing slowly around a stationary person if clear
+            bool bypassed = false;
+            if (c.held > 12.f && fabsf(fv) < .4f * M && l.kind == Road) {
+                const float r = fright - b.half - .8f * M, lft = fleft + b.half + .8f * M;
+                const float mid = -n.middle[c.lane] + b.half + .05f * M;
+                float go = kFar;
+                if (lft <= free_left) go = lft;
+                if (r >= free_right && fabsf(r) < fabsf(go)) {
+                    const float path = fgap + front + 2 * b.base + tail + 2 * M;
+                    if (r >= mid || facing_clear(c, path, path / (3 * M))) go = r;
+                }
+                if (go < kFar) {
+                    want = go;
+                    c.way_round = go;
+                    c.pass = 1.6f;
+                    const float off = fabsf(go - c.side);
+                    if (off < .3f * M || off / .5f + .8f * b.base < fgap) {
+                        a = (std::min)(a, clampf((2.0f * M - c.v) * 1.5f, -3 * M, kPull));
+                        bypassed = true;
+                    }
+                }
+            }
+            if (!bypassed) {
+                const float hard = c.v > fv ? (c.v - fv) * (c.v - fv) / (2 * (std::max)(fgap - .5f * M, .05f * M)) : 0.f;
+                const float q = hard > 4 * M
+                    ? -clampf(hard * 1.15f, 0.f, kHard)
+                    : (std::min)(brake_for(c.v, fgap + .1f * M, (std::max)(fv, 0.f), c), stop_in(c.v, fgap - .85f * M));
+                if (q < a) { a = q; c.why = People; c.whom = -1; }
+                blocked = true;
+                person_front = true;
+                // Propagate wait to any nearby crossing board so kerb relief works cleanly
+                for (int j = 0; j < l.ncross; ++j) {
+                    const uint32_t ci = n.cover_of[l.cross + j];
+                    if (fabsf(n.covers[ci].s0 - (c.s + front + fgap)) < 8.f * M)
+                        n.cross[n.cover_cross[ci]].held = (std::max)(n.cross[n.cover_cross[ci]].held, c.waited + c.held);
+                }
+            }
+        }
+    }
+    if (person_front) {
+        c.held += kStep;
+        // Stop for a person in front; sound the horn after 4 s at most once.
+        if (c.v < .8f * M && c.horn <= 0 && c.held >= 4.f && !c.blue && c.toots == 0) {
+            say(Horn, me, .26f);
+            c.toots = 1;
+            c.horn = 12.f;
+        }
+    } else if (!blocked) {
+        if ((c.held = (std::max)(0.f, c.held - 2 * kStep)) <= 0 && c.horn <= 0) c.toots = 0;
     }
     if (squeeze < kFar) want = (std::min)(want, squeeze);
     else if (squeeze_left > -kFar) want = (std::max)(want, squeeze_left);
@@ -1321,17 +1484,40 @@ void Traffic::think(Car& c, int me, const Scene& w) {
         const Stop& t = n.stops[c.stop];
         if (t.lane == c.lane || c.lane == n.lanes[t.lane].right) {
             const float d = t.s - c.s;
-            if (d < 26 * M && d > -1 * M) {
-                want = t.off;
+            if (d < 34 * M && d > -1 * M) {
+                const float pull_off = t.off + .35f * M;
+                want = pull_off;
+                free_left = (std::max)(free_left, pull_off);
                 a = (std::min)(a, glide_to(c.v, d));
-                // At the pole, or as near to it as somebody lets him.
-                if ((d < .35f * M || c.held > 6 && d < 12 * M) && c.v < .4f * M) {
+                // At the pole, pulled close to the kerb, or as near as traffic lets him.
+                const bool kerb_ok = fabsf(pull_off - c.side) < .35f * M || c.held > 4 || d < -.25f * M;
+                if ((d < .45f * M && kerb_ok || c.held > 8 && d < 3.5f * M) && c.v < .45f * M) {
                     c.doing = Serving;
                     c.v = 0;
-                    c.dwell = 6 + 6 * dice_.unit();
+                    float dwell = 6 + 5 * dice_.unit();
+                    // Headway regulation: hold longer if another bus of the same route & leg is close ahead, shorter if close behind
+                    if (c.route >= 0) {
+                        const float hx = sinf(c.yaw), hz = cosf(c.yaw);
+                        for (size_t j = 0; j < cars_.size(); ++j) {
+                            if (int(j) == me) continue;
+                            const Car& u = cars_[j];
+                            if (u.doing == Nothing || u.kind != BusK || u.route != c.route || u.leg != c.leg) continue;
+                            const float dx = u.x - c.x, dz = u.z - c.z, dist = hypotf(dx, dz);
+                            if (dist < 125 * M) {
+                                if (dx * hx + dz * hz > 0) dwell = (std::max)(dwell, 15.f + 5.f * dice_.unit());
+                                else dwell = (std::min)(dwell, 4.f);
+                            }
+                        }
+                    }
+                    c.dwell = dwell;
                     n.halt[c.stop].bus = me;
                     n.halt[c.stop].number = n.routes[c.route].number;
                     n.halt[c.stop].seats = 30;
+                    const float sn = sinf(c.yaw), cs = cosf(c.yaw);
+                    const float door_ahead = b.base * .5f + b.front - 1.15f * M, door_left = b.half + .35f * M;
+                    n.halt[c.stop].dx = c.x + sn * door_ahead - cs * door_left;
+                    n.halt[c.stop].dz = c.z + cs * door_ahead + sn * door_left;
+                    n.halt[c.stop].arrived = uint8_t(1 + (mix(c.id ^ uint32_t(c.stop) ^ tick_) % 2));
                     say(DoorsOpen, me, 0);
                 }
             } else if (d <= -1 * M) c.stop = -1;
@@ -1441,6 +1627,18 @@ void Traffic::think(Car& c, int me, const Scene& w) {
             break;
         }
     }
+    // Prevent a bus or coach from stalling indefinitely on an empty road due to stale junction claims or a stuck crossing walker
+    if ((c.kind == BusK || c.kind == Coach) && leader > 7 * M &&
+        (c.still > 10.f && (c.why == InJunction || c.why == NoGap || c.why == WrongLane || c.why == Nobody) ||
+         c.still > 25.f && c.why == People)) {
+        c.nclaim = 0;
+        c.holding = false;
+        c.waited = 0;
+        c.still = 0;
+        c.swap = false;
+        c.npath = 0;
+        a = (std::max)(a, .8f * M);
+    }
     c.a = clampf(a, -kHard, b.pull * 1.2f);
     c.blocked = blocked;
     c.brake = c.a < -.5f * M || c.v < .15f * M && blocked;
@@ -1549,14 +1747,36 @@ void Traffic::publish(Car& c, int me) {
     const Net& n = *net_;
     const Shape& b = shapes[c.kind];
     const float hx = sinf(c.yaw), hz = cosf(c.yaw), h = b.base * .5f;
-    const float f = n.road(c.x + hx * h, c.z + hz * h), r = n.road(c.x - hx * h, c.z - hz * h);
+    // JOY wheels. Let both tyres carry the axle through a bend or a dropped kerb.
+    const auto axle = [&](float d) {
+        const float x = c.x + hx*d, z = c.z + hz*d, w = b.half*.84f;
+        if (z < 0) return n.road(x,z);
+        const auto tyre = [&](float a) {
+            const float u = x+hz*a, v = z-hx*a;
+            return n.height(u,v) - ((n.lies(u,v) & 8) ? kKerb : 0.f);
+        };
+        return (tyre(w) + tyre(-w))*.5f;
+    };
+    const float f = axle(h), r = axle(-h);
     c.was = c.now;
     c.now = {c.x, (f + r) * .5f, c.z, c.was.yaw + turn_to(c.was.yaw, c.yaw), atan2f(f - r, b.base), c.wheel, c.steer};
     if (!c.seen) { c.was = c.now; c.seen = true; }
+    // Keep the two samples on the same revolution, including in reverse.
+    c.was.wheel = c.now.wheel - turn_to(c.was.wheel, c.now.wheel);
+    if (c.kind != BusK && c.kind != Coach && c.kind != Tractor && !c.knocked) {
+        const float lateral = c.v * (c.now.yaw - c.was.yaw) / (M * kStep);
+        const float lean = clampf(-.009f * lateral, -.046f, .046f);
+        const float dive = c.doing == Driving && c.v > .2f * M ? clampf(.0045f * c.a / M, -.028f, .012f) : 0.f;
+        c.now.lean = c.was.lean + .18f * (lean - c.was.lean);
+        c.now.dive = c.was.dive + .21f * (dive - c.was.dive);
+    }
+    if (c.kind == Lorry && c.doing == Serving && c.bay >= 0 && n.bays[c.bay].kind == Goods)
+        c.now.shutter = ease(c.was.shutter, c.dwell > 2.f ? 1.f : 0.f, .75f * kStep);
     Vehicle& v = out_[me];
     v.was = c.was;
     v.now = c.now;
-    v.speed = c.v;
+    v.speed = c.lamps & ReverseLamp ? -c.v : c.v;
+    if (c.shunt >= 1 && c.doing == Driving) v.speed = (c.now.wheel - c.was.wheel) * b.wheel / kStep;
     v.id = c.id;
     v.seed = c.seed;
     v.tint = c.tint;
@@ -1591,20 +1811,52 @@ void Traffic::move(Car& c, int me, const Scene& w) {
         c.steer = ease(c.steer, (c.want > c.side ? -.6f : .6f) * (d < 0 ? -1.f : 1.f), 1.2f * kStep);
         c.wheel = std::fmod(c.wheel + d / b.wheel, 2 * kPi);
         c.lamps = uint8_t((c.want > c.side ? LeftLamp : RightLamp) | (d < 0 ? ReverseLamp : 0) |
-                          (w.hour < 7 || w.hour > 17.5f ? HeadLamp : 0));
+                          (lamps_needed(w) ? HeadLamp : 0));
         c.still += kStep;
         return;
     }
     c.shunt = 0;
     c.v = clampf(c.v + c.a * kStep, 0.f, b.top);
     if (c.v < 6 && c.a <= 0) c.v = 0;
-    const float ds = (v0 + c.v) * .5f * kStep;
+    float ds = (v0 + c.v) * .5f * kStep;
+    const Lane& here = n.lanes[c.lane];
+    if (here.kind == About) {
+        // Net marks the two changes of gear in the front axle path.
+        // Pace alone only slows him down. Come to rest at the mark.
+        if (c.change > 0) {
+            c.change -= kStep;
+            c.v = ds = 0;
+            c.brake = true;
+        } else for (int j = 1; j + 1 < here.count; ++j) {
+            const int k = here.first + j;
+            const float d = n.along[k] - c.s;
+            if (d <= 0 || n.pace[k] != 90.f) continue;
+            const float v = sqrtf(2 * 1.9f * M * (std::max)(d - v0 * kStep, 0.f));
+            if (c.v > v) {
+                c.brake = true;
+                c.v = v;
+                ds = (v0 + c.v) * .5f * kStep;
+            }
+            if (ds >= d || v == 0) {
+                ds = d;
+                c.v = 0;
+                c.change = .37f;
+                c.brake = true;
+            }
+            break;
+        }
+    }
     const Spot before = n.at(c.lane, c.s, c.hint);
     const float bx = before.x - cosf(before.yaw) * c.side, bz = before.z + sinf(before.yaw) * c.side;
-    // Sideways only as he rolls, and gently.
-    const float rate = (std::min)(1.25f * M, c.v * (c.v < 4 * M ? .55f : .24f));
-    const float slide = clampf((c.want - c.side) * 1.8f, -rate, rate);
-    c.slide += clampf(slide - c.slide, -2.2f * M * kStep, 2.2f * M * kStep);
+    // Sideways only as he rolls, and gently (slightly crisper pull-in angle when berthing at a bus stop).
+    const bool pulling_in = c.stop >= 0 &&
+        (n.stops[c.stop].lane == c.lane || c.lane == n.lanes[n.stops[c.stop].lane].right) &&
+        n.stops[c.stop].s - c.s < 34 * M && n.stops[c.stop].s - c.s > -1 * M;
+    const float rate = pulling_in
+        ? (std::min)(1.85f * M, c.v * (c.v < 6.f * M ? .76f : .40f))
+        : (std::min)(1.25f * M, c.v * (c.v < 4 * M ? .55f : .24f));
+    const float slide = clampf((c.want - c.side) * (pulling_in ? 2.8f : 1.8f), -rate, rate);
+    c.slide += clampf(slide - c.slide, -(pulling_in ? 4.8f : 2.2f) * M * kStep, (pulling_in ? 4.8f : 2.2f) * M * kStep);
     c.slide = clampf(c.slide, -rate, rate);
     c.side += c.slide * kStep;
     if (c.from >= 0 && fabsf(c.side) < .25f * kBlock) c.from = -1;
@@ -1614,7 +1866,7 @@ void Traffic::move(Car& c, int me, const Scene& w) {
         const Lane& l = n.lanes[c.lane];
         if (!c.npath) {
             if (l.flags & Leaves) {
-                if (c.v < 3 * M && looked_at(c.lane)) { c.s = l.length; c.v = 0; break; }          // not while she looks
+                if (looked_at(c.lane) && !hidden(w, c.x, c.z, 12 * M)) { c.s = l.length; c.v = 0; break; }          // not while she looks
                 ++stats_.left;
                 for (Service& s : service_)
                     if (s.car == me) {
@@ -1668,15 +1920,21 @@ void Traffic::move(Car& c, int me, const Scene& w) {
         const float to = clampf(turn_to(c.yaw, atan2f(mx * way, mz * way)), -.66f, .66f);
         c.steer = ease(c.steer, to, 1.6f * kStep * (l.kind == About ? 2.5f : 1.5f));
     }
-    c.wheel = std::fmod(c.wheel + way * ds / b.wheel, 2 * kPi);
+    c.wheel = std::fmod(c.wheel + way * went / b.wheel, 2 * kPi);
     // Lamps.
     int flash = c.flash;
-    if (l.kind == Turn && l.turn && l.turn != 2) flash = l.turn;
-    else if (l.kind == Ring || l.kind == Road && c.npath) {
+    if (l.kind == Turn && l.turn && l.turn != 2) {
+        // A roundabout entrance bends left even when he is going right.
+        // Keep his approach signal through that bend.
+        if (c.npath && n.lanes[c.path[0]].kind == Ring)
+            flash = (c.lamps & RightLamp) ? -1 : (c.lamps & LeftLamp) ? 1 : 0;
+        else flash = l.turn;
+    }
+    else if ((l.kind == Ring || l.kind == Road) && c.npath) {
         const Lane& q = n.lanes[c.path[0]];
-        if (l.length - c.s < 34 * M && q.kind == Turn && q.turn) flash = q.turn;
+        if (l.length - c.s < 34 * M && q.kind == Turn && q.turn) flash = q.turn == 2 ? -1 : q.turn;
         // roundabout: right for the far side
-        if (l.kind == Road && c.npath && q.control == Give && c.npath > 1 && n.lanes[c.path[1]].kind == Ring) {
+        if (l.kind == Road && l.length - c.s < 34 * M && q.control == Give && c.npath > 1 && n.lanes[c.path[1]].kind == Ring) {
             float round = 0;
             int j = 1;
             for (; j < c.npath && n.lanes[c.path[j]].kind == Ring; ++j) round += n.lanes[c.path[j]].length;
@@ -1686,7 +1944,7 @@ void Traffic::move(Car& c, int me, const Scene& w) {
     if (c.swap) flash = c.flash ? c.flash : flash;
     const bool hazard = c.trouble > 0;
     if (c.bay >= 0 && n.bays[c.bay].lane == c.lane && n.bays[c.bay].s - c.s < 25 * M) flash = 1;
-    const bool dark = w.hour < 7 || w.hour > 17.5f || w.rain > .35f;
+    const bool dark = lamps_needed(w);
     c.lamps =
         uint8_t((flash > 0   ? LeftLamp
                  : flash < 0 ? RightLamp
@@ -1726,8 +1984,16 @@ void Traffic::manoeuvre(Car& c, int me, const Scene& w) {
             }
             if (l.length < nose + .2f * M) c.dwell = 1;
             if (w.count && w.things) {
-                const float dx = w.things[0].x - c.x, dz = w.things[0].z - c.z;
-                if (dx * dx + dz * dz < 7 * M * 7 * M) c.dwell = (std::max)(c.dwell, 1.f);
+                for (int i = 0; i < w.count; ++i) {
+                    const float dx = w.things[i].x - c.x, dz = w.things[i].z - c.z;
+                    if (dx * dx + dz * dz < 7 * M * 7 * M) { c.dwell = (std::max)(c.dwell, 1.f); break; }
+                }
+            }
+            if (w.feet && w.nfeet > 0) {
+                for (int i = 0; i < w.nfeet; ++i) {
+                    const float dx = w.feet[i].x - c.x, dz = w.feet[i].z - c.z;
+                    if (dx * dx + dz * dz < 5 * M * 5 * M) { c.dwell = (std::max)(c.dwell, .8f); break; }
+                }
             }
         }
         for (uint32_t k = 0; k < on_count_[c.lane]; ++k) {  // one at a time
@@ -1758,17 +2024,30 @@ void Traffic::manoeuvre(Car& c, int me, const Scene& w) {
             return;
         }
     } else v = (in ? 1.15f : 1.7f) * M * clampf(.25f + (std::min)(c.u, x_all - c.u) / (.5f * kBlock), .25f, 1.f);
-    if (v > 0 && w.count) {
-        float lead, l2, r2;
-        bool person;
-        const float dx = w.things[0].x - c.x, dz = w.things[0].z - c.z, hx = sinf(c.yaw), hz = cosf(c.yaw),
-                    sign = in ? -1.f : 1.f;
-        const float lon = (dx * hx + dz * hz) * sign, lat = fabsf(dx * hz - dz * hx);
-        (void)lead; (void)l2; (void)r2; (void)person;
-        if (lon > 0 && lon < b.base * .5f + (in ? b.rear : b.front) + 1.6f * M &&
-            lat < b.half + w.things[0].half + .4f * M)
-            v = 0;
+    if (v > 0 && (w.count || w.nfeet > 0)) {
+        const float hx = sinf(c.yaw), hz = cosf(c.yaw), sign = in ? -1.f : 1.f;
+        const float max_lon = b.base * .5f + (in ? b.rear : b.front) + 1.6f * M;
+        for (int i = 0; w.things && i < w.count; ++i) {
+            const auto& o = w.things[i];
+            const float dx = o.x - c.x, dz = o.z - c.z;
+            const float lon = (dx * hx + dz * hz) * sign, lat = fabsf(dx * hz - dz * hx);
+            if (lon > 0 && lon < max_lon + (std::max)(o.front, o.rear) && lat < b.half + o.half + .4f * M) {
+                v = 0;
+                break;
+            }
+        }
+        for (int i = 0; v > 0 && w.feet && i < w.nfeet; ++i) {
+            const auto& f = w.feet[i];
+            const float dx = f.x - c.x, dz = f.z - c.z;
+            const float lon = (dx * hx + dz * hz) * sign, lat = fabsf(dx * hz - dz * hx);
+            if (lon > 0 && lon < max_lon + f.r && lat < b.half + f.r + .4f * M) {
+                v = 0;
+                break;
+            }
+        }
     }
+    const bool braking = v == 0 || v < c.v - .5f * M * kStep;
+    const float old_x = c.rx, old_z = c.rz;
     c.u += (in ? -v : v) * kStep;
     const bool done = in ? c.u <= 0 : c.u >= x_all;
     c.u = clampf(c.u, 0.f, (std::max)(x_all, c.u));
@@ -1791,9 +2070,9 @@ void Traffic::manoeuvre(Car& c, int me, const Scene& w) {
     c.v = v;
     const float lock = atanf(b.base / radius);
     c.steer = ease(c.steer, v > 0 || c.dwell < .5f ? (u < x_all * .5f ? lock : -lock) : c.steer, 1.5f * kStep);
-    c.wheel = std::fmod(c.wheel + (in ? -v : v) * kStep / b.wheel, 2 * kPi);
-    c.lamps = uint8_t((in ? LeftLamp : RightLamp) | (in && c.dwell <= 0 ? ReverseLamp : 0) | (v == 0 ? BrakeLamp : 0) |
-                      (w.hour < 7 || w.hour > 17.5f ? HeadLamp : 0));
+    c.wheel = std::fmod(c.wheel + (in ? -1.f : 1.f) * hypotf(c.rx - old_x, c.rz - old_z) / b.wheel, 2 * kPi);
+    c.lamps = uint8_t((in ? LeftLamp : RightLamp) | (in && c.dwell <= 0 ? ReverseLamp : 0) | (braking ? BrakeLamp : 0) |
+                      (lamps_needed(w) ? HeadLamp : 0));
     if (c.dwell > 0 || !done) return;
     if (in) {
         c.doing = Parked;
@@ -1822,6 +2101,12 @@ float Traffic::speed_from(const Scene& w, uint16_t lane, float s, int kind, floa
     const Lane& l = n.lanes[lane];
     const auto before = [&](float gap, float his) { v = (std::min)(v, sqrtf(his * his + 2 * 1.8f * M * (std::max)(gap, 0.f))); };
     before(l.length - s - 4 * M, 0);
+    // The crowd is still filling in when a district wakes up. Leave
+    // braking room even if its crossing board is empty on this tick.
+    for (int j = 0; j < l.ncross; ++j) {
+        const Cover& strip = n.covers[n.cover_of[l.cross + j]];
+        if (strip.s0 > s) before(strip.s0 - s - shapes[kind].front - 1.5f * M, 0);
+    }
     for (const Car& u : cars_) if (u.doing != Nothing && u.lane == lane && u.s > s) before(u.s - tail_of(u.kind) - s - shapes[kind].front - 3 * M, u.v);
     uint32_t hint = 0;
     const Spot q = n.at(lane, s, hint);
@@ -1852,6 +2137,7 @@ bool Traffic::cuts_in(uint16_t lane, float s, int kind, float v) const {
     return false;
 }
 
+#include "driver_rounds.inl"
 bool Traffic::spawn_driving(const Scene& w, bool anywhere) {
     if (near_lanes_.empty() || near_weight_.back() <= 0) return false;
     const Net& n = *net_;
@@ -1859,11 +2145,25 @@ bool Traffic::spawn_driving(const Scene& w, bool anywhere) {
     const size_t i = size_t(std::lower_bound(near_weight_.begin(), near_weight_.end(), t) - near_weight_.begin());
     const uint16_t lane = near_lanes_[(std::min)(i, near_lanes_.size() - 1)];
     const Lane& l = n.lanes[lane];
-    const int kind = pick_kind(w.hour, l.zone);
+    int kind = pick_kind(w.hour, l.zone);
+    if (w.hour >= 4.4f && w.hour <= 7.8f && l.rank <= 3 && l.zone != Port) {
+        int milks = 0;
+        for (const Car& u : cars_) milks += (u.doing != Nothing && u.kind == MilkFloat && !(n.lanes[u.lane].flags & Country));
+        if (milks < 2 && dice_.unit() < .22f) kind = MilkFloat;
+    } else if (w.hour >= 9.0f && w.hour <= 18.0f && (l.rank >= 4 || (l.flags & Enters)) && l.length > 26 * M) {
+        int coaches = 0;
+        for (const Car& u : cars_) coaches += (u.doing != Nothing && u.kind == Coach && !(n.lanes[u.lane].flags & Country));
+        if (coaches < 2 && dice_.unit() < .14f) kind = Coach;
+    }
     const Shape& b = shapes[kind];
     const float s =
         l.flags & Enters && dice_.unit() < .5f ? tail_of(kind) + 1 * M : dice_.between(tail_of(kind), l.length - 3 * M);
     if (l.length < length_of(kind) + 6 * M) return false;
+    // Never create a car with any part of its body across the landing.
+    for (int j = 0; j < l.ncross; ++j) {
+        const Cover& strip = n.covers[n.cover_of[l.cross + j]];
+        if (s + b.front + 2 * M > strip.s0 && s - tail_of(kind) - M < strip.s1) return false;
+    }
     uint32_t hint = 0;
     const Spot q = n.at(lane, s, hint);
     if (hypotf(q.x - w.x, q.z - w.z) > set_.reach || !anywhere && !unseen(w, lane, s, kind, 45 * M)) return false;
@@ -1882,6 +2182,7 @@ bool Traffic::spawn_driving(const Scene& w, bool anywhere) {
     if (me < 0) return false;
     Car c;
     dress(c, kind);
+    letter(c, w.hour, l.zone, q.x, q.z);
     c.lane = lane;
     c.s = s;
     c.hint = hint;
@@ -1908,18 +2209,48 @@ void Traffic::spawn_parked(const Scene& w, bool anywhere) {
     for (int k = 0; k < tries; ++k) {
         const int i = anywhere ? k : dice_.below(int(n.bays.n));
         const Bay& b = n.bays[i];
-        if (bay_car_[i] >= 0 || b.kind || stats_.parked >= int(set_.most * set_.standing)) continue;
-        if ((mix(uint32_t(i) * 7919u ^ set_.seed) & 1023) > full * 1023) continue;
+        const bool rank = b.kind == Stand && !(n.lanes[b.lane].flags & Country);
+        if (bay_car_[i] >= 0 || (!rank && b.kind) || (!rank && stats_.parked >= int(set_.most * set_.standing))) continue;
+        if (!rank && (mix(uint32_t(i) * 7919u ^ set_.seed) & 1023) > full * 1023) continue;
+        if (rank) {
+            // Keep at least one slot open at the rear of a taxi rank, and populate front slots first
+            int occ = 0, total = 0;
+            for (uint32_t j = n.bay_first[b.lane]; j < n.bay_first[b.lane + 1]; ++j) {
+                const int bi = n.bay_of[j];
+                if (n.bays[bi].kind != Stand) continue;
+                ++total;
+                if (bay_car_[bi] >= 0) ++occ;
+            }
+            if (occ >= (std::max)(1, total - 1)) continue;
+        }
         uint32_t hint = 0;
         const Spot q = n.at(b.lane, b.s, hint);
-        if (hypotf(q.x - w.x, q.z - w.z) > set_.reach * .85f || !anywhere && !unseen(w, b.lane, b.s + 2.6f * M, Hatch, 45 * M)) continue;
+        if (hypotf(q.x - w.x, q.z - w.z) > set_.reach * .85f || !anywhere && !unseen(w, b.lane, b.s + 2.6f * M, rank ? Cab : Hatch, 45 * M)) continue;
+        if (!rider_space(w, q.x, q.z, q.yaw, Van, fabsf(b.off) + 3 * M)) continue;
         const int me = fresh();
         if (me < 0) return;
         Car c;
+        if (rank) {
+            dress(c, Cab);
+            c.lane = b.lane;
+            c.bay = int16_t(i);
+            c.s = b.s + shapes[Cab].base;
+            c.side = c.rside = c.want = b.off;
+            c.doing = Serving;
+            c.dwell = 35 + 75 * dice_.unit();
+            const Spot f = n.at(b.lane, c.s, c.hint);
+            c.rx = f.x - cosf(f.yaw) * c.side - sinf(f.yaw) * shapes[Cab].base;
+            c.rz = f.z + sinf(f.yaw) * c.side - cosf(f.yaw) * shapes[Cab].base;
+            cars_[me] = c;
+            bay_car_[i] = int16_t(me);
+            place_car(cars_[me]);
+            continue;
+        }
         const uint32_t s = mix(uint32_t(i) * 31u + 7u);      // the same car in front of the same house
         dress(c, s % 11 == 0 ? Van : s % 11 < 6 ? Hatch : s % 11 < 9 ? Saloon : EstateCar);
         c.seed = s;
         c.tint = paint(mix(s), c.kind);
+        letter(c, w.hour, b.zone, q.x, q.z);
         c.lane = b.lane;
         c.bay = int16_t(i);
         c.doing = Arriving;
@@ -1967,10 +2298,11 @@ void Traffic::buses(const Scene& w) {
             s.at = at + c.s;
             continue;
         }
-        const bool night = w.hour > .5f && w.hour < 5.5f;
+        const bool late_night = w.hour > .5f && w.hour < 5.5f;
+        const bool night = late_night && s.route != 0;      // route 0 keeps a reduced night-bus service through the small hours
         if (s.turn < 0 && s.wait > 0) { s.wait -= kStep; continue; }
         if (s.turn < 0) s.at += (std::min)(5.f * M * kStep, leg_length_[s.leg][s.route]);
-        if (s.turn < 0 && s.at >= leg_length_[s.leg][s.route]) { s.leg ^= 1; s.at = 0; s.wait = 40 + 50 * dice_.unit(); continue; }
+        if (s.turn < 0 && s.at >= leg_length_[s.leg][s.route]) { s.leg ^= 1; s.at = 0; s.wait = (late_night ? 110 : 15) + (late_night ? 90 : 20) * dice_.unit(); continue; }
         if (s.turn < 0 && (night || (tick_ + uint32_t(s.route) * 7) % 10)) continue;
         // Is it near enough to be a bus?
         float at = s.at;
@@ -1989,7 +2321,8 @@ void Traffic::buses(const Scene& w) {
         uint32_t hint = 0;
         const Spot p = n.at(q[k], at, hint);
         const bool out = awake_ && s.turn >= 0 && (l.flags & Country || p.z < 60 * kBlock);
-        if (!out && hypotf(p.x - w.x, p.z - w.z) > set_.reach * .97f || tick_ > 2 && !unseen(w, q[k], at, BusK, 60 * M)) continue;
+        if (!out && hypotf(p.x - w.x, p.z - w.z) > set_.reach * .97f || tick_ > 32 && !unseen(w, q[k], at, BusK, 60 * M)) continue;
+        if (!rider_space(w, p.x, p.z, p.yaw, BusK, body)) continue;
         bool room = true;
         for (uint32_t j = 0; j < on_count_[q[k]]; ++j) {
             const On& o = on_[on_first_[q[k]] + j];
@@ -2006,6 +2339,7 @@ void Traffic::buses(const Scene& w) {
         Car c;
         dress(c, BusK);
         if (s.turn >= 0) c.seed &= ~32u;                    // always the double-decker: she may want to sit upstairs
+        letter(c, w.hour, l.zone, p.x, p.z);
         c.lane = q[k];
         c.chain = uint16_t(k);
         c.route = s.route;
@@ -2164,9 +2498,9 @@ void Traffic::step(const Scene& seen) {
         if (c.goal >= 0 && c.post < 0 && goals_[c.goal].exit != 1 && c.lane == goals_[c.goal].lane && c.bay < 0 &&
             c.route < 0 && c.trouble <= 0) {
             int best = -1;
-            const bool yard = goals_[c.goal].exit == 2;
+            const bool yard = goals_[c.goal].exit == 2 || goals_[c.goal].exit == 3;
             const int kind = yard ? Stand : c.kind >= Van ? Goods : Row;
-            for (uint32_t k = n.bay_first[c.lane]; k < n.bay_first[c.lane + 1] && (best < 0 || yard); ++k) {     // in a yard the furthest
+            for (uint32_t k = n.bay_first[c.lane]; k < n.bay_first[c.lane + 1] && (best < 0 || yard); ++k) {     // in a yard or rank, the furthest free bay
                 const int b = n.bay_of[k];
                 if (bay_car_[b] < 0 && n.bays[b].kind == kind &&
                     n.bays[b].s > c.s + c.v * c.v / (2 * 1.1f * M) + 4 * M &&
@@ -2225,8 +2559,31 @@ void Traffic::step(const Scene& seen) {
             const bool bus = c.stop >= 0;
             c.brake = false;
             const bool rests = c.bay >= 0 && n.bays[c.bay].kind == Stand;
+            const bool taxi_rank = rests && c.kind == Cab && !(n.lanes[c.lane].flags & Country);
+            // Taxi rank: if a bay further ahead in the rank is free, move up to it!
+            if (taxi_rank && tick_ % 10 == 0) {
+                int ahead_bay = -1;
+                float best_s = n.bays[c.bay].s;
+                for (uint32_t k = n.bay_first[c.lane]; k < n.bay_first[c.lane + 1]; ++k) {
+                    const int bi = n.bay_of[k];
+                    if (n.bays[bi].kind == Stand && bay_car_[bi] < 0 && n.bays[bi].s > best_s) {
+                        best_s = n.bays[bi].s;
+                        ahead_bay = bi;
+                    }
+                }
+                if (ahead_bay >= 0) {
+                    bay_car_[c.bay] = -1;
+                    c.bay = int16_t(ahead_bay);
+                    bay_car_[ahead_bay] = int16_t(i);
+                    c.doing = Driving;
+                    c.dwell = 0;
+                    continue;
+                }
+            }
+
+            const bool dark = lamps_needed(w);
             c.lamps = uint8_t((bus ? c.dwell > 14 ? 0 : LeftLamp : rests ? 0 : LeftLamp | RightLamp) |
-                              ((w.hour < 7 || w.hour > 17.5f) && !rests ? HeadLamp | (bus ? CabinLamp : 0) : 0));
+                              (dark && (!rests || taxi_rank) ? HeadLamp | (bus || c.kind == Coach ? CabinLamp : 0) : 0));
             if (bus && c.route >= 0) {                      // by the book: not before its time
                 for (const Service& s : service_) {
                     if (s.car != int(i) || s.turn < 0) continue;
@@ -2288,8 +2645,11 @@ void Traffic::step(const Scene& seen) {
     }
     for (size_t i = 0; i < cars_.size(); ++i) {
         Car& c = cars_[i];
+        if (c.doing != Driving && c.doing != Arriving && c.doing != Departing) continue;
+        const Car before = c;
         if (c.doing == Driving) { lane_change(c, int(i)); move(c, int(i), w); }
         else if (c.doing == Arriving || c.doing == Departing) manoeuvre(c, int(i), w);
+        keep_clear(c, before, w);
     }
     lists();
     buses(w);
@@ -2351,6 +2711,9 @@ Pose Traffic::pose(int slot, float t) const {
     p.pitch = mix_(v.was.pitch, v.now.pitch);
     p.wheel = v.was.wheel + turn_to(v.was.wheel, v.now.wheel) * t;
     p.steer = mix_(v.was.steer, v.now.steer);
+    p.lean = mix_(v.was.lean, v.now.lean);
+    p.dive = mix_(v.was.dive, v.now.dive);
+    p.shutter = mix_(v.was.shutter, v.now.shutter);
     return p;
 }
 

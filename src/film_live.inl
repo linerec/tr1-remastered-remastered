@@ -81,8 +81,8 @@ void recline(street::Frame& f, float t) {
     const int drop=int(std::lround((std::max)(-6.f,(std::min)(12.f,cushion))));
     f.root[1]=int16_t(f.root[1]+drop);
     for (auto& piece:j) piece.p.y+=float(drop);
-    const float take=acting::ease((t-2.12f)/.54f)*(1-acting::ease((t-6.98f)/1.08f));
-    rest.settle(j,t,take);
+    rest.settle(j,t,1);
+    filmstudy::rest(j,1);
     for (int k:{8,11}) for (int i=k; i<k+3; ++i)
         f.rot[i]=encode((i==k ? j[7] : j[i-1]).r.inv()*j[i].r);
 }
@@ -91,8 +91,8 @@ void hands(const std::string& hers, const street::Frame& f, int x, int y, int z,
     using namespace street;
     posture::Joint piece[posture::Pieces];                              // as they will be seen: in this frame, and as she carries herself in it
     if (!posture::pieces(f, piece)) return;
-    posture::with(piece);
-    filmcontact::clear(piece);
+    if (home_draw::cache().sample[home_draw::player].upright != 0) posture::with(piece);
+    filmcontact::finish(piece);
     static const struct { const char* name; int piece; float at[3]; } parts[] = {{"hand_r", 10, {0, -.08f, .02f}}, {"hand_l", 13, {0, -.08f, .02f}},
         {"muzzle_r", 10, {-.026f, -.25f, .075f}}, {"muzzle_l", 13, {.024f, -.25f, .075f}},      // of the pistol in it (HAND_PISTOL)
         {"foot_l", 3, {0, -.05f, .05f}}, {"foot_r", 6, {0, -.05f, .05f}},
@@ -231,7 +231,7 @@ void lamps(const films::Shot& s, float ms) {
     }
 }
 // How far something of the house is in her right hand (`hold lara right telephone at MS`, `hold lara right none at MS`): 0 not yet, 1 quite; below 0 there is no film.
-// telephone: the receiver of the study's own, 0 on its rest, 1 at her ear.
+// The receiver attaches at the grip cue. Its travel is in the arm solve.
 float in_hand(const char* what, float lasts) {
     films::Shot s;
     float ms = 0;
@@ -248,7 +248,7 @@ float in_hand(const char* what, float lasts) {
     }
     return in;
 }
-float telephone() { return in_hand("telephone", 1030); }
+float telephone() { return filmplay::live() ? float(filmstudy::current().held) : -1.f; }
 float receiverGrip() {
     films::Shot shot;
     float ms=0, curl=0;
@@ -259,7 +259,7 @@ float receiverGrip() {
         const bool take=h.prop=="telephone";
         if (take==holding || (take ? ms+245.f : ms)<float(h.at)) continue;
         holding=take;
-        curl=filmcontact::fingerLoad(ms,h.at,take,1030.f);
+        curl=filmcontact::fingerLoad(ms,h.at,take,0);
     }
     return curl;
 }
@@ -332,6 +332,7 @@ struct Soles { float step = .66f, apart = .10f, along = 29, across = 12; int las
 std::map<std::string, Soles> soles;
 // Before the talks' own acting: true, a film has her.
 bool directs(uint8_t* lara) {
+    filmstudy::current()={};
     films::Shot s;
     float ms = 0;
     if (!lara || !filmplay::live() || !filmplay::shot(s, ms)) { filmplay::without_her(false); fingers(); film_rigs::forget(); if (lara && before.on) { give_back(lara); undress(); stand_down(lara); hang = 2; } if (lara && hang > 0) { --hang; hang_braid(float(uint16_t(at<int16_t>(lara, tr1::ITEM_ROT_Y))) * (360.f / 65536.f)); } if (lara) at_home_again(lara); return false; }
@@ -461,6 +462,7 @@ bool directs(uint8_t* lara) {
     float idle = staged ? !walk.on && play.now && play.now->at > 0 && !play.was ? 1 - films::clamp01((ms - float(play.now->at)) / (std::max)(1.f, float(play.now->blend))) : 0.f : 1.f;
     if (!staged) if (const auto c = poses::bank().find(0, "stage.poise")) { f = c->sample(ms * .030f); staged = f.n == 15; }
     acting::Pose look = filmface::face(s, hers, ms, filmstage::voices());
+    filmface::waking(look, play);
     const float own[2] = {look.turn, look.nod};
     // Head and eyes go to somebody, to the lens or a place; the chest follows a little.
     for (const films::Look& l : s.looks) {
@@ -497,7 +499,18 @@ bool directs(uint8_t* lara) {
         const bool lying = play.now && play.now->clip == "t_seat_aim";
         if (lying) recline(f, play.at);
         else { rest.last=-1; book.last=-1; }
-        const float body = (lying || fitted) ? 0.f : walk.on ? posture::kWalks : 1.f;
+        auto& phone=filmstudy::current();
+        phone=filmstudy::phone(s,hers,ms);
+        const bool rising=play.now && play.now->clip=="fit_reach" && play.at<3;
+        if (rising || phone.weight>0) {
+            posture::Joint j[posture::Pieces];
+            if (posture::pieces(f,j)) {
+                if (rising) filmstudy::rest(j,1-posture::soft((play.at-1.75f)/1.25f));
+                filmstudy::answer(j,phone,{float(x),float(y),float(z)},p.yaw*.01745329f);
+                for (int i=8;i<=10;++i) f.rot[i]=street::encode(j[i-1].r.inv()*j[i].r);
+            }
+        }
+        const float body = (lying || fitted || phone.weight>0) ? 0.f : walk.on ? posture::kWalks : 1.f;
         if (home_draw::stage(home_draw::player, lara, 1409, f, body, idle, true, near_))
             home_draw::cache().sample[home_draw::player].cinema=true;
         hands(hers, f, x, y, z, p.yaw, lying ? play.at : -1.f);

@@ -15,6 +15,8 @@
 #include "../src/vehicle_pool.h"
 #include "../src/posture_play.h"
 #include "../src/posture_skin.h"
+#include "../src/city_physics.h"
+#include "../src/country_floor.h"
 
 // ---- what the modules need of the rest of the mod ----
 namespace trmod {
@@ -24,6 +26,12 @@ veh::Surface SrfMap::sample(int, float, float, veh::Surface fallback) const { re
 }
 static int g_first_game_asked = 0;       // of the first game's own things, while the second one is on
 static bool first_only() { g_first_game_asked += eng::two(); return false; }
+namespace country { const Field& field() { static Field f; first_only(); return f; } }      // the torch asks the town and the grounds of Home
+namespace cityphys {
+bool ready() { return first_only(); }
+Ray ray(const float*, const float*, unsigned) { first_only(); return {}; }
+}
+namespace grace { void finish(uint8_t*) {} void note(const char*) {} }      // her manners in every game: grace_test.cpp looks at them
 bool quest_camera(int*, int*, int*, int*, int*, int*) { return first_only(); }
 bool editor_camera(int*, int*, int*, int*, int*, int*) { return first_only(); }
 bool editor_active() { return first_only(); }
@@ -31,13 +39,26 @@ bool editor_holds_game() { return first_only(); }
 void editor_frame_tick() { first_only(); }
 namespace film_home { bool camera(int*, int*, int*, int*, int*, int*) { return first_only(); } }
 namespace filmplay { bool without_her() { return first_only(); } }
+namespace pause { bool busy() { return false; } }
+void lara_hd_hands(int) {}
 namespace city {
 bool rooms_camera(int*, int*, int*, int*, int*, int*) { return first_only(); }
 bool bus_camera(int*, int*, int*, int*, int*, int*) { return first_only(); }
 bool bus_hides_her() { return first_only(); }
 bool rooms_hides_her() { return first_only(); }
-void eye(int, int, int, int&, int&, int&) { first_only(); }
+int rooms_here() { first_only(); return -1; }
+float rooms_seen(const float[3], const float[3]) { first_only(); return 1; }
+void eye(const double[3], int&, int&, int&, int&, int&, int&) { first_only(); }
+namespace playground { bool camera(int&, int&, int&, int&, int&, int&) { return first_only(); } }
+void level_shot(uint8_t*) { first_only(); }
+void begin_shot(int) {}
+void end_shot(int, bool, bool) {}
 namespace tops { bool lean(int, int, int8_t&, int8_t&) { return first_only(); } }
+}
+namespace fight {
+bool aim(float[3]) { return false; }
+bool in_town() { return false; }
+void fired(int, const float[3], const float[3], bool) {}
 }
 bool quest_npc_item(int) { return first_only(); }
 int fault_here(const char* what, const EXCEPTION_POINTERS* e) { box::check(false, "%s: a fault, %08lX", what, e->ExceptionRecord->ExceptionCode); return EXCEPTION_EXECUTE_HANDLER; }
@@ -193,7 +214,7 @@ static LONG WINAPI crash_two(EXCEPTION_POINTERS* e) {
 static int second_slots() {              // how many slots of the wheel are the second game's own
     int kind, count, n = 0;
     bool have, active;
-    for (int i = 0; wheel_slot(i, &kind, &have, &count, &active); ++i) n += kind >= 7;
+    for (int i = 0; wheel_slot(i, &kind, &have, &count, &active); ++i) n += kind >= 11; // K_HARPOON through K_FLARES (wheel.cpp, Kind)
     return n;
 }
 

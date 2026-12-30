@@ -18,6 +18,7 @@ import struct
 import sys
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import astuple
 from pathlib import Path
 
@@ -54,6 +55,8 @@ HOURS = np.dtype([('at', '<f4', (7, 4))])                     # Sunday first: op
 CUP = np.dtype([('p', '<f4', 3), ('there', '<f4')])          # beside SEAT: where that guest's glass stands
 LEAF = np.dtype([('name', 'S16'), ('pivot', '<f4', 3), ('swing', '<f4'), ('axis', '<f4', 3), ('slide', '<u4')])
 USE = np.dtype([('name', 'S16'), ('p', '<f4', 3), ('reach', '<f4')])
+WORK = np.dtype([('name', 'S16'), ('room', '<u4'), ('kind', '<u4'), ('lo', '<3f4'), ('hi', '<3f4'),
+                 ('a', '<3f4'), ('b', '<3f4'), ('axis', '<3f4'), ('angle', '<f4'), ('yaw', '<f4'), ('seconds', '<f4'), ('length', '<f4')])
 ROLES = ['serve', 'bar', 'table', 'bench', 'queue', 'browse', 'work', 'stand']
 ACTS = ('ActStand ActWalk ActHurry ActRun ActTalk ActWait ActSit ActLean ActEat ActPhone ActShop ActPram ActDog ActLookUp ActPoint ActCower ActFall ActGetUp ActListen ActLaugh ActRead ActSmoke '
         'ActBrowse ActWork ActSitRead ActSitTalk').split()
@@ -211,6 +214,31 @@ class Frame:
         return np.array([self.o[0]+(self.a[0]*x+self.a[1]*z)*M, self.y+y*M, self.o[1]+(self.a[1]*x-self.a[0]*z)*M])
 
 
+def add_grips(town, grips):
+    from holds import HOLD, NONE
+    rows = []
+    for f, (kind, a, b, n, flags, free) in grips:
+        start, end = f(*a), f(*b)
+        x, z = f.a
+        normal = x*n[0]+z*n[1], z*n[0]-x*n[1]
+        # Only the horizontal extent matters to the cell search. Keep a vertical
+        # ladder or pipe whole, or every join would be a false top.
+        length = np.linalg.norm((end-start)[[0, 2]])
+        parts = max(1, math.ceil(length/4096))
+        for i in range(parts):
+            rows.append((start+(end-start)*i/parts, start+(end-start)*(i+1)/parts, normal, kind, flags, free*M, NONE, 0))
+    a = np.array(rows, HOLD)
+    if b'HOLD' in town.sec:
+        a = np.concatenate((town.get(b'HOLD', HOLD), a))
+    x, z = ((a['a']+a['b'])[:, [0, 2]]/8192).astype(int).T
+    if np.any((x < 0) | (z < 0) | (x >= 128) | (z >= 128)):
+        raise ValueError('Grips outside Kingsmere')
+    ids = z*128+x
+    order = np.argsort(ids, kind='stable')
+    town.put(b'HOLD', a[order])
+    town.put(b'HCEL', np.searchsorted(ids[order], np.arange(129*129)).astype('<u4'))
+
+
 def carve(town, rows):
     """rows: [(lot, site, frame, kit)]. The houses' ground floors become rooms for whoever walks."""
     ring, prism = town.get(b'RING', '<f4').reshape(-1, 2), town.get(b'PRSM', lotsof.PRISM).copy()
@@ -222,6 +250,8 @@ def carve(town, rows):
     nh = int(round(math.sqrt(len(h))))
     h = h.copy().reshape(nh, nh)
     pts, new, floors, dug = [ring], [], [], 0
+    grips = []
+    closed = [r['o'] for r in town.get(b'ROOM', ROW) if r['name'].startswith(b'kc_')] if b'ROOM' in town.sec else []
     at = len(ring)
 
     def block(xy, low, high):
@@ -244,6 +274,17 @@ def carve(town, rows):
             houses = unary_union([house(q) for q in prism if q['count'] > 2 and np.hypot(*(ring[q['first']]/S-m)) < 22])
         top = max(k.marks['height'], k.marks.get('top', 0.))
         high = f.y+(top+.12)*M
+        wild = bool(k.grips or k.works) or any(n.startswith('neck_') for n, *_ in k.uses) or any(np.linalg.norm(f(0, 0, 0)-p) < 1 for p in closed)
+        if wild:
+            grips.extend((f, g) for g in k.grips)
+            # Solid vault ribs may descend from this cap. Use the actual bounds:
+            # big underground halls can be centred on z=0, unlike shops.
+            if k.parts:
+                lo, hi = (fn([fn(q[0], axis=0) for q in k.parts], axis=0) for fn in (np.min, np.max))
+            else:
+                lo, hi = (-s.w/2, 0, -WALL-s.d), (s.w/2, top, 0)
+            block([f(x, 0, z)[[0, 2]] for x, z in ((lo[0], lo[2]), (hi[0], lo[2]), (hi[0], hi[2]), (lo[0], hi[2]))],
+                  f.y+top*M, high)
         if lot.prism >= 0:                                  # the house begins over the ceiling; high up, there is house below as well
             p = prism[lot.prism]
             low = p['low']
@@ -268,7 +309,12 @@ def carve(town, rows):
         for a, b, half, thick, surface in k.floors:
             row = np.zeros((), plat_t)
             row['a'], row['b'], row['half'], row['thick'], row['surface'] = f(*a), f(*b), half*M, thick*M, surface
+            if wild:
+                row['surface'] = surface | 256 | 512
+                row['pad'][0] = max(0, math.ceil(high-min(row['a'][1], row['b'][1])))
             floors.append(row)
+        if wild and lot.prism < 0:
+            continue                        # leave the street above intact, even below the limit of HGHT
         # Nobody's view ends at this house any more, and no hill comes through its floor.
         c = np.array(corner)/S
         gx, gz = np.meshgrid(np.arange(int(c[:, 0].min()*4)-1, int(c[:, 0].max()*4)+2), np.arange(int(c[:, 1].min()*4)-1, int(c[:, 1].max()*4)+2), indexing='ij')
@@ -294,6 +340,8 @@ def carve(town, rows):
     town.put(b'PLAT', np.concatenate([plat[:cut], np.array(floors, plat_t), plat[cut:]]))
     town.put(b'SURF', surf.reshape(-1))
     town.put(b'HGHT', h.reshape(-1))
+    if grips:
+        add_grips(town, grips)
     return len(new), len(floors), dug
 
 
@@ -374,9 +422,19 @@ def nav(k, s, cell=.2, body=.21, y=0.):
     return free.T.astype('u1'), nx, nz                        # [z][x]
 
 
+def use_name(name):
+    # Keep both the room and the passage number in a 16 byte USES field.
+    if name.startswith('neck_') and '#' in name and len(name.encode()) > 16:
+        room, number = name[5:].split('#')
+        return ('n'+number+'_'+room).encode()
+    return name.encode()
+
+
 def pack(name, place, k, s, baked, things, out):
     """Adds one room to the tables of the file. out: dict of lists."""
     index = len(out['PLAN'])
+    if k.works:
+        out.setdefault('WORK', []).extend(np.array((name_.encode(), index, *values), WORK) for name_, *values in k.works)
     pieces = k.pieces()
     sheets, tiles = out['sheets'], out['tiles']
     groups = {}
@@ -418,7 +476,7 @@ def pack(name, place, k, s, baked, things, out):
                              ('WIND', WINDOW, [(q.o, q.door, q.u, q.clear, q.v, 0) for q in k.windows_]),
                              ('SEAT', SEAT, [(q.p, math.radians(q.yaw), q.way or q.p, q.high, ROLES.index(q.role), ACTS.index(q.act), q.table, NUMBER[q.post]) for q in k.seats]),
                              ('LEAF', LEAF, [(q.name.encode(), q.pivot, q.swing if q.slide else math.radians(q.swing), q.axis, int(q.slide)) for q in k.leaves]),
-                             ('USES', USE, [(n.encode(), p, r) for n, p, r in k.uses])):
+                             ('USES', USE, [(use_name(n), p, r) for n, p, r in k.uses])):
         f = {'LAMP': 'lamps', 'WIND': 'windows', 'SEAT': 'seats', 'LEAF': 'leaves', 'USES': 'uses'}[key]
         row[f] = len(out[key]), len(items)
         out[key] += [np.array(q, kind) for q in items]
@@ -490,7 +548,8 @@ def bake(name, k, s, things, quick, say=print):
             tag = dict(q[0], dark=q[0]['dark'] or bool(q[0]['bits'] & (LIT | ALWAYS)))
             use.append((tag, *q[1:]))
     stuff = {n: [(dict(t, dyed=t['dyed']), p, m, tri) for t, p, m, tri, uv, ao in v if t['mat'] != mat('glass')] for n, v in things.items()}
-    code = hashlib.sha1((Path(__file__).parent/'room_bake.py').read_bytes()+repr((quick, SIDE, bool(k.marks.get('high')))).encode())
+    closed = name.startswith('kc_')
+    code = hashlib.sha1((Path(__file__).parent/'room_bake.py').read_bytes()+repr((quick, SIDE, bool(k.marks.get('high')), closed)).encode())
     for t, p, n, ao, uv, tri in use:
         code.update(repr((t, )).encode()+p.tobytes()+tri.tobytes()+(ao.tobytes() if t['bits'] else b''))
     for n, R, o, tint, seed in k.copies:
@@ -509,7 +568,12 @@ def bake(name, k, s, things, quick, say=print):
         return r
     t = time.time()
     box_ = ((-s.w/2, 0., -WALL-s.d), (s.w/2, max(k.marks['height'], k.marks.get('top', 0.)), -WALL))
-    r = room_bake.bake(use, k.copies, stuff, k.lamps, box_, room_paint.average, side=SIDE, rays=40 if quick else 192, say=say, high=bool(k.marks.get('high')))
+    if name.startswith('kc_') and use:
+        box_ = (np.min([p.min(axis=0) for _, p, *_ in use], axis=0),
+                np.max([p.max(axis=0) for _, p, *_ in use], axis=0))
+    preview = closed and SIDE <= 256
+    r = room_bake.bake(use, k.copies, stuff, k.lamps, box_, room_paint.average, side=SIDE, rays=12 if preview else 40 if quick else 192,
+                       say=say, high=bool(k.marks.get('high')), closed=closed, rounds=1 if preview else 3)
     say(f'    light in {time.time()-t:.1f} s: lamps {r.spread[0]:.3f}, day {r.spread[1]:.3f}')
     kit.CACHE.mkdir(parents=True, exist_ok=True)
     tmp = cache.with_suffix(f'.{os.getpid()}.npz')
@@ -687,10 +751,11 @@ def squeeze(tag, stride, raw):
         d = np.diff(np.frombuffer(raw, '<u4').astype('<i8'), prepend=0).astype('<i4')
         a = ((d << 1) ^ (d >> 31)).astype('<u4').view('u1').reshape(-1, 4).T
     a = a.tobytes()
-    parts = []
-    for i in range(0, len(a), 1 << 20):
+    def one(i):
         z = zlib.compressobj(9, zlib.DEFLATED, -15)
-        parts.append(z.compress(a[i:i+(1 << 20)])+z.flush())
+        return z.compress(a[i:i+(1 << 20)])+z.flush()
+    with ThreadPoolExecutor(6) as pool:                     # zlib lets the others run meanwhile
+        parts = list(pool.map(one, range(0, len(a), 1 << 20)))
     return how, b''.join(struct.pack('<I', len(p)) for p in parts)+b''.join(parts), len(parts)
 
 
@@ -718,6 +783,8 @@ def write(path, out, layers, tl, folk=None):
     kinds = dict(DRAW=DRAW, MODL=MODEL, COPY=COPY, PLAN=PLAN, LAMP=LAMP, WIND=WINDOW, SEAT=SEAT, LEAF=LEAF, USES=USE, HOUR=HOURS, CUPS=CUP)
     sec = [(b'VERT', 24, np.concatenate(out['VERT']).tobytes()), (b'INDX', 4, np.concatenate(out['INDX']).tobytes())]
     sec += [(n.encode(), t.itemsize, np.array(out[n], t).tobytes()) for n, t in kinds.items()]
+    if out.get('WORK'):
+        sec.append((b'WORK', WORK.itemsize, np.array(out['WORK'], WORK).tobytes()))
     air = np.frombuffer(bytes(out['AIR0']), '<u4') & 0xFFFFF000     # the light of the air to a part in two thousand: more is noise, and dear
     sec += [(b'AIR0', 48, air.tobytes()), (b'NAVG', 1, bytes(out['NAVG'])), (b'LGHT', 16, b''.join(out['LGHT'])), (b'CUBE', 16, b''.join(out['CUBE'])), (b'SHEE', 16, a), (b'TILE', 8, b)]
     raw = b''                                               # pictures the game itself moves about: name, size, pixels

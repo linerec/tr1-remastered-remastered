@@ -200,6 +200,7 @@ def unfold(p, n, r):
 
 class Sheet:
     tol, bend = 2.4, .12
+    folded = False
 
     """F(a, b) -> points; the outside looks along dF/db x dF/da."""
 
@@ -333,6 +334,56 @@ class Sheet:
             out.append((p, mat, off, ao, uv))
         return out[::-1]
 
+    @staticmethod
+    def folds(m, got, q, p, n):
+        """Return the cut edges of a panel into the joint. Use the actual edges after subdivision,
+        including the little pieces where a moulding runs across a door."""
+        edges, pairs = {}, []
+        keys = list(map(tuple, np.rint(q*100).astype(int)))
+        start = 0
+        for ring, mat, off, _, _ in got:
+            end = start+len(ring)
+            for i in range(start, end):
+                j = i+1 if i+1 < end else start
+                other = edges.pop((keys[j], keys[i]), None)
+                if other is None:
+                    edges[keys[i], keys[j]] = i, j, mat, off
+                    continue
+                a, b, cloth, level = other
+                if abs(level-off) < 1.9:
+                    continue
+                if level > off:
+                    pairs.append((a, b, j, i, cloth, mat))
+                else:
+                    pairs.append((i, j, b, a, mat, cloth))
+            start = end
+        if not pairs:
+            return
+        a, b = np.array([pair[:2] for pair in pairs]).T
+        side = np.cross(p[b]-p[a], n[a]+n[b])
+        side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1.e-8)
+        # Narrow the bottom of the channel. Adjacent pieces must meet at the same point even at a bend.
+        inset = {}
+        for (_, _, i, j, _, floor), v in zip(pairs, side):
+            if floor == GAP:
+                for k in (keys[i], keys[j]):
+                    inset[k] = inset.get(k, 0.)+v
+        if inset:
+            for k, v in inset.items():
+                inset[k] = v*(1.65/max(np.linalg.norm(v), 1.))
+            start = 0
+            for ring, mat, *_ in got:
+                if mat == GAP:
+                    for i in range(start, start+len(ring)):
+                        if keys[i] in inset:
+                            p[i] += inset[keys[i]]
+                start += len(ring)
+        for (i, j, u, v, high, low), wall in zip(pairs, side):
+            trim = high if high != 'lens' and high != GLASS else RUBBER
+            edge = low == GAP or high == PAINT
+            ns = np.array([n[j], n[i], wall, wall]) if edge else None
+            put(m, trim, [p[j], p[i], p[u], p[v]], [1., 1., .38, .38], ns)
+
     def emit(self, m, only=None, less=None, side=1, shift=0., inside=None, tol=None, bend=None):
         """inside: a material for the back of the sheet, seen from within."""
         tol, bend = tol or self.tol, bend or self.bend
@@ -346,8 +397,14 @@ class Sheet:
             room = room if less is None else room.difference(less)
             pieces = [(room.difference(unary_union(panes)) if panes else room, inside, 0., None, None)]
         for g, mat, off, ao, uv in pieces:
-            for q in self.rings(g, tol, bend):
-                got.append((q, mat, off+shift, ao, uv))
+            regions = [g]
+            if self.folded and mat == 'lens' and not g.is_empty:
+                x, y, a, b = g.bounds
+                if b-y > 85:
+                    regions = [g.intersection(box(x-1, lo, a+1, hi)) for lo, hi in ((y-1, (y+b)/2), ((y+b)/2, b+1))]
+            for region in regions:
+                for q in self.rings(region, tol, bend):
+                    got.append((q, mat, off+shift, ao, uv))
         if not got:
             return m
         got = [(q, *g[1:]) for g, w in zip(got, share([g[0] for g in got])) for q in w]
@@ -359,6 +416,23 @@ class Sheet:
             o = np.stack([p[:, 0], np.maximum(p[:, 1]-900, 0), 0*p[:, 0]], 1)
             n = np.where((np.einsum('ij,ij->i', n, o) < -.1*np.linalg.norm(o, axis=1))[:, None], -n, n)
         p = p+n*np.repeat([g[2] for g in got], size)[:, None]
+        if self.folded and inside is None:
+            at = 0
+            for r, mat, _, _, uv in got:
+                s = slice(at, at+len(r))
+                at += len(r)
+                if mat != 'lens':
+                    continue
+                tex = np.stack(uv(p[s], r), 1)
+                # The fluted glass spans the mouth. The concave reflector behind still carries
+                # the lamp code, bulb coordinates and the division between brake and tail light.
+                put(m, ('carglass', (2., 1.)), p[s]+n[s]*3., n=n[s])
+                y = np.clip(tex[:, 1]*2-1, -1., 1.)
+                depth = 13 if abs(tex[0, 0]) < .5 else 7
+                p[s] -= n[s]*(depth*(1-y*y))[:, None]
+                n[s, 1] -= y*.32
+                n[s] /= np.maximum(np.linalg.norm(n[s], axis=1, keepdims=True), 1.e-9)
+            self.folds(m, got, q, p, n)
         at = 0
         for r, mat, _, ao, uv in got:
             s = slice(at, at+len(r))

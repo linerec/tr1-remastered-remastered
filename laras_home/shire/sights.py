@@ -65,7 +65,7 @@ class Sights:
         n = 0                                                                    # gorse on the tops and along the cliff
         while n < 330:
             x, z = r.uniform(-46, 158), r.uniform(256, 484)
-            sea = float(plan.coast_x(z))-x
+            sea = float(plan.headland(z))-x
             high = float(land.h(x, z))+900*float(plan.noise(np.array(x/8), np.array(z/8), 44)) > 4300
             shore = sea < 13 and float(plan.noise(np.array(x/5), np.array(z/5), 45)) > .05
             if (sea < 1.6 or not (high or shore) or plan.along('a37', x, z)[0][0] < 4.4 or self.busy((x, z), .8) or any(f.contains(Point(x, z)) for f in crops) or
@@ -75,8 +75,10 @@ class Sights:
             n += 1
             for _ in range(r.randrange(1, 4)):
                 a, b = x+r.gauss(0, .7), z+r.gauss(0, .7)
-                if land.owner_at(a, b) is not None and plan.coast_x(b)-a > 1.2:
-                    kit.bush(a, b, r.uniform(.6, 1.25), GORSE, 1, what='gorse', cards=4)
+                if land.owner_at(a, b) is not None and plan.headland(b)-a > 1.2:
+                    size = r.uniform(.6, 1.25)     # keep the seed of the next clump
+                    if plan.coast_x(b)-a > 1.2:
+                        kit.bush(a, b, size, GORSE, 1, what='gorse', cards=4)
 
     # ---------------------------------------------------------------------------------------- the sea's edge
     def cliffs(self):
@@ -91,9 +93,12 @@ class Sights:
         P = np.zeros((len(z), rows, 3))
         for j, q in enumerate(np.linspace(0, 1, rows)):
             y = top+(foot-top)*q
+            if j == rows-1:
+                y -= 1100*plan.ease((z-484)/4)
             lean = .10+q*(.55+.35*plan.noise(z/9, 0*z+3, 71))
             ledge = .34*plan.noise(z/2.6, y/900, 72)+.17*plan.noise(z/1.05, y/420, 73)+.30*np.maximum(0, plan.noise(z/6, y/1500, 74))
             out = (lean+ledge*min(1, q*5))*(q > 0)
+            out *= 1-plan.ease((z-486)/2)
             P[:, j] = np.stack([x+n[:, 0]*out, y, z+n[:, 1]*out], 1)
         W = P*[S, -1, S]+[0, Y, 0]
         N = np.cross(np.gradient(W, axis=0), np.gradient(W, axis=1))
@@ -123,6 +128,11 @@ class Sights:
         a = P[:, 10]
         near = np.stack([a[:, 0]-.6*n[:, 0], np.full(len(z), plan.SEA+210.), a[:, 2]-.6*n[:, 1]], 1)
         far = np.stack([a[:, 0]+w*n[:, 0], np.full(len(z), plan.SEA-230.), a[:, 2]+w*n[:, 1]], 1)
+        # Ease the shingle under the end of the town beach. No vertical cut across the sand.
+        end = plan.ease((z-484)/4)
+        for strip in (near, far):
+            strip[:, 1] += end*(plan.seabed(land.edge, strip[:, 0])-strip[:, 1])
+            strip[:, 2] = np.minimum(strip[:, 2], plan.NORTH)
         Q = np.stack([near[:-1], near[1:], far[1:], far[:-1]], 1)
         orient(Q, np.tile((0, 1, 0), (len(Q), 1)))
         for r, ks in by.items():
@@ -133,6 +143,12 @@ class Sights:
                 j = r.uniform(.2, 3.4)
                 q = a[k, 0]+n[k, 0]*j, a[k, 2]+n[k, 1]*j
                 self.rock(q, plan.SEA+r.uniform(-60, 120), r.uniform(.25, .8)*(1 if j > 1 else 1.3), r, kit.room((q[0]-1.1, q[1]-1.1), (q[0]+1.1, q[1]+1.1)))
+
+        # Broken chalk round the last pier. The chalk continues below the sand.
+        room = land.mesh(248)
+        for x0, z0, h, size in ((150.46, 487.43, 440, .61), (151.26, 487.21, 98, .54),
+                                 (150.62, 486.68, 190, .47), (151.94, 487.61, -56, .32)):
+            self.rock((x0, z0), plan.SEA+h, size, r, room)
 
     def rock(self, p, y, size, r, room):
         """A fallen block: a box whose corners the sea has moved."""
@@ -624,5 +640,15 @@ class Sights:
         """Fences and hedges where the walking ends."""
         z = np.arange(262, 486, 1.6)
         for run in (z[z < 315], z[z > 332]):
-            self.kit.rails(np.stack([plan.coast_x(run)-1.5, run], 1), (.62, .6, .55), 460, 1.7)
+            # Keep the old post spacing up to the bend. Then follow the lip to the masonry.
+            x = plan.headland(run)-1.5
+            line = np.stack([x, run], 1)
+            if run[-1] > plan.BEND:
+                s = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
+                u = np.linspace(0, s[-1], int(round(s[-1]/1.7))+1)
+                end = u[u < np.interp(plan.BEND, run, s)][-1]
+                line = np.vstack([line[s < end], [np.interp(end, s, x), np.interp(end, s, run)]])
+                z1 = np.arange(plan.BEND+.5, 488, .5)
+                self.kit.rails(np.vstack([line[-1], np.stack([plan.coast_x(z1)-1.45, z1], 1), [149.88, 487.88]]), (.62, .6, .55), 460, 1.7)
+            self.kit.rails(line, (.62, .6, .55), 460, 1.7)
         self.kit.hedge([(26.6, 10.8), (10, 10.7), (-20, 10.6), (-47, 10.6)], 900, .5, seed=81)

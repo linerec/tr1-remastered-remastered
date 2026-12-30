@@ -2,6 +2,7 @@
 // simulation thread. The renderer never reads items or advances the action.
 #pragma once
 #include "home_furniture.h"
+#include "film_study.h"
 #include "prop_physics.h"
 #include "stage_set.h"
 #include <mutex>
@@ -21,7 +22,7 @@ enum Model { Exchange, Receiver, Flex, Pen, Envelope, Lamp, Sofa, Pad, Desk, Not
              HallTable = modelCount, MetalLid, Timber, Masonry, Cricket, Bell, Hammer, GuardPlate, availableModels };  // built from the room joinery, never a new record in GYM.SET
 // How a film's hand has the receiver: where the palm was when the two were fitted (from her feet), how the wrist has turned since, and where
 // her ear looks now; all in the room. The hand may roll round the receiver as it likes, the receiver's face stays with her ear.
-struct Fit { V palm; street::Mat turn; V ear; };
+struct Fit { V palm; street::Mat turn; V ear, handle; };
 struct Scene {
     struct Instance { Model id; Part transform; };
     Instance mesh[12]{};
@@ -126,6 +127,7 @@ struct Scene {
             float weight=phoneGrip*phoneGrip*(3-2*phoneGrip);
             grip=grip+(fitted-grip)*weight;
         }
+        if (fit) filmstudy::receiver(feet,yaw,fit->handle,grip,axis,y,z);
         place(Bakelite,grip,axis,y,z);
         V cable=t+V{48*way,-10,15*way}, span=grip-axis*46-cable;
         const int n=propfx::Cable::links;

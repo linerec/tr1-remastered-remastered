@@ -11,15 +11,15 @@
 
 namespace trmod { namespace rooms {
 constexpr float kMetre = 434.f;
-constexpr uint32_t kMostRooms = 64;     // rooms.py reads it here and refuses to write a file with more
+constexpr uint32_t kMostRooms = 96;     // rooms.py reads it here and refuses to write a file with more
 enum Bits : uint16_t { PICTURE = 0x100, TILE = 0x200, SHINY = 0x400, DYED = 0x800, LIT = 0x4000, ALWAYS = 0x8000 };
 enum What : uint32_t { FRONT, ROOM, GLASS, LEAF, PANE };
 enum Role : uint32_t { Serve, Bar, Table, Bench, Queue, Browse, Work, Stand };
 enum Kind : uint32_t { Pub, Cafe, Shop, Home, Church, Library, Works, Arcade };
 
 struct Vertex { int16_t p[3]; uint16_t m; int8_t n[3]; uint8_t ao; uint8_t c[4]; uint16_t uv[2], lm[2]; };
-struct Draw { int32_t room; uint32_t what; int32_t leaf; uint32_t first, count, base, pad[2]; };
-struct Model { char name[16]; uint32_t first, count, clear, nclear, base; float r; uint32_t near_, clear_base; };
+struct Draw { int32_t room; uint32_t what; int32_t leaf; uint32_t first, count, base, deep, pad; };      // deep: its corners are in deep.trr
+struct Model { char name[16]; uint32_t first, count, clear, nclear, base; float r; uint32_t near_, clear_base; };        // near_: 1 seen only from near by, 2 its corners are in deep.trr
 struct Copy { float p[3], scale, q[4]; uint32_t tint, seed, model, room; };
 struct Plan {
     char name[16];
@@ -28,7 +28,7 @@ struct Plan {
     float w, d, h;
     uint32_t kind;
     float level[2];                     // how high the next floor lies, 0 none: its grid follows the first
-    uint32_t pad;
+    uint32_t deep;                      // 1: under the town; its corners, its pictures and its light are in deep.trr (deep_split.py)
 };
 struct Lamp { float p[3], r, c[3]; uint32_t name; };
 struct Window { float o[3]; int32_t door; float u[3], clear, v[3], pad; };
@@ -70,8 +70,15 @@ struct File {
         _fseeki64(f, 0, SEEK_END);
         const long long n = _ftelli64(f);
         _fseeki64(f, 0, SEEK_SET);
-        if (n > 32 && n < 1ll << 29) raw.resize(size_t(n));
-        const bool ok = !raw.empty() && fread(raw.data(), 1, raw.size(), f) == raw.size();
+        constexpr long long limit = 1ll << 29; // JOY net
+        if (n <= 32 || n >= limit) {
+            fclose(f);
+            raw.clear();
+            why = "size " + std::to_string(n) + " bytes, limit " + std::to_string(limit) + " bytes";
+            return false;
+        }
+        raw.resize(size_t(n));
+        const bool ok = fread(raw.data(), 1, raw.size(), f) == raw.size();
         fclose(f);
         const bool packed = ok && !memcmp(raw.data(), "TRROOMS2", 8);
         if (!packed && (!ok || memcmp(raw.data(), "TRROOMS1", 8))) { why = "not a file of rooms"; raw.clear(); return false; }
@@ -142,14 +149,18 @@ private:
         const auto* p = get<Plan>("PLAN", np);
         get<Lamp>("LAMP", nl); get<Window>("WIND", nw); get<Seat>("SEAT", ns); get<Leaf>("LEAF", nf); get<Use>("USES", nu); get<uint8_t>("NAVG", ng);
         get<float>("AIR0", na);
-        const auto part = [&](uint32_t first, uint32_t n, uint32_t base) {
+        if (!p && !d) return ix && nv;                       // deep.trr: the tables that speak of it are in rooms.trr
+        size_t nb = 0;
+        const auto* below = get<uint32_t>("DEEP", nb);       // its rooms, corners, triangles' corners
+        const auto part = [&](uint32_t first, uint32_t n, uint32_t base, bool deep) {
+            if (deep) return nb >= 3 && first <= below[2] && n <= below[2] - first && base <= below[1];
             if (first > ni || n > ni - first || base > nv) return false;
             for (uint32_t i = 0; i < n; ++i) if (ix[first + i] >= nv - base) return false;
             return true;
         };
         bool ok = ix && d && p && np == rooms;
-        for (size_t i = 0; ok && i < nd; ++i) ok = part(d[i].first, d[i].count, d[i].base) && d[i].room >= 0 && uint32_t(d[i].room) < rooms && d[i].what <= PANE;
-        for (size_t i = 0; ok && i < nm; ++i) ok = part(m[i].first, m[i].count, m[i].base) && part(m[i].clear, m[i].nclear, m[i].clear_base);
+        for (size_t i = 0; ok && i < nd; ++i) ok = part(d[i].first, d[i].count, d[i].base, d[i].deep != 0) && d[i].room >= 0 && uint32_t(d[i].room) < rooms && d[i].what <= PANE;
+        for (size_t i = 0; ok && i < nm; ++i) ok = part(m[i].first, m[i].count, m[i].base, (m[i].near_ & 2) != 0) && part(m[i].clear, m[i].nclear, m[i].clear_base, (m[i].near_ & 2) != 0);
         for (size_t i = 0; ok && i < nc; ++i) ok = c[i].model < nm && c[i].room < rooms;
         for (size_t i = 0; ok && i < np; ++i) {
             const Plan& q = p[i];

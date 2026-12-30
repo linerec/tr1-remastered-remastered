@@ -1,0 +1,100 @@
+kd_at_high|High Street. Mind the step.|하이 스트리트입니다. 발밑을 조심하십시오.
+kd_at_square|Station Square. Change here for main line trains and buses.|역 광장입니다. 간선 열차와 버스로 갈아타실 수 있습니다.
+kd_next_high|This is a Lantern line train. The next station is High Street.|등불선 열차입니다. 다음 역은 하이 스트리트입니다.
+kd_next_square|This is a Lantern line train. The next station is Station Square.|등불선 열차입니다. 다음 역은 역 광장입니다.
+kd_out|This train goes the long way round, by the downs. High Street in about forty minutes.|이 열차는 구릉지를 따라 멀리 돌아갑니다. 하이 스트리트까지 40분쯤 걸립니다.
+kd_round|Forty minutes of dark, and four stations nobody got out at.|어둠 속의 40분. 역 네 곳을 지나는 동안 아무도 내리지 않았다.
+kd_shut|The platforms are closed until half past five.|승강장은 다섯 시 반까지 닫혀 있습니다.
+kd_counter_shut|A card on the glass: BACK AT SIX. It does not say which.|유리에 쪽지가 붙어 있다. "여섯 시에 옴." 어느 여섯 시인지는 안 적혀 있다.
+do_kd_flowers|Look at the flowers|꽃 구경하기
+do_kd_tea|Ask for a cup of tea · 40p|차 한 잔 주문하기 · 40펜스
+do_kd_news|Buy a paper · 28p|신문 사기 · 28펜스
+do_kd_lost|Ask at lost property|분실물 창구에 묻기
+do_kd_luggage|Ask at left luggage|수하물 보관소에 묻기
+do_kd_phone|Use the telephone · 10p|공중전화 걸기 · 10펜스
+do_kd_door|Try the green door|초록색 문 열어 보기
+kd_flowers_0|"Sorry or thank you? The sorry ones are at the front. Quicker that way."|"미안해서요, 고마워서요? 미안한 꽃은 앞쪽에 뒀어요. 그쪽이 더 급하니까."
+kd_flowers_1|"A chap buys freesias at ten to six every Friday. She's never on that train."|"금요일마다 여섯 시 십 분 전에 프리지어를 사 가는 분이 있어요. 그 열차에 그 여자분이 탄 적은 없지만."
+kd_flowers_2|"They last longer down here. No weather."|"여기 아래서는 꽃이 더 오래가요. 날씨가 없거든요."
+kd_flowers_3|"Lilies for a wedding, chrysanths for a funeral. I check the tie first."|"결혼식엔 백합, 장례식엔 국화. 저는 넥타이부터 봐요."
+kd_flowers_4|"Take the one with the bent neck. Nobody else will."|"목이 굽은 걸로 가져가요. 아무도 안 가져가니까."
+kd_tea_0|Strong enough to hold the spoon up. It is still too hot when the train comes.|숟가락이 설 만큼 진하다. 열차가 올 때까지도 식지 않는다.
+kd_tea_1|"Milk's in. If you didn't want milk you should have said yesterday."|"우유 넣었어요. 싫으면 어제 말씀하셨어야죠."
+kd_tea_2|"I've had this urn longer than my husband. It's the urn I'd miss."|"이 물통이 남편보다 오래됐어요. 없으면 아쉬운 건 물통 쪽이고."
+kd_tea_3|"No lids. If you run with it, that's between you and your sleeve."|"뚜껑은 없어요. 들고 뛰다 쏟으면 그건 손님 소매 사정이에요."
+kd_tea_4|"That cup's from the old line. Beacon Halt had its own china, once."|"그 잔은 옛 노선 거예요. 비컨 간이역도 한때는 전용 찻잔이 있었어요."
+kd_news_0|Page four: a man has walked every platform in the county. He does not like trains.|4면. 카운티 안의 모든 승강장을 걸은 남자 이야기. 열차는 싫어한다고 한다.
+kd_news_1|"Yesterday's is half price. It's all still true."|"어제 신문은 반값이에요. 그래도 다 사실이긴 해요."
+kd_news_2|The crossword is half done, in pen, by somebody very sure of himself.|십자말풀이가 반쯤 채워져 있다. 자신만만한 누군가가 펜으로 썼다.
+kd_news_3|"You're the one from the big house. You were on page nine. Nice hat."|"큰 저택에 사는 분이죠? 9면에 나왔어요. 모자 멋지던데요."
+kd_news_4|"Mints are by the till. After ten to six they're the only dinner going."|"박하사탕은 계산대 옆이에요. 여섯 시 십 분 전이 지나면 저녁밥은 그것뿐이고."
+kd_lost_0|"Forty-one umbrellas, one oar, a set of teeth. The teeth have been asked for twice."|"우산 마흔한 개, 노 한 짝, 틀니 하나. 틀니는 두 사람이 찾으러 왔어요."
+kd_lost_1|"A clown's shoe. Left. He came in, looked at it and said it wasn't his."|"광대 신발이요. 왼짝. 한 사람이 와서 보더니 자기 게 아니래요."
+kd_lost_2|"Somebody handed in a compass. It points at that wall. We've moved it twice."|"누가 나침반을 맡겼는데 저 벽만 가리켜요. 자리를 두 번이나 옮겨 봤는데도."
+kd_lost_3|"One brass lamp, no owner. It was warm when they brought it. It still is."|"황동 등 하나, 주인 없음. 들어올 때 따뜻했어요. 지금도 그래요."
+kd_lost_4|"Gloves. Always the left one. I've a theory, but I'm paid till five."|"장갑이요. 꼭 왼짝만. 짐작 가는 건 있는데 제 근무는 다섯 시까지라."
+kd_lost_5|"If you've lost it at Beacon Halt you've lost it, miss. Nobody's stopped there since the fifties."|"비컨 간이역에서 잃어버리셨다면 포기하세요. 오십 년대 이후로 거긴 아무도 안 섰어요."
+kd_luggage_0|"Nothing that ticks, nothing that breathes. You'd be surprised."|"째깍거리는 것과 숨 쉬는 건 안 받습니다. 그런 걸 맡기는 분이 의외로 있어요."
+kd_luggage_1|"Trunk in the corner's been paid up to 1999. Same envelope every month."|"구석의 트렁크는 1999년까지 요금이 치러져 있어요. 달마다 똑같은 봉투가 와요."
+kd_luggage_2|"Fifty pence a day. Seventy if it has corners."|"하루에 50펜스예요. 모서리가 있으면 70펜스."
+kd_luggage_3|"Travelling light? Good. The lift was built for eighteen thin people."|"짐이 없으시네요? 잘하셨어요. 승강기가 마른 사람 열여덟 명 기준으로 만든 거라."
+kd_phone_0|"At the third stroke it will be... " It does not say.|"세 번째 신호음이 울리면 시각은..." 시각은 나오지 않는다.
+kd_phone_1|Winston, after eleven rings: "The Croft residence. The kettle was on, miss."|열한 번 울린 뒤 윈스턴이 받는다. "크로프트 저택입니다. 물을 올리던 참이었습니다."
+kd_phone_2|A crossed line. Two women are agreeing that it was the custard.|혼선이다. 두 여자가 역시 커스터드가 문제였다고 맞장구치고 있다.
+kd_phone_3|Engaged. Somebody has written "SHE'S IN, KEEP TRYING" on the wall.|통화 중이다. 벽에 누가 이렇게 적어 놓았다. "집에 있음. 계속 걸 것."
+kd_phone_4|No number dialled, and it rings anyway. When you lift it: a train, far off.|번호를 누르지도 않았는데 벨이 울린다. 수화기를 들면 먼 곳의 열차 소리가 난다.
+kd_door_0|INSPECTION 07. The padlock is new. The scratches round it are not.|점검구 07. 자물쇠는 새것인데 둘레의 긁힌 자국은 오래됐다.
+kd_door_1|Cold air comes through the keyhole, and a smell of old stone.|열쇠 구멍에서 찬 바람과 오래된 돌 냄새가 새어 나온다.
+kd_door_2|Somebody on the other side has polished the hinge.|누군가 저쪽에서 경첩을 닦아 놓았다.
+df_busker|One more, then I really must move you on.|한 곡만 더요. 그다음엔 정말 옮기셔야 합니다.
+df_sandwich|I cut it in two before I came out.|집에서 나올 때 반으로 잘라 왔어요.
+df_papers|The blue one's the only one I need!|파란 종이 한 장만 있으면 돼요!
+df_pigeon|He knows the timetable better than I do.|저 녀석이 나보다 시간표를 더 잘 알아요.
+df_school|Pairs, please. Who's got the museum list?|둘씩 서요. 박물관 명단은 누가 갖고 있니?
+df_scarves|Two nil and we walked the whole way back.|이 대 영이었지. 돌아올 땐 내내 걸었어.
+df_telephone|It's ringing. Don't put any more in.|신호가 가요. 동전 더 넣지 마세요.
+df_string|Keep a thumb on that, would you?|거기 엄지로 좀 눌러 주시겠어요?
+df_photo|A little left. I want the clock in it.|조금만 왼쪽으로요. 시계도 넣고 싶어요.
+df_cleaning|Mind that bit. Almost dry.|저쪽은 조심해요. 거의 말랐어요.
+df_chase|Ticket, please! The one in your hand!|손에 든 표 좀 보여 주세요!
+df_reunion|You've still got that old case.|아직도 그 낡은 가방을 쓰네.
+df_lamp|Give it a turn. That's the one.|한 번 돌려 봐요. 바로 그거예요.
+df_truce|I kept your half of the paper.|신문 반쪽은 당신 보라고 남겨 놨어.
+df_glove|I walked all the way back for that.|그거 찾으려고 여기까지 도로 걸어왔어요.
+df_change|I've got two tens for your twenty.|20펜스 주시면 10펜스 두 개 드릴게요.
+df_watch|Mine loses a minute on the hour.|내 건 한 시간에 일 분씩 늦어져요.
+df_button|It'll hold till you get home.|집에 갈 때까진 버틸 거예요.
+df_news|They've printed the result upside down.|결과를 거꾸로 인쇄했어요.
+df_tea|Careful. The handle gets hot too.|조심해요. 손잡이도 뜨거워요.
+df_runner|Oh, for one more second.|아, 딱 일 초만 더 있었어도.
+df_full|I'll take the next one. You go on.|난 다음 거 탈게요. 먼저 가요.
+df_farewell|Write when you get there.|도착하면 편지해.
+df_asleep|Was that our stop?|방금 우리 역이었어?
+df_wrong|Other side. We've time if we walk.|반대편이에요. 걸어도 시간 돼요.
+df_singing|I know the end. How does it start?|끝은 아는데. 어떻게 시작하더라?
+df_seat|Please, I'm getting off here.|앉으세요. 전 여기서 내려요.
+df_stain|Your pen. It's gone right through.|펜이요. 잉크가 다 배어 나왔어요.
+df_draft|Hold the corner down.|귀퉁이를 눌러 줘요.
+df_way|Count three arches and take the stairs.|아치 세 개 지나서 계단으로 가세요.
+df_pass|Other pocket. Same as yesterday.|반대쪽 주머니. 어제도 그랬잖아.
+df_results|Quiet. They're reading the scores.|조용히 해 봐. 점수 불러 준다.
+df_waking|Time for our walk, old fellow.|산책 갈 시간이네, 친구.
+df_closing|That's the last of the evening papers.|저녁 신문은 이게 마지막이에요.
+df_keys|Would you check the far end?|저 끝 좀 확인해 주겠어요?
+df_last|All clear down here.|여기엔 아무도 없어요.
+kd_struck|Killed by a train. She starts again from the platform.|열차에 치여 죽었습니다. 승강장에서 다시 시작합니다.
+kd_nowarp|Not from here. Get off first, or let what is going on end.|지금은 이동할 수 없습니다. 내리거나 하던 일이 끝난 뒤에 다시 고르세요.
+ub_line1|Behind the line, please.|안전선 뒤로 물러서 주세요.
+ub_line2|Both feet this side, please.|두 발 다 이쪽으로요.
+ub_line3|One pace back. Thank you.|한 걸음 뒤로요. 감사합니다.
+ub_line4|Mind your toes. Train coming.|발 조심하세요. 열차 들어옵니다.
+ub_hand|Take my hand. Now.|제 손 잡으세요. 지금요.
+ub_up|Up here. Leave the bag.|이리 올라오세요. 가방은 두고요.
+ub_arm|Here. My arm.|여기요. 제 팔 잡아요.
+ub_coat|Grab my coat.|제 코트 잡아요.
+ub_room|Give her some room.|올라오게 좀 비켜 주세요.
+ub_step|There's a step by your knee.|무릎 옆에 발 디딜 데 있어요.
+ub_cab|I could see your shoelaces.|신발 끈까지 다 보이던데요.
+ub_stop|That's as quick as she stops.|이게 제일 빨리 세운 겁니다.
+ub_back|Let's stay up here, shall we?|이제 여기 계실 거죠?
+ub_book|That's a whole page in my book.|덕분에 일지 한 쪽을 다 쓰겠네요.

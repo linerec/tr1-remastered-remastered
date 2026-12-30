@@ -242,10 +242,15 @@ void modes() {
             else start(l);
             run(5);
             check(plus ? global<uint8_t>(0x4F4BEA) == 1 : (global<uint32_t>(0x4F4CA8) & 1) == 1, "it is still that mode in level %d", level());
+            const size_t before_save = g_log.size();
             save_slot();
+            // TREK now pairs every slot with the life record, even when there are no other stages.
+            bool alone = false;
+            for (size_t i = before_save; i < g_log.size(); ++i)
+                if (g_log[i].find("slot 3: 0 stages left behind") != std::string::npos) alone = true;
             const int at_ = level();
             check(at<int16_t>(g_slot.data(), 0x628) == at_ && (plus ? g_slot[0x62A] == 1 : (at<uint32_t>(g_slot.data(), 0x6E8) & 1) == 1) &&
-                  GetFileAttributesA((folder() + "slot_03.trs").c_str()) == INVALID_FILE_ATTRIBUTES, "a save there holds the mode, and nothing is laid beside it");
+                  alone && GetFileAttributesA((folder() + "slot_03.trs").c_str()) != INVALID_FILE_ATTRIBUTES, "a save there holds the mode and no other stages");
             // (the health of a challenge comes from settings the game reads when it starts; here there are none, and she cannot live)
             if (plus) check(load_slot() && level() == at_ && !images::resident(at_ - 1) && global<uint8_t>(0x4F4BEA) == 1, "and it is loaded as it was (level %d)", level());
             set(false);

@@ -12,7 +12,7 @@
 namespace trmod { namespace yeargl {
 // How the wind takes a thing. FLAG: from a pole at x 0, the cloth along +x, hangs down in a calm and streams away from the
 // wind. HANG: from its upper edge (uv y 0) down. SWING: a lamp or a sign on two hooks. SPIN: a pinwheel, about z.
-enum Move : uint8_t { STILL, FLAG, HANG, SWING, SPIN };
+enum Move : uint8_t { STILL, FLAG, HANG, SWING, SPIN, LAUNDRY, HOOF };
 struct Item {
     int mesh = -1, picture = -1;
     float m[3][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}};     // to the city's axes, city units
@@ -20,6 +20,7 @@ struct Item {
     float glow = 0;                                        // of lamps, lit pictures, flames
     Move move = STILL;
     float loose = 1, seed = 0;                             // how much the wind has of it
+    uint32_t sole[4] = {};                                // HOOF: four planted points relative to the bind pose
     float reach = 60000;                                   // not drawn from further
 };
 // A soft round light, seen from everywhere: size in units; it adds its colour.

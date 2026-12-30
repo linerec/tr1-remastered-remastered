@@ -196,7 +196,9 @@ def ground(out, c, roads, yards, bays=None):
 
     # The land goes on under the country's last row, so that no gap shows between the two; not under its road, which lies lower.
     u = approach(out, f, c, roads)
-    for e in ((0, u-4.6), (u+4.6, SIZE)):
+    shore = c.wet['sea'].intersection(LineString([(0, 0), (SIZE, 0)])).bounds[0]
+    shore = round(shore*4)/4                        # match the first wet SURF cell
+    for e in ((0, u-4.6), (u+4.6, shore)):
         f.ribbon([(e[0], 0), (e[1], 0)], -1.6, .02, -14, -3, 'grass', step=1.)
     # Kerbs: the edge of everything that is driven on, unless it runs into the edge of the map.
     inner = box(.2, .2, SIZE-.2, SIZE-.2)

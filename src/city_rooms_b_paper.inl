@@ -268,7 +268,8 @@ float brief_at(Canvas& c, int i, float x, float y, float w, float px) {
 // lead false: as it hangs in the newsroom before five o'clock, the space of the main story still free.
 void front(Canvas& c, int day, bool whole = true) {
     const Story s = lead(day);
-    const bool still = quiet(day);
+    const bool train = lasttrain::printed(day);
+    const bool still = !train && quiet(day);
     for (int e = 0; e < 2; ++e) {                           // an anchor on either side of the name
         const float x = e ? W - 78.f : 78.f, y = 62;
         c.ring(x, y - 26, 7, INK, 3.5f); c.line(x, y - 19, x, y + 24, INK, 5); c.line(x - 15, y - 10, x + 15, y - 10, INK, 4); c.ring(x, y + 2, 24, INK, 5, 20, 140);
@@ -299,12 +300,12 @@ void front(Canvas& c, int day, bool whole = true) {
         c.line(40, y + 6, W - 40, y + 506, 0xFF3A68B8, 2); c.line(W - 40, y + 6, 40, y + 506, 0xFF3A68B8, 2);
         c.box(W * .5f - 230, y + 190, 460, 120, PAPER);
         pencil(ko() ? L"\uae30\uc0ac \ub4e4\uc5b4\uac08 \uc790\ub9ac" : L"to come", 58, W * .5f - 230, y + 208, 460);
-    } else y += c.text(hers ? fame::print(her, fame::Headline, 0, ko()) : std::wstring(ko() ? s.head->ko : s.head->en), heavy(), pen::size(hers ? 62.f : 70.f), INK, 38, y, W - 70, Canvas::LEFT, true, false, true, .95f) + 14;
-    if (whole) art(c, hers ? "croft" : s.art, 40, y, 440, 330);
+    } else y += c.text(train ? lasttrain::word(lasttrain::Headline,ko()) : hers ? fame::print(her, fame::Headline, 0, ko()) : std::wstring(ko() ? s.head->ko : s.head->en), heavy(), pen::size(hers ? 62.f : 70.f), INK, 38, y, W - 70, Canvas::LEFT, true, false, true, .95f) + 14;
+    if (whole) art(c, train ? "rain" : hers ? "croft" : s.art, 40, y, 440, 330);
     Flow r{c, 504, y - 4, 440};
     if (whole) {
-    r.para(hers ? fame::print(her, fame::Standfirst, 0, ko()) : text((s.key + ".a").c_str()), 33, .4f, INK);
-    r.para(hers ? fame::print(her, fame::Inside, fame::print(her, fame::Inside, 1, ko()).empty() ? 0 : 1, ko()) : text((s.key + ".b").c_str()), 33, 0, INK);
+    r.para(train ? lasttrain::word(lasttrain::Lead,ko()) : hers ? fame::print(her, fame::Standfirst, 0, ko()) : text((s.key + ".a").c_str()), 33, .4f, INK);
+    r.para(train ? lasttrain::word(lasttrain::Copy,ko()) : hers ? fame::print(her, fame::Inside, fame::print(her, fame::Inside, 1, ko()).empty() ? 0 : 1, ko()) : text((s.key + ".b").c_str()), 33, 0, INK);
     }
     const int n = many("brief", "");
     std::wstring head, said;
@@ -464,7 +465,6 @@ void useful(Canvas& c, int day) {
     const auto w = year::word_of(day), t = year::word_of((day + 1) % 365);
     static const int warm[10] = {-1, 2, 6, 9, 12, 15, 18, 22, 26, 30};
     const auto line = [&](char sky) { char k[8] = "sky.?"; k[4] = sky; return text(k); };
-    const bool summer = almanac::summer(day, 12.);
     // the day
     sky_art(c, w.sky, w.mark, 44, 118);
     wchar_t d[24];
@@ -483,26 +483,25 @@ void useful(Canvas& c, int day) {
     // the water
     const float x0 = 512, ww = 430;
     c.text(text("tide"), heavy(), pen::size(28), INK, x0, 114, ww, Canvas::LEFT, true);
-    const double shift = summer ? 1. : 0.;
     const float top = 168, tall = 130;
     std::vector<float> xy;
-    for (int i = 0; i <= 96; ++i) { xy.push_back(x0 + ww * i / 96.f); xy.push_back(top + tall * (1 - tides::height(day * 24. + i * .25 - shift) / 4.6f)); }
+    for (int i = 0; i <= 96; ++i) { xy.push_back(x0 + ww * i / 96.f); xy.push_back(top + tall * (1 - tide::printed(tide::level(day,i*.25)) / 3.f)); }
     auto fill = xy;
     for (float q : {x0 + ww, top + tall, x0, top + tall}) fill.push_back(q);
     c.shape(fill, 0x60504C48); c.lines(xy, INK, 3); c.line(x0, top + tall, x0 + ww, top + tall, INK, 2);
     for (int i = 0; i <= 8; ++i) { c.line(x0 + ww * i / 8, top + tall, x0 + ww * i / 8, top + tall + 7, INK, 1.5f); if (i % 2 == 0) c.text(std::to_wstring(i * 3), L"Georgia", 15, SOFT, x0 + ww * i / 8 - 20, top + tall + 8, 40, Canvas::CENTRE); }
-    int hi = 0, lo = 0;
-    for (const auto& q : tides::of_day(day)) {
-        int& n = q.flood ? hi : lo;
-        if (n > 1) continue;
-        wchar_t v[24];
-        swprintf_s(v, L"%.1f m", q.high);
-        const float x = x0 + (q.flood ? 0.f : 220.f), y = 336.f + n++ * 32;
-        c.text(text(q.flood ? "flood" : "ebb"), pen::serif(), pen::size(20), SOFT, x, y, 60);
-        c.text(tides::clock(q.at + shift), L"Georgia", 22, INK, x + 56, y - 1, 70, Canvas::RIGHT, true);
-        c.text(v, L"Georgia", 19, SOFT, x + 136, y + 1, 80);
+    const tide::Page table(day);
+    for (int i=0;i<table.count;++i) {
+        const auto q=table.row[i];
+        wchar_t v[32];
+        swprintf_s(v,L"%02d.%02d   %.2f m",q.minute/60,q.minute%60,q.metres);
+        const float x=x0+220*(i%2), y0=330.f+28*(i/2);
+        c.text(text(q.high ? "flood" : "ebb"),pen::serif(),pen::size(19),SOFT,x,y0,60);
+        c.text(v,L"Georgia",20,INK,x+58,y0,152,Canvas::LEFT,true);
     }
-    float y = (std::max)(f.y, 420.f) + 22;
+    c.text(ko() ? L"\ubc00\ubb3c\uc740 \ubaa8\ub798\ud1b1 \uc0ac\uc774 \ubb3c\uae38\ubd80\ud130 \ucc28\uc624\ub978\ub2e4." : L"The flood comes back through the runnels first.",
+           pen::serif(),pen::size(18),SOFT,x0,411,ww,Canvas::LEFT,false,!ko());
+    float y = (std::max)(f.y, 438.f) + 22;
     c.line(496, 118, 496, y - 12, 0x80302820, 1);
     c.line(34, y, W - 34, y, INK, 4);
     if (quiet(day)) return;
@@ -518,7 +517,7 @@ void useful(Canvas& c, int day) {
         if (!(fitter && i == 0)) { k = (k + 1) % m; if (which == 1) continue; }
         const int q = int(std::min_element(col, col + 3) - col);
         const float x = 38 + q * 305.f;
-        const std::wstring t2 = text("ad", which);
+        const std::wstring t2 = i == 1 && shen_news::played.load() ? shen_news::notice(ko()) : text("ad", which); // DAGGER shen
         const bool bold = (which * 7) % 5 == 0;
         const float h = c.text(t2, pen::serif(), pen::size(23), 0x00000000, x + 12, col[q] + 10, 270, Canvas::LEFT, bold, false, true) + 20;
         if (col[q] + h > 1240) { if (*std::min_element(col, col + 3) > 1160) break; col[q] += 1; if (i > 20) break; continue; }
@@ -567,8 +566,9 @@ public:
     using Leaves::Leaves;
     void idle(Play& p, float) override {
         if (!top_.there) top_ = p.mark("paper_top");
-        if (!top_.there || (small_day_ == p.day && small_ko_ == ko() && small_fame_ == press::stamp())) return;
-        small_day_ = p.day; small_ko_ = ko(); small_fame_ = press::stamp();
+        const int edition = press::stamp() ^ (lasttrain::printed(p.day) ? 0x19620119 : 0);
+        if (!top_.there || (small_day_ == p.day && small_ko_ == ko() && small_fame_ == edition)) return;
+        small_day_ = p.day; small_ko_ = ko(); small_fame_ = edition;
         small_.ask([day = p.day]() { return half(day); });
     }
     void show(Play& p, std::vector<roomgl::Extra>&, std::vector<roomgl::Screen>& s) override {

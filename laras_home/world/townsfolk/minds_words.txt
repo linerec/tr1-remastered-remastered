@@ -117,10 +117,10 @@ tell grieves | mourning {x} || {x}[을] 잃은 슬픔
 tell hates_lara | hates Lara || 라라를 증오함
 tell amused | amused || 즐거워 보임
 tell put_out | a little put out || 살짝 언짢아 보임
-tell beside | beside himself || 몹시 화남
+tell beside | fuming || 몹시 화남
 tell downcast | a little low || 조금 가라앉음
 tell weeps | in tears || 눈물을 흘림
-tell on_guard | keeps his distance || 거리를 둠
+tell on_guard | keeps a distance || 거리를 둠
 tell awe | in awe of Lara || 라라가 대단하고도 두려움
 tell betrayed | let down by Lara || 라라한테 실망함
 tell fan | a fan of Lara's || 라라를 동경함
@@ -297,7 +297,7 @@ matter emigrate | emigrating || 이민
 matter demo_tape | the band || 밴드
 matter young_love | the one on the bus || 버스에서 본 사람
 matter small_ads | the small ad || 신문에 낸 광고
-matter night_worker | working nights || 밤일
+matter night_worker | working nights || 야간 근무
 matter language_class | learning English || 영어 공부
 matter dog_trouble | what the dog ate || 말썽쟁이 개
 matter lost_cat | the lost cat || 잃어버린 고양이

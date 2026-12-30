@@ -12,7 +12,9 @@ namespace trmod { namespace yeargl { struct Item; struct Glow; } }
 namespace trmod { namespace yearshow {
 bool open(city::Loader gl, std::string& why);              // after city::open and city::people_open
 void close();
+void firelight(const city::View& v,std::vector<city::GuestLamp>& lamps);
 bool ready();
+float warmth();                                            // temperature of the last before()
 // Before city::move and city::people: what is there today is added to both lists.
 void before(const city::View& v, std::vector<city::Moving>& props, std::vector<city::Person>& folk);
 void draw(const city::View& v);                            // right after city::draw

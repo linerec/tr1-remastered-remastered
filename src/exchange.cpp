@@ -1020,6 +1020,19 @@ void Payphone::show() {
     strcpy_s(shown_, "10");
     flash_ = !call.connected() || !call.charged();
 }
+// JOY account. Whole coins still in the return mechanism belong to her. Start the oldest first.
+bool Payphone::use(int amount){
+    if(amount>credit_)return false;
+    int left=credit_-amount;
+    for(auto i=held_.rbegin();i!=held_.rend();++i){
+        if(left>=kPence[*i]){left-=kPence[*i];continue;}
+        if(charge && !charge(kPence[*i]))return false;
+        held_.erase(i.base()-1);
+        break;
+    }
+    credit_-=amount;
+    return true;
+}
 void Payphone::tick(Exchange& x, double dt) {
     int units = place_ >= 0 && read_ <= 0 ? x.s.wallet[place_].units : 0;
     if (place_ >= 0 && read_ > 0) {
@@ -1035,7 +1048,7 @@ void Payphone::tick(Exchange& x, double dt) {
         if (!taken_) {                                               // the smallest charge falls when somebody answers
             taken_ = true;
             run_ = kPaid;
-            if (units >= 2) x.s.wallet[place_].units = int16_t(units -= 2); else credit_ -= 10;
+            if (units >= 2) x.s.wallet[place_].units = int16_t(units -= 2); else if(!use(10)){hang(x);return;}
         }
         run_ -= dt;
         while (run_ <= 0 && (units > 0 || credit_ > 0)) {
@@ -1043,7 +1056,7 @@ void Payphone::tick(Exchange& x, double dt) {
                 x.s.wallet[place_].units = int16_t(--units);
                 run_ += kPaid / 2;
             } else {
-                --credit_;
+                if(!use(1)){hang(x);return;}
                 run_ += kPaid / 10;
             }
             pay_ = 0;
@@ -1112,8 +1125,20 @@ int Exchange::purse() const {
     for (int i = 0; i < kCoins; ++i) n += s.purse[i] * kPence[i];
     return n;
 }
+// JOY account. Return odd pennies to the balance. On the street she can always get small change.
+void Exchange::change(int balance,int price){
+    if(balance<0)return;
+    if(price>0)spend((std::min)(purse(),price)&~1);
+    const bool usable=s.purse[C10] || s.purse[C20] || s.purse[C50] || s.purse[C100];
+    if(purse()>balance || (!usable && balance>=10 && balance-purse()<10)){
+        for(auto& count:s.purse)count=0;
+    }else if(purse()>=50 && usable)return;
+    int left=balance-purse();
+    for(Coin c:{C10,C10,C10,C20,C20,C50,C100})
+        if(left>=kPence[c]){give(c);left-=kPence[c];}
+}
 bool Exchange::spend(int pence) {
-    if (pence <= 0 || purse() < pence) return false;
+    if (pence <= 0 || (pence&1) || purse() < pence) return false;
     // The big pieces first as far as they go, then one piece more; what that is too much comes back in small ones.
     for (int i = kCoins - 1; i >= 0; --i) while (s.purse[i] > 0 && kPence[i] <= pence) { --s.purse[i]; pence -= kPence[i]; }
     for (int i = 0; i < kCoins && pence > 0; ++i) if (s.purse[i] > 0 && kPence[i] > pence) { --s.purse[i]; pence -= kPence[i]; }

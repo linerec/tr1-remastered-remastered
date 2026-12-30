@@ -3,6 +3,7 @@
 // renderer. Records and units: laras_home/city/traffic.py (1024 to a block, 434 to a metre, seconds, yaw 0 = +z, a
 // quarter turn = +x). The file must outlive the net.
 #pragma once
+#include "hill.h" // JOY grid
 #include "city_data.h"
 #include "country_floor.h"
 #include <cmath>
@@ -145,7 +146,9 @@ struct StopBoard {
     uint16_t number = 0;
     uint8_t queue = 0, gather = 0;      // walkers: people at the stop
     uint8_t boarding = 0;               // walkers: people at the doors right now
+    uint8_t arrived = 0;                // traffic: passengers ready to alight from open doors
     float seats = 0;
+    float dx = 0, dz = 0;               // world position of the serving bus's front-left door
 };
 
 inline float turn_to(float from, float to) {        // the shorter way round, -pi..pi
@@ -195,11 +198,14 @@ public:
     Span<End> ends;                     // none in a file without the country
     Span<Times> times;
     Span<Node> nodes; Span<uint16_t> node_ways; Span<Way> ways; Span<Step> steps; Span<Place> places;
+    Span<Slope> decks;
+    Span<uint32_t> front_mesh;
+    uint32_t booked() const { uint32_t n = places.n; while (n && (places[n-1].pad & 0xf000) == 0xa000) --n; return n; }
 
     // Derived: distance and safe speed at every point, who leads into a lane, bays by lane, half the way to the lane
     // that faces, the way to the one beside, the crossing a cover belongs to, and distances along every way's points.
     std::vector<float> along, pace, middle, apart, step_along;
-    std::vector<uint32_t> from_first, bay_first;
+    std::vector<uint32_t> from_first, bay_first, way_along_first;
     std::vector<uint16_t> from, bay_of, cover_cross;
 
     std::vector<CrossBoard> cross;
@@ -212,8 +218,9 @@ public:
     float nearest(uint32_t lane, float x, float z, float& side) const;
     Spot walk(uint32_t way, float s, float d, float& left, float& right) const;     // d to the left, seen from node a
     float height(float x, float z) const;
-    float road(float x, float z) const { return z < 0 ? height(x, z) : height(x, z) - kKerb; }
+    float road(float x, float z) const { return z < 0 || (hill_.inside(x/512,z/512) && !(lies(x,z)&8)) ? height(x, z) : height(x, z) - kKerb; }
     const country::Field* land = nullptr;                   // the ground south of the city, if anybody has it
+    int blocks() const { return cells_/4; }
     int lies(float x, float z) const;                       // SURF: 7 what, 8 sunk road, 16 under a house; -1 outside
     bool sees(float x, float z, float tx, float tz) const;  // no house and no hill between them
 
@@ -222,6 +229,7 @@ public:
     std::vector<Lamps> lamps;                               // by junction
     void run_lights(float dt);                              // Traffic does, once a step
 private:
+    Hill hill_;
     const int16_t* high_ = nullptr;
     const uint8_t* face_ = nullptr;
     int side_ = 0, cells_ = 0;

@@ -7,7 +7,8 @@
 
 namespace trmod { namespace city {
 namespace tops {
-constexpr float kStep = 110.f, kLeap = 170.f;       // how much higher than her feet something may be: walking; in the air, legs drawn up
+const CarPose* nearby(int& count); // JOY over
+constexpr float kStep = 110.75f, kLeap = 170.f;       // how much higher than her feet something may be: walking; in the air, legs drawn up
 void look(uint8_t* lara, bool town);                // town: Kingsmere's walls are near
 void nobody();                                      // she sits in something, or is away: nothing carries her
 // The vehicles that do not stand in her way at x, z: she is on them, or high enough to come down on them. City units, y up.

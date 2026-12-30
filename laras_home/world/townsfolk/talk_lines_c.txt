@@ -1,0 +1,153 @@
+# Lines of the lead for what the thirty strangers lacked: one word more than was asked, a question back, a slip of the tongue,
+# not knowing, the time as people say it, odd questions. New moves: aside, ask_back, slip, send_on. NOTES_FROM_LEAD.md 17:00 says when.
+
+# ---------------------------------------------------------------- one word more, after the answer. At most one, the first that is true.
+== say aside.shut_now place | plain
+ | It's shut now, though. || 근데 지금은 문 닫았어요.
+ | You've missed it for today. || 오늘은 벌써 끝났을 텐데요.
+ | Shut now. {next}. || 지금은 닫았고요, {next} 열어요.
+night | At this hour? It'll be locked up. || 이 시간엔 잠겨 있을걸요.
+wor+ | Oh, but it's shut. Is it urgent? || 아, 근데 닫았는데. 급하신 거예요?
+hum+ | Lovely door. Shut, but lovely. || 가 봐야 문만 구경하실 거예요.
+== say aside.shuts_soon place | plain
+ | You'll have to be quick, it shuts at {when}. || {when}[에] 닫으니까 서두르셔야 돼요.
+ | They shut at {when}, mind. || 참, 거기 {when}[에] 문 닫아요.
+wor+ | Run, if I were you. || 저 같으면 뛰겠어요.
+== say aside.shut_today place | plain
+ | Not on a Sunday, though. || 근데 일요일엔 안 해요.
+holiday | Won't be open today, will it. || 오늘 같은 날엔 안 열죠.
+== say aside.same_way place | warm
+ | I'm going that way myself, if you like. || 저도 그쪽으로 가는데, 같이 가실래요?
+tal+ | Come on, I'll walk you to the corner. || 가요, 모퉁이까지 같이 가 드릴게요.
+tal- | I'm headed there. || 저도 그쪽 가요.
+== say aside.just_been place | plain
+ | I've just come from there. || 저 방금 거기서 오는 길이에요.
+ | There's a queue, I warn you. || 지금 줄 서 있어요, 미리 말씀드리는데.
+hum+ | Bring a book. The queue. || 줄이 책 한 권 읽을 만큼 돼요.
+== say aside.on_the_way place | plain
+rain | Keep under the shops, you'll stay dry. || 가게 처마 밑으로 가시면 비 덜 맞아요.
+snow | Mind the hill, it's like glass. || 언덕길 조심하세요, 완전 빙판이에요.
+rain | You'll get soaked. No brolly? || 다 젖으실 텐데, 우산 없으세요?
+dark | It's lit all the way, don't worry. || 가는 길 내내 불 켜져 있어요. 걱정 마세요.
+hot | Walk on the shady side. || 그늘 쪽으로 걸으세요.
+low | It's uphill, I'm afraid. || 근데 오르막이에요.
+a>60 | That's a minute for you. Ten for me. || 아가씨 걸음이면 금방이지. 나는 한참 걸려도.
+== say aside.better place | plain
+ | The tea's better at {place}, though. || 차는 {place}[이] 더 맛있긴 해요.
+tru+ | Between us, I'd go to {place}. || 솔직히 저라면 {place}[으로] 가요.
+hum+ | Don't have the soup. || 수프는 시키지 마세요.
+a>60 | They warm the pot, there. || 거긴 주전자를 데워서 내와요.
+
+# ---------------------------------------------------------------- he asks back. One in three, by who he is and what he sees on her.
+== say ask_back.why place | plain
+ | Not feeling well? || 어디 아프세요?
+ | Meeting somebody? || 누구 만나기로 하셨어요?
+tal+ | Posting something nice? || 좋은 소식 부치시나 봐요?
+to_child | Where's your mum? || 엄마는 어디 계셔?
+== say ask_back.from_here place | plain
+ | Not from round here, are you? || 여기 분 아니시죠?
+ | First time in Kingsmere? || 킹스미어는 처음이세요?
+tal+ | Where have you come from, then? || 어디서 오셨어요?
+a>60 | You'll be here for the sea air. || 바닷바람 쐬러 오셨구나.
+child | You talk posh. || 말투가 되게 고급스러워요.
+== say ask_back.face person | shy
+half_knows | Do I know you from somewhere? || 저희 어디서 뵌 적 있지 않아요?
+half_knows | You've got one of those faces. || 낯이 익은데, 누구시더라.
+knows_her tal+ | You're never Lara Croft. Are you? || 설마 라라 크로프트 씨 아니죠? 맞아요?
+knows_her tal- | You're her, aren't you. || 그분 맞죠?
+knows_her cou- | Sorry. It's nothing. You just look like somebody. || 아, 아니에요. 누구 닮으셔서요.
+knows_her hum+ | You find lost tombs and you can't find {place}? || 무덤은 찾으시면서 {place}[은] 못 찾으세요?
+knows_her a<13 | Are you the lady with the guns? || 총 들고 다니는 그 누나 맞죠?
+== say ask_back.wet person | worried
+wet | You're soaking! What happened? || 다 젖으셨잖아요! 무슨 일이에요?
+wet hum+ | Bit cold for a swim, wasn't it? || 수영하긴 좀 춥지 않았어요?
+wet a>60 | You'll catch your death like that. || 그러다 큰일 나요, 감기 들어.
+== say ask_back.alone person | worried
+night | You're not walking there on your own? || 거길 혼자 걸어가시게요?
+night wor+ | Get a taxi, love. Please. || 택시 타요, 제발.
+
+# ---------------------------------------------------------------- slips: the forgetful, the old, the hurried. The wrong word first, then the right one.
+== say slip.where place | plain
+ | Left. No, right. Right at the corner. || 왼쪽, 아니다, 오른쪽이요. 모퉁이에서 오른쪽.
+a>60 | Next to the baker's. Well, it was a baker's. || 빵집 옆이에요. 아, 옛날에 빵집이었지.
+ | It's, oh, what's it called. {place}. || 거기 그, 뭐더라. {place}.
+hurry | That way. No, that way, sorry. || 저쪽이요. 아니, 저쪽. 죄송해요.
+== say slip.when plan | plain
+ | It's, hang on, I've got it upside down. || 잠깐만요, 시계를 거꾸로 봤네.
+a>60 | Without my glasses? You look. || 안경이 없어서 안 보여. 아가씨가 봐요.
+
+# ---------------------------------------------------------------- he does not know, and says whom to ask
+== say send_on.where place | plain
+ | Sorry, I'm not from here. || 죄송해요, 저도 여기 사람이 아니라서요.
+visitor | I'm lost myself. || 저도 길 잃었어요.
+visitor | We've got a map somewhere. Hang on. || 지도가 어디 있을 텐데. 잠깐만요.
+ | No idea. Ask {who}. || 모르겠네요. {who}[한테] 물어보세요.
+ | Try {who}. They might know. || {who}[이] 아실지도 몰라요.
+child | I'm not allowed to say. || 모르는 사람이랑 말하면 안 된댔어요.
+child | My dad knows! Dad! || 아빠가 알아요! 아빠!
+at_counter | Sorry, just serving. Ask outside? || 죄송해요, 손님이 계셔서. 밖에 물어보실래요?
+blunt | Do I look like a map? || 제가 지도로 보여요?
+cross | Not now. || 지금은 좀 그래요.
+sad | I can't think just now. Sorry. || 지금은 생각이 잘 안 나네요. 죄송해요.
+
+# ---------------------------------------------------------------- the time, with the word that goes with the hour ({when} is filled as people say it)
+== say aside.time plan | plain
+hurry | Oh Lord, is it? I've got to go. || 어머, 벌써? 저 가 봐야겠어요.
+at_stop | And no bus. || 근데 버스는 안 오고.
+work | Hours to go yet. || 끝나려면 아직 멀었네.
+night | You ought to be in bed. So should I. || 주무실 시간인데. 저도 그렇고요.
+a>60 | Give or take. It loses a bit, this one. || 대충이요. 이 시계가 좀 늦게 가요.
+school | Double maths next. || 다음이 수학 두 시간이에요.
+friday | Nearly the weekend. || 이제 조금만 있으면 주말이네요.
+
+# ---------------------------------------------------------------- odd questions. He heard every word; what he does with it is his nature.
+== say does_not_know.odd small | plain
+ | Is this for a quiz? || 이거 무슨 퀴즈예요?
+ | I've never thought about it. Now I shan't think of anything else. || 그런 건 생각해 본 적이 없는데요. 이제 온종일 그 생각만 나겠네요.
+ | I hope so. It would be a shame if not. || 그랬으면 좋겠네요. 아니면 서운할 것 같아요.
+ | My lad used to ask me that. I never did find out. || 우리 애도 어릴 때 그걸 묻던데, 저도 끝내 몰랐어요.
+tal+ | I'd say so. I've no proof, mind. What made you ask? || 저는 그렇다고 봐요. 증거는 없지만요. 어쩌다 그게 궁금하셨어요?
+lonely | Stay and we'll work it out. What made you wonder? || 여기 같이 앉아서 생각해 봐요. 어쩌다 그게 궁금하셨어요?
+ | You all right? || 괜찮으세요?
+ | I'd have to think about that. || 그건 좀 생각을 해 봐야겠는데요.
+tal+ | Now there's a question. What made you think of that? || 별걸 다 물어보시네요. 어쩌다 그런 생각을 하셨어요?
+tal- | Couldn't say. Good question, though. || 글쎄요. 그래도 좋은 질문이네요.
+hum+ | Only on Wednesdays. || 수요일에만요.
+hum+ | Ask me after a pint. || 한잔하고 나서 물어보세요.
+hum- | Is that a joke? || 농담하시는 거예요?
+tru+ | Yes. I think so. Yes. || 네. 그럴 것 같아요. 네.
+wor+ | Are you feeling all right? Do you want to sit down? || 어디 안 좋으세요? 좀 앉으실래요?
+lonely | Nobody ever asks me things like that. || 저한테 그런 거 물어보는 사람 처음이에요.
+teacher | Now that is a good question. || 그거 참 좋은 질문이네요.
+docker | You what? || 뭐라고요?
+drunk | All the time. All the time! || 맨날 그래요, 맨날!
+a<13 | Yes! Everybody knows that. || 당연하죠! 다 아는 건데.
+a<13 | Do they? Do they really? || 진짜요? 진짜 그래요?
+a>60 | At my age I still wonder. || 이 나이 먹고도 저도 그게 궁금해요.
+blunt | Haven't you got anything better to do? || 그렇게 할 일이 없어요?
+busy | Can't stop, sorry. Ask me tomorrow. || 바빠서요. 내일 물어보세요.
+knows_her | That's not what I thought you'd ask. || 그런 걸 물어보실 줄은 몰랐네요.
+
+# ---------------------------------------------------------------- she stands there and says nothing
+== say ask.what_next none | plain
+ | Did you want something? || 뭐 찾으시는 거 있어요?
+ | Yes? || 왜요?
+wor+ | Are you feeling all right there? || 저기, 어디 불편하세요?
+tal+ | Cat got your tongue? || 왜 말을 안 하세요?
+hum+ | Well, that was quick. || 벌써 끝이에요?
+at_bench | You can sit, if you want. || 앉으셔도 돼요.
+in_queue | You're not pushing in, are you? || 새치기하시려는 건 아니죠?
+at_counter | Take your time. || 천천히 고르세요.
+knows_her | You look different in the papers. || 신문에서 보던 거랑 다르시네요.
+a<13 | Why are you staring? || 왜 쳐다봐요?
+cou- | What? What do you want? || 뭐, 뭐예요?
+
+# ---------------------------------------------------------------- two days later, by what came of it
+== say greet.again person | warm
+tal+ | You again! Did you ever find it? || 또 만났네요! 그때 찾으셨어요?
+tal- | Oh. Hello. || 아, 네. 안녕하세요.
+hum+ | Lost again? || 또 길 잃으셨어요?
+wor+ | There you are. I did wonder if you'd got there. || 아, 다행이다. 잘 가셨나 궁금했거든요.
+a>60 | I know you. Don't tell me. || 본 적 있는데. 잠깐, 말하지 말아 봐요.
+faded | Sorry, have we met? || 죄송한데, 저희 만난 적 있나요?
+work | Can't stop. But hello! || 일하는 중이라서요. 아무튼 반가워요!

@@ -11,9 +11,13 @@ let Lara up until she is dressed for it and carries her pistols.
 ## Files
 
 ```
-1\trr_quests\home.quest        the content (English: the default and the reference)
-1\trr_quests\home.ko.quest     an optional translation: only its text replaces the main file's
+1\trr_quests\home.quest        English content and rules
+1\trr_quests\home.ko.quest     Korean text for the same IDs
 ```
+
+The loader sorts base names before reading the scripts. Use one name without dots before
+`.quest` and keep each file below 4 MiB. In the source tree, put both files in
+`laras_home/quests` and [refresh the Home lists](ADDING.md#refresh-the-home-release-lists).
 
 * The text is UTF-8, with or without a BOM. A line starting with `;` or `#` is a comment, and so is the end of a line
   after ` ;` (except in text: `say`, `name`, `prompt`, `title`, `do = note`).
@@ -32,7 +36,7 @@ Problems are written to `trr.log` with their file and line, for example
 
 ```
 [quest]
-level = 0              ; every section after this belongs to level 0 (Lara's Home); -1 or none = every level
+level = 0              ; every section after this belongs to level 0 (Lara's Home). Use -1 for every level.
 title = The Mountain Track
 ```
 
@@ -214,7 +218,8 @@ Comma separated. All must hold. Put `!` (or `not `) in front of a condition to n
 | `dressed` | The flag `dressed` is set |
 | `has pistols` | Lara carries the item (names below) |
 | `seen gate_pass` | That talk has played |
-| `finished greece` | Lara has really finished that chapter of the three games. The names are those of `city_fame.h` |
+| `finished greece` | Lara has finished that chapter. See `src/regions.h` for region names and `chapter_number` in `src/quest_script.cpp` for other chapters. |
+| `venice_done` | She has been to that region from the house and is home again (`wall_done`, `venice_done`: any row of `src/regions.h`). Use this for the steps of a story: `finished` is also true for a player who completed the chapter in the original games. |
 
 Item names: `pistols shotgun magnums uzis pistol_ammo shotgun_ammo magnum_ammo uzi_ammo medipack big_medipack
 puzzle1..puzzle4 leadbar key1..key4 pickup1 pickup2 scion`.
@@ -231,7 +236,9 @@ puzzle1..puzzle4 leadbar key1..key4 pickup1 pickup2 scion`.
 | `note Find your pistols` | A short quest note at the top of the screen |
 | `play other_talk` | Another talk follows at once |
 | `sound bell` | Starts the named one-shot from `trr_sounds/*.sound` |
-| `journey greece` | Takes her to a stage no hall leads to (`greece`, `egypt`, `island`; `cat` and `hive`, the two pairs of Unfinished Business) or `home` again. The flag `unfinished_business` is there once Atlantis is finished, or when the player's own saves say that she has been in one of its two pairs. The flag `journeys` says that the build can do it, `way_home` that she is there and can return |
+| `record peru` | Records her results for an open region in `src/regions.h` and tells them. These include `peru`, `greece`, `egypt`, `island`, `cat`, `hive` and `wall`. |
+| `best peru` | Only tells what the book says: her fastest time, the most secrets, how often she has been there |
+| `journey greece` | Takes her to an open ship destination (`greece`, `egypt`, `island`, `cat` or `hive`) or `home` again. The flag `unfinished_business` checks completion of Atlantis or a prior visit to either extra pair. Check `journeys` before departure and `way_home` for a return. |
 | `look 117.5 81.25 -9000 3` | Turns the view toward x z (blocks), y (units), for 3 seconds; duration defaults to 3 |
 
 `walk` stops early if the floor ahead is a wall or a step. The NPC may change rooms on the way.
@@ -269,8 +276,10 @@ a blocked leg logs `quest: NPC <id> patrol blocked at ...; turning back`.
 
 ## Flags
 
-* Flags have no declaration: the first `set` creates one. They live until the level is left, restarted or loaded.
-  Lara's Home is always entered fresh. Saving flags with save games is a planned extension.
+* The first `set` creates a flag. A fresh Home starts afresh. When Lara leaves Home for a stage,
+  its flags and the talks she has seen travel with the stage save and come back with her.
+  A running watch starts counting again. A walk still under way starts at its first point.
+  Give each leg its own `over` flag to keep the ground she has covered.
 * `[quests] flags = dressed, gate_open` in `trr.ini` sets flags at every level start, to try a talk out without playing
   up to it.
 
@@ -303,12 +312,22 @@ The talks follow the game's own text language: `home.de.quest` is read when the 
 the language in the game changes the talks between two of them. The codes are the names of the game's `TEXT` folders
 in small letters: en de fr it es cs fi el hu nl pl pt ru uk sk sv tr da ja cn. The game has no Korean; where its
 Japanese has been replaced by Korean (`ko_glyphs.bin`), `ko` is read for it. `[quests] language = ko` in `trr.ini`
-fixes one language whatever the game is set to. A translated talk's `say` lines replace all of the main file's lines,
-and the number of lines may differ. Anything the translation leaves out stays in English, and what talks do always
-comes from the main file.
+fixes one language whatever the game is set to. A translated talk's `say` lines replace the whole list.
+Keep the same count and speakers in the same order. Each line takes its English recording key from that
+position. Translate every prompt and note too. Missing text can leave English on screen.
 
-To check a folder without starting the game, `build\quest_test.exe --check <folder> ko` loads it as the game would and
-prints its problems and every talk's lines in that language (UTF-8; redirect it to a file).
+Run from the source root, with the last command pointing to the actual voice bank.
+
+    python -B -X utf8 tools/tests.py quest_test
+    build\tests\quest_test\quest_test.exe --check laras_home\quests ko
+    python -B -X utf8 tools/quest_check.py --voices CITY/voices.trv
+
+Use `en` for the English dump. The Python checker also accepts a quest folder as a positional argument.
+It checks dependencies, first-match shadows and map destinations. A possible path still needs a walk
+in the game to confirm space and timing. Each named speaker uses the first 16 hex digits of the SHA-256
+of UTF-8 `speaker|exact English words` unless a named dub supplies that line.
+For a deliberate exception, put the exact diagnostic without its location, then ` | ` and a reason on
+one line of `check_known.txt`. Remove it when the diagnostic goes away or the check will fail.
 
 ## Special occasions
 
@@ -396,9 +415,11 @@ A `[chat]` of a townsman stands in the panel of his own life, beside what he wou
 
 ### Stories
 
-An errand may have any number of steps, `secret = yes` (it is in the journal only once it has begun), and `a/b` where talk `b` does as well
-as `a`. The twelve stories stand in `errands.quest`; `quest_test` plays every order of their talks and looks for a way to the end from
-every situation. What they are made of:
+An errand needs an NPC, a title and at least two steps. A missing talk on either side of a slash
+causes the loader to log and drop that errand. Other errands remain available.
+Use `secret = yes` to hide the errand until it starts, and `a/b` where talk `b` does as well
+as `a`. The stories stand in `errands.quest` and `highstreet.quest`. Each has a Korean companion.
+`quest_test` plays the talks in different orders and looks for a way to the end from every situation.
 
 ```
 [talk ride]
@@ -433,7 +454,31 @@ at = 28.20 898.40 0               ; x z, facing, and a height if it does not sta
 scale = .4
 ```
 
-`is` asks how things are just now: night rain snow fog wet still swimming lamps, `is driving [car or kind]`, `is hour 22..29`,
+A prop can shine: `light = 9 2.4 1690` is a lamp that reaches nine metres, with its strength and the height of the flame over
+the foot (130 units without the third number). Give it `when = is lamps`, and a second one without light for the day.
+
+In *Three Minutes Slow* a walk can end at a window. These lines are optional.
+
+* `waits = 17` lets her fall seventeen metres behind. The usual range is 2 to 60.
+  With `waits = 0` he goes on alone and finishes even if she never comes near.
+* `pace = hurry` uses his own hurry if he has one. With `pace = hurry spotted` he walks
+  until the flag `spotted` is set and hurries while it holds.
+* `pause = 19 80 glass` has him spend nineteen seconds at the last point, turning to face
+  80 degrees. Give a positive time up to 300 seconds and a facing in degrees.
+  After the pause he goes on when she is within `waits` metres, or at once with zero.
+  The optional `glass` lets him see a narrow reflection straight behind him during the stop
+  (sixteen degrees either side). The usual wall and height checks still apply.
+
+In a watch, `seen_by = emmett 13 lit` scales his thirteen metres by the light where **she**
+stands. Daylight gives full range. Dusk blends towards the strongest lamp at chest height,
+from 36 percent between pools up to full range. List zone names separated by spaces after
+`windows =` for full range, or `shade =` for 24 percent at night under canvas. Shade wins
+where they overlap. Both lists require `lit`. At less than 1.6 metres he can still hear her.
+Without `lit` the range stays fixed.
+
+`is lamps` follows the town's lighting hour on foot and the vehicle lamp check when driving.
+`is riding` covers vehicles, bikes and the bus. Use `!is riding` for a finish on foot.
+Other conditions include night rain snow fog wet still swimming, `is driving [car or kind]`, `is hour 22..29`,
 `is date 12-24..12-26`, `is day fri`, `is radio kingsmere`, `is room NAME`, `is near NPC METRES`, `is with NPC`, `is told WORD`. Any of them may
 begin with `!`. The flag `phone_lamps` lets the box she stands at ring with the call `== ring lamps` of `src/exchange_words.txt`;
 `phone_lamps_told` says that she has had it.
@@ -455,8 +500,9 @@ to Lara when he speaks.
 
 ## The Home prologue and timed dialogue
 
-`[quests] prologue=1` (default) enables the desk call, wardrobe, the appointment
-at the Copper Kettle in Kingsmere, recruitment and gate.
+`[quests] prologue=1` (default) starts with St Bride's bell and the gallery.
+The call follows the gallery visit. Change for town and meet Larson at the Copper Kettle
+in Kingsmere. Hiring a companion is optional.
 Use `prologue=0` for the earlier gate rules. `original_briefing=1` plays the
 installed CAFE movie at the cafe's door in place of the new conversation.
 The regular New Game sequence remains available from the title screen.
@@ -464,9 +510,10 @@ The regular New Game sequence remains available from the title screen.
 - `chapter briefing` records the completed in-world call. `chapter cafe`
   plays the original first movie and records it. Either suppresses a
   duplicate screening on the next approved departure from Home.
-- `chapter caves` sends the normal completion request. The engine owns the
-  SNOW movie and level 1. `chapter wall` requires a TR1 completion and a
-  supported TR2 module. The engine changes game after releasing Home.
+- `chapter caves` tries the joined passage first. Otherwise the engine handles level completion.
+  In the tower story `chapter wall` checks for Shen's commission (`dagger_wish`).
+  With joined stages, a supported second game and the Great Wall gate on, she can return
+  through the gate. The separate game switch requires TR1 completion and has no return passage.
 - The level 15 ending records a marker in `%LOCALAPPDATA%/TRR/TR1.complete`.
   F11's completion switch applies only to the current process. It does not
   clear an earned ending. Test sessions ignore the marker and never write it.
@@ -508,7 +555,7 @@ cut = 1 2600 3400 player -540 680 750 50 570 38 to -330 680 520 32 620 40
   the lens. Subtitles and menus keep their normal size.
 - List up to 128 cuts in increasing line and offset order. A shot eases
   between the two poses and holds until another cut or the end of the line.
-  Each line starts fresh. The next cut may interrupt an unfinished move.
+  Each line starts fresh. The next cut may interrupt a move.
 - Voiced lines follow the mixer cursor. Manual lines use elapsed time from
   the appearance of the text. A missing track still permits manual advance.
   The talk camera provides the view before the first cut or when a setup

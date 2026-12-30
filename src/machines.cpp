@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "machines.h"
+#include "city_pier.h"
 
 #include <algorithm>
 #include <atomic>
@@ -23,6 +24,7 @@
 #include "city_physics.h"
 #include "common.h"
 #include "exchange.h"
+#include "account.h" // JOY account
 #include "game_tr1.h"
 #include "hud.h"
 #include "keys.h"
@@ -894,6 +896,7 @@ void event(const Step& s) {
                 L"\uc811\uc2dc\ub294 \ub0b4\uc77c\uae4c\uc9c0 \ube44\uc5b4 \uc788\ub2e4."));
             break;
         }
+        if(!account::dish(x.now.day,x.now.day%365>=243?280:230))break; // JOY account
         x.s.dish_day = x.now.day;
         x.give(exchange::C10, 4);
         x.give(exchange::C20, 2);
@@ -1328,7 +1331,9 @@ void offers(uint8_t* l) {
     const uint32_t raw = raw_input_flags(), fresh = raw & ~g.was_flags;
     g.was_flags = raw;
     const bool pressed = edge('E') || (fresh & (tr1::IN_ACTION_CLASSIC | tr1::IN_ACTION_MODERN));
-    const bool free_ = state == tr1::ST_STOP && !input_gate_active() && !veh_rt::is_riding() && !bike_riding() &&
+    // Up against a wall she stands and walks by turns; what is offered must not go with that.
+    const bool feet = state == tr1::ST_STOP || state == 0 || state == 1 || state == 5 || state == 6 || state == 7 || (state >= 20 && state <= 22);
+    const bool free_ = feet && !input_gate_active() && !veh_rt::is_riding() && !bike_riding() &&
                        at<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS) == 0 &&
                        at<int16_t>(tr1::lara_info(), tr1::INFO_WATER_STATUS) == 0 &&
                        at<int16_t>(l, tr1::ITEM_HITPOINTS) > 0 && !quest_scene_on() && real() - g.since > .5;
@@ -1350,6 +1355,7 @@ void offers(uint8_t* l) {
     enum { TheYears = 9 };                                            // beside 1, 2 and 3
     const float yaw = float(at<int16_t>(l, tr1::ITEM_ROT_Y)) * (3.14159265f / 32768);
     if (!free_ || g.pager_up) g.offer = 0;
+    if (const auto* msg = pier::tick(float(x)-kX0, kY0-float(y), float(z)-kZ0, yaw, !g.pager_up && !menu_is_open() && !input_gate_active() && !quest_scene_on() && !veh_rt::is_riding() && !bike_riding() && at<int16_t>(l,tr1::ITEM_HITPOINTS)>0, pressed, ko())) { note(msg); noise(machsnd::KEY,.38f,3); }
     if (g.offer) {
         const show::Place& p = g.offer == 1 ? g.place.box[size_t(near_)] : g.offer == 2 ? g.place.door : g.place.shop;
         const V3 q = local_of(p, x, y, z), to = show::frame(p).turn(V3{-q.x, 0, -q.z});
@@ -1809,6 +1815,7 @@ void hints(Show& s) {
             s.note_age = float(real() - g.radio_at) * .7f;
         }
         for (const auto& y : yearplay::hints()) h(y.key.c_str(), y.en, y.ko);
+        if (pier::hint.en) h(L"{use}", pier::hint.en, pier::hint.ko);
         if (g.offer == 1)
             h(L"E", g.x.ringing() == g.near_box ? L"Answer it" : L"Step into the box",
                 g.x.ringing() == g.near_box ? L"\uc804\ud654 \ubc1b\uc73c\ub7ec \ub4e4\uc5b4\uac00\uae30"
@@ -2266,6 +2273,8 @@ void tick_inner() {
     }
     Game& g = *G;
     load(); settle();
+    g.pay.charge=account::spend; // JOY account
+    if(g.mode==show::STREET)g.x.change(account::money());
     g.here = true;
     clock();
     roads();
@@ -2419,8 +2428,12 @@ bool told(const char* word) {
     const int i = story_word(word);
     return G && i >= 0 && G->x.has(exchange::Flag(int(exchange::Flag::Q_LAMPS) + i));
 }
-int purse() { return G && G->loaded ? G->x.purse() : -1; }
-bool pay(int pence) { return G && G->loaded && G->x.spend(pence); }
+int purse() { return account::money(); }
+bool pay(int pence) {
+    if(!account::spend(pence))return false;
+    if(G && G->loaded)G->x.change(account::money(),pence);
+    return true;
+}
 bool holds_clock() {
     if (!g_busy.load() || !G) { if (G) { G->held = 0; G->held_ticks = 0; } return false; }
     // Twenty of our ticks are one of the town's: seconds are seconds while she waits for a page or a voice.

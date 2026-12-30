@@ -1,0 +1,703 @@
+; Lara's gallery: what she says at her stands and at the things that were there before. Written by fit/museum_quest.py (private tools);
+; the stands, the light and the hand that lays a relic down are src/museum.cpp. A line may be changed here by hand.
+[quest]
+level = 0
+
+[zone museum_peru]
+area = 42.45 42.33 43.90 43.57
+height = -1700 -1030
+
+[talk lay_peru]
+on = use museum_peru
+when = finished peru, !relic_peru
+camera = none
+prompt = Lay it in its case
+captions = yes
+say = lara: One piece of three. It was colder than the snow.
+say = lara: And that is what an empty stand is for.
+do = set relic_peru
+do = note One piece of the Scion lies in the gallery
+
+[talk stand_peru]
+on = use museum_peru
+when = !finished peru, !relic_peru
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: Peru. The painter got the door right. He left out the wolves.
+
+[talk kept_peru]
+on = use museum_peru
+when = relic_peru
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: It hums when it rains. Winston says it's the pipes.
+do = best peru
+
+[zone museum_greece]
+area = 42.45 40.73 43.90 41.97
+height = -1700 -1030
+
+[talk lay_greece]
+on = use museum_greece
+when = finished greece, !relic_greece
+camera = none
+prompt = Lay it in its case
+captions = yes
+say = lara: The second one. Mind the hand that isn't gold, I kept telling myself.
+do = set relic_greece
+do = note Two pieces of the Scion lie in the gallery
+
+[talk stand_greece]
+on = use museum_greece
+when = !finished greece, !relic_greece
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: Greece. St Francis built his folly where nobody could laugh at it.
+
+[talk kept_greece]
+on = use museum_greece
+when = relic_greece
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: They turn towards each other at night. Only a little.
+do = best greece
+
+[zone museum_egypt]
+area = 42.45 39.13 43.90 40.37
+height = -1700 -1030
+
+[talk lay_egypt]
+on = use museum_egypt
+when = finished egypt, !relic_egypt
+camera = none
+prompt = Lay it in its case
+captions = yes
+say = lara: Three. That's all of them, and I liked them better apart.
+do = set relic_egypt
+do = note All three pieces of the Scion lie in the gallery
+
+[talk stand_egypt]
+on = use museum_egypt
+when = !finished egypt, !relic_egypt
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: Egypt. The sand gives everything back. It just doesn't say when.
+
+[talk kept_egypt]
+on = use museum_egypt
+when = relic_egypt
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: Three pieces, three stands. I keep it that way.
+do = best egypt
+
+[zone museum_island]
+area = 42.45 37.53 43.90 38.77
+height = -1700 -1030
+
+[talk lay_island]
+on = use museum_island
+when = finished atlantis, !relic_island
+camera = none
+prompt = Lay it in its case
+captions = yes
+say = lara: The three came apart again when it stopped. I've put them back where they belong.
+say = lara: Separately. That seemed wise.
+do = set relic_island
+do = note The gallery's first row is full
+
+[talk stand_island]
+on = use museum_island
+when = !finished atlantis, !relic_island
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: An island on no chart. Naturally somebody painted it.
+
+[talk kept_island]
+on = use museum_island
+when = relic_island
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: Still beating. I've asked it to stop.
+do = best island
+
+[zone museum_wall]
+area = 41.98 37.10 43.22 38.50
+height = -1700 -1030
+
+[talk stand_wall]
+on = use museum_wall
+when = !wall_home
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: Forty-six sheets of somebody else's wall. The forty-seventh never came.
+
+[talk kept_wall]
+on = use museum_wall
+when = wall_home
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: He's been repaired rather often, for a dragon.
+do = best wall
+
+[zone museum_venice]
+area = 40.43 37.10 41.67 38.50
+height = -1700 -1030
+
+[talk stand_venice]
+on = use museum_venice
+when = museum_open, !wall_home, !venice_home, !relic_venice
+camera = none
+prompt = Lift a corner of the sheet
+captions = yes
+say = lara: Venice. Empty. Not for want of trying.
+
+[talk lay_venice]
+on = use museum_venice
+when = venice_home, !relic_venice
+camera = none
+prompt = Lay the other half beside it
+captions = yes
+say = lara: Seat two. It was still on the cushion. Nobody had sat on it.
+say = lara: They were keeping it warm for whoever won.
+do = set relic_venice
+do = note Both halves of the ticket lie in the gallery
+
+[talk kept_venice]
+on = use museum_venice
+when = relic_venice
+camera = none
+prompt = Look at the ticket
+captions = yes
+say = lara: Admits one. It has let in rather more than that.
+do = best venice
+
+[talk ticket_venice]
+on = use museum_venice
+when = museum_open, wall_home, !venice_home, !relic_venice
+camera = none
+prompt = Look at the ticket
+captions = yes
+say = lara: Box fourteen. Somebody will be keeping the other half warm.
+
+[zone museum_rig]
+area = 38.88 37.10 40.12 38.50
+height = -1700 -1030
+
+[talk lay_rig]
+on = use museum_rig
+when = rig_home, !relic_rig
+camera = none
+prompt = Lay down the find from the wreck
+captions = yes
+say = lara: Six wings, and not one of them kept it afloat.
+say = lara: Forty men breathed out of bottles for this. I only had to hold my breath.
+do = set relic_rig
+do = note The winged one of the wreck lies in the gallery
+
+[talk kept_rig]
+on = use museum_rig
+when = relic_rig
+camera = none
+prompt = Look at the winged one
+captions = yes
+say = lara: It faces the door. It did on the sea bed as well.
+do = best rig
+
+[talk stand_rig]
+on = use museum_rig
+when = museum_open, !rig_home, !relic_rig
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: Three hundred miles of water, and somebody lost a ship in it. Careless.
+
+[zone museum_tibet]
+area = 37.33 37.10 38.57 38.50
+height = -1700 -1030
+
+[talk stand_tibet]
+on = use museum_tibet
+when = museum_open
+camera = none
+prompt = Lift a corner of the sheet
+captions = yes
+say = lara: A bell, a bridge and one very patient monk. Later.
+
+[zone museum_china]
+area = 35.78 37.10 37.02 38.50
+height = -1700 -1030
+
+[talk stand_china]
+on = use museum_china
+when = museum_open
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: Lanterns. Somebody's expecting company.
+
+[zone museum_india]
+area = 35.10 37.58 36.55 38.82
+height = -1700 -1030
+
+[talk stand_india]
+on = use museum_india
+when = museum_open
+camera = none
+prompt = Lift a corner of the sheet
+captions = yes
+say = lara: The monkeys will have it by now, whatever it is.
+
+[zone museum_pacific]
+area = 35.10 39.18 36.55 40.42
+height = -1700 -1030
+
+[talk stand_pacific]
+on = use museum_pacific
+when = museum_open
+camera = none
+prompt = Lift a corner of the sheet
+captions = yes
+say = lara: Those are ribs. I checked the scale twice.
+
+[zone museum_london]
+area = 35.10 40.78 36.55 42.02
+height = -1700 -1030
+
+[talk stand_london]
+on = use museum_london
+when = museum_open
+camera = none
+prompt = Lift a corner of the sheet
+captions = yes
+say = lara: I know that roof. I came off it in eighty-eight.
+
+[zone museum_desert]
+area = 35.10 42.38 36.55 43.62
+height = -1700 -1030
+
+[talk stand_desert]
+on = use museum_desert
+when = museum_open
+camera = none
+prompt = Lift a corner of the sheet
+captions = yes
+say = lara: Three lights. The painter swore there were three.
+
+[zone museum_ice]
+area = 35.10 43.98 36.55 45.22
+height = -1700 -1030
+
+[talk stand_ice]
+on = use museum_ice
+when = museum_open
+camera = none
+prompt = Look at the stand
+captions = yes
+say = lara: That's a long way down for a drawing-room picture.
+
+[zone museum_helmet]
+area = 37.45 44.50 38.65 45.95
+height = -1700 -1030
+
+[talk thing_helmet_1]
+on = use museum_helmet
+when = museum_open, !museum_helmet_1
+camera = none
+prompt = Look through the glass
+captions = yes
+say = lara: 1989. I carried it up six flights.
+do = set museum_at_helmet
+do = set museum_helmet_1
+
+[talk thing_helmet_2]
+on = use museum_helmet
+when = museum_helmet_1, !museum_helmet_2
+camera = none
+prompt = Look through the glass
+captions = yes
+say = lara: The hotel in Trieste still owes me a towel.
+do = set museum_at_helmet
+do = set museum_helmet_2
+
+[talk thing_helmet_3]
+on = use museum_helmet
+when = museum_helmet_2
+camera = none
+prompt = Look through the glass
+captions = yes
+say = lara: You can come up now. We’re well past Dover.
+do = set museum_at_helmet
+
+[zone museum_orrery]
+area = 38.08 43.37 40.92 43.87
+height = -1700 -1030
+
+[talk thing_orrery_1]
+on = use museum_orrery
+when = museum_open, !museum_orrery_1
+camera = none
+prompt = Watch the planets
+captions = yes
+say = lara: I bought the little one separately in Bath.
+do = set museum_at_orrery
+do = set museum_orrery_1
+
+[talk thing_orrery_2]
+on = use museum_orrery
+when = museum_orrery_1, !museum_orrery_2
+camera = none
+prompt = Watch the planets
+captions = yes
+say = lara: The man in Prague charged me by the tooth.
+do = set museum_at_orrery
+do = set museum_orrery_2
+
+[talk thing_orrery_3]
+on = use museum_orrery
+when = museum_orrery_2
+camera = none
+prompt = Watch the planets
+captions = yes
+say = lara: We had this conversation in Vienna.
+do = set museum_at_orrery
+
+[zone museum_hand]
+area = 38.08 42.21 40.92 42.71
+height = -1700 -1030
+
+[talk thing_hand_1]
+on = use museum_hand
+when = museum_open, !museum_hand_1
+camera = none
+prompt = Examine the fingers
+captions = yes
+say = lara: 1991. The rest is still under the stairs.
+do = set museum_at_hand
+do = set museum_hand_1
+
+[talk thing_hand_2]
+on = use museum_hand
+when = museum_hand_1, !museum_hand_2
+camera = none
+prompt = Examine the fingers
+captions = yes
+say = lara: The porter in Rhodes insisted on shaking it.
+do = set museum_at_hand
+do = set museum_hand_2
+
+[talk thing_hand_3]
+on = use museum_hand
+when = museum_hand_2
+camera = none
+prompt = Examine the fingers
+captions = yes
+say = lara: I was in Cairo that night.
+do = set museum_at_hand
+
+[zone museum_clay]
+area = 38.08 41.69 40.92 42.19
+height = -1700 -1030
+
+[talk thing_clay_1]
+on = use museum_clay
+when = museum_open, !museum_clay_1
+camera = none
+prompt = Count the figures
+captions = yes
+say = lara: Seven little seats on the ferry from Malta.
+do = set museum_at_clay
+do = set museum_clay_1
+
+[talk thing_clay_2]
+on = use museum_clay
+when = museum_clay_1, !museum_clay_2
+camera = none
+prompt = Count the figures
+captions = yes
+say = lara: I wrapped each one in a sock in Naples.
+do = set museum_at_clay
+do = set museum_clay_2
+
+[talk thing_clay_3]
+on = use museum_clay
+when = museum_clay_2
+camera = none
+prompt = Count the figures
+captions = yes
+say = lara: Ah. So that's where my last sock went in Rome.
+do = set museum_at_clay
+
+[zone museum_mask]
+area = 40.35 44.50 41.55 45.95
+height = -1700 -1030
+
+[talk thing_mask_1]
+on = use museum_mask
+when = museum_open, !museum_mask_1
+camera = none
+prompt = Inspect the knots
+captions = yes
+say = lara: A sailor in Suva taught me that knot.
+do = set museum_at_mask
+do = set museum_mask_1
+
+[talk thing_mask_2]
+on = use museum_mask
+when = museum_mask_1, !museum_mask_2
+camera = none
+prompt = Inspect the knots
+captions = yes
+say = lara: The rope came all the way from Hull.
+do = set museum_at_mask
+do = set museum_mask_2
+
+[talk thing_mask_3]
+on = use museum_mask
+when = museum_mask_2
+camera = none
+prompt = Inspect the knots
+captions = yes
+say = lara: We agreed in 1993. You get the wall.
+do = set museum_at_mask
+
+[zone museum_compass]
+area = 38.08 42.77 40.92 43.27
+height = -1700 -1030
+
+[talk thing_compass_1]
+on = use museum_compass
+when = museum_open, !museum_compass_1
+camera = none
+prompt = Read the compass
+captions = yes
+say = lara: They knew whose it was in Tangier.
+do = set museum_at_compass
+do = set museum_compass_1
+
+[talk thing_compass_2]
+on = use museum_compass
+when = museum_compass_1, !museum_compass_2
+camera = none
+prompt = Read the compass
+captions = yes
+say = lara: I took the long way home from Tunis.
+do = set museum_at_compass
+do = set museum_compass_2
+
+[talk thing_compass_3]
+on = use museum_compass
+when = museum_compass_2
+camera = none
+prompt = Read the compass
+captions = yes
+say = lara: All right. You were right about Lisbon.
+do = set museum_at_compass
+
+[zone museum_jar]
+area = 41.70 44.50 42.90 45.95
+height = -1700 -1030
+
+[talk thing_jar_1]
+on = use museum_jar
+when = museum_open, !museum_jar_1
+camera = none
+prompt = Look at the seal
+captions = yes
+say = lara: Seven knots. I was in rather a hurry in 1987.
+do = set museum_at_jar
+do = set museum_jar_1
+
+[talk thing_jar_2]
+on = use museum_jar
+when = museum_jar_1, !museum_jar_2
+camera = none
+prompt = Look at the seal
+captions = yes
+say = lara: The wax lasted longer than the roof in Tyre.
+do = set museum_at_jar
+do = set museum_jar_2
+
+[talk thing_jar_3]
+on = use museum_jar
+when = museum_jar_2
+camera = none
+prompt = Look at the seal
+captions = yes
+say = lara: Mind your manners. We’re in England.
+do = set museum_at_jar
+
+[zone museum_crate]
+area = 38.90 44.50 40.10 45.95
+height = -1700 -1030
+
+[talk thing_crate_1]
+on = use museum_crate
+when = museum_open, !museum_crate_1
+camera = none
+prompt = Read the address
+captions = yes
+say = lara: They charged me for two berths out of Aden.
+do = set museum_at_crate
+do = set museum_crate_1
+
+[talk thing_crate_2]
+on = use museum_crate
+when = museum_crate_1, !museum_crate_2
+camera = none
+prompt = Read the address
+captions = yes
+say = lara: I lent the key to Nell.
+do = set museum_at_crate
+do = set museum_crate_2
+
+[talk thing_crate_3]
+on = use museum_crate
+when = museum_crate_2
+camera = none
+prompt = Read the address
+captions = yes
+say = lara: May 1998. I must remember to post it.
+do = set museum_at_crate
+
+[zone museum_amber]
+area = 38.08 41.19 40.92 41.69
+height = -1700 -1030
+
+[talk thing_amber_1]
+on = use museum_amber
+when = museum_open, !museum_amber_1
+camera = none
+prompt = Check the time
+captions = yes
+say = lara: I lost that watch off the pier at Gdynia.
+do = set museum_at_amber
+do = set museum_amber_1
+
+[talk thing_amber_2]
+on = use museum_amber
+when = museum_amber_1, !museum_amber_2
+camera = none
+prompt = Check the time
+captions = yes
+say = lara: The man in Riga wanted to wind it.
+do = set museum_at_amber
+do = set museum_amber_2
+
+[talk thing_amber_3]
+on = use museum_amber
+when = museum_amber_2
+camera = none
+prompt = Check the time
+captions = yes
+say = lara: They’ve finally put the station clock right in Kingsmere.
+do = set museum_at_amber
+
+[zone museum_cast]
+area = 38.08 40.69 40.92 41.19
+height = -1700 -1030
+
+[talk thing_cast_1]
+on = use museum_cast
+when = museum_open, !museum_cast_1
+camera = none
+prompt = Compare the soles
+captions = yes
+say = lara: Wet clay. June 1989. Ruined a perfectly good carpet.
+do = set museum_at_cast
+do = set museum_cast_1
+
+[talk thing_cast_2]
+on = use museum_cast
+when = museum_cast_1, !museum_cast_2
+camera = none
+prompt = Compare the soles
+captions = yes
+say = lara: Caught that sole on a nail in Whitby.
+do = set museum_at_cast
+do = set museum_cast_2
+
+[talk thing_cast_3]
+on = use museum_cast
+when = museum_cast_2
+camera = none
+prompt = Compare the soles
+captions = yes
+say = lara: How thoughtful of Nell to leave room.
+do = set museum_at_cast
+
+[zone museum_figurehead]
+area = 35.90 44.50 37.10 45.95
+height = -1700 -1030
+
+[talk thing_figurehead_1]
+on = use museum_figurehead
+when = museum_open, !museum_figurehead_1
+camera = none
+prompt = Look at the carving
+captions = yes
+say = lara: Only the two of us came ashore at Ushant.
+do = set museum_at_figurehead
+do = set museum_figurehead_1
+
+[talk thing_figurehead_2]
+on = use museum_figurehead
+when = museum_figurehead_1, !museum_figurehead_2
+camera = none
+prompt = Look at the carving
+captions = yes
+say = lara: They offered me a name in Brest. Wrong ship.
+do = set museum_at_figurehead
+do = set museum_figurehead_2
+
+[talk thing_figurehead_3]
+on = use museum_figurehead
+when = museum_figurehead_2
+camera = none
+prompt = Look at the carving
+captions = yes
+say = lara: Your watch, then. Just as at Finisterre.
+do = set museum_at_figurehead
+
+[zone museum_stone]
+area = 38.08 40.17 40.92 40.67
+height = -1700 -1030
+
+[talk thing_stone_1]
+on = use museum_stone
+when = museum_open, !museum_stone_1
+camera = none
+prompt = Follow the shadow
+captions = yes
+say = lara: I had to buy the handkerchief in Fez.
+do = set museum_at_stone
+do = set museum_stone_1
+
+[talk thing_stone_2]
+on = use museum_stone
+when = museum_stone_1, !museum_stone_2
+camera = none
+prompt = Follow the shadow
+captions = yes
+say = lara: Nell keeps turning the cloth round.
+do = set museum_at_stone
+do = set museum_stone_2
+
+[talk thing_stone_3]
+on = use museum_stone
+when = museum_stone_2
+camera = none
+prompt = Follow the shadow
+captions = yes
+say = lara: It did that in the dark at Luxor.
+do = set museum_at_stone

@@ -240,7 +240,7 @@ inline void step(float dt) {
     }
 }
 // Before every picture: the crowd as it is at that second, seen from (x, z).
-inline void advance(city::View& v) {
+inline void advance(city::View& v, bool submit = true) {
     v.rain = me.rain; v.wet = me.wet; v.snow = me.snow;
     if (!city::people_ready()) return;
     if (me.fresh) { populate(v.rows[3] - v.rows[8] * me.radius * 400, v.rows[11] - v.rows[10] * me.radius * 400);
@@ -250,7 +250,7 @@ inline void advance(city::View& v) {
     me.out.clear();
     for (const Man& m : me.men) me.out.push_back(m.e);
     me.out.insert(me.out.end(), others.begin(), others.end());
-    city::people(me.out.data(), unsigned(me.out.size()), float(1 - (me.at - v.seconds) * 30));
+    if (submit) city::people(me.out.data(), unsigned(me.out.size()), float(1 - (me.at - v.seconds) * 30));
 }
 inline bool command(const std::string& name, std::istringstream& s) {
     if (name == "her") {

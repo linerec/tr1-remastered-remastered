@@ -248,6 +248,7 @@ public:
     void tick(Exchange& x, double dt);
     const char* display() const { return shown_; }        // digits, and a point
     bool flashing() const { return flash_; }
+    bool (*charge)(int)=nullptr; // JOY account: debit a whole coin only when first used
     int credit() const { return credit_; }
     int tray() const { return tray_pence_; }
     int card_in() const { return place_; }                // place in the wallet, -1 none
@@ -259,6 +260,7 @@ private:
     double run_ = 0, pay_ = 0, read_ = 0;
     bool taken_ = false, flash_ = false;
     char shown_[8] = "";
+    bool use(int amount);
     void refund(Exchange& x);
     void show();
 };
@@ -292,8 +294,9 @@ public:
     void set(Flag f, bool on = true);
     void happened(Event e, int a = 0, int b = 0);
     const Happened* latest(Event e) const;
-    void give(Coin c, int n = 1) { s.purse[c] += n; }
+    void give(Coin c, int n = 1) { s.purse[c] += n > 9999-s.purse[c] ? 9999-s.purse[c] : n; } // excess stays in the account
     int purse() const;
+    void change(int balance,int price=0); // JOY account: physical coins are a subset of the balance
     bool spend(int pence);                                // over a counter, change and all; false: she has not got it
 
     int ringing() const { return ringing_; }              // the box that rings in the street, -1 none

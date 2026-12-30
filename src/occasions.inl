@@ -178,6 +178,13 @@ void tick(){
     if(!gathered)gather();
     if(beat++%15)return;
     if(year::passing()!=passed){passed=year::passing();blind=(std::max)(blind,1);}   // the clock was put on by hand: the town has moved on with it
+    // Set down somewhere else at one stroke (a warp, a lift, a way home): whoever belongs there has been there all along.
+    if(const uint8_t* she=tr1::lara_item()){
+        static int32_t was[2];
+        const auto* p=reinterpret_cast<const int32_t*>(she+tr1::ITEM_POS_X);
+        if(std::hypot(double(p[0])-was[0],double(p[2])-was[1])>12*1024.)blind=(std::max)(blind,2);      // (a car makes seven blocks in a beat)
+        was[0]=p[0];was[1]=p[2];
+    }
     Moment now;
     now.day=year::today();now.count=year::count();now.hour=year::hour();
     const GameWorld w;
@@ -211,9 +218,9 @@ void tick(){
         if(unseen(x*kBlock,y,z*kBlock))enter(k,r);
     }
     if(blind>0)--blind;
-    float at_[32][2];
+    float at_[city::kGuestsAbout][2];
     int n=0;
-    for(size_t k=0;k<wanted.size() && n<32;++k)if(here(k) || folk::here(k)){
+    for(size_t k=0;k<wanted.size() && n<city::kGuestsAbout;++k)if(here(k) || folk::here(k)){
         street::Pose p{};
         if(!folk::pose(k,p) || (folk::here(k) && folk::cast[k].rides))continue;
         at_[n][0]=p.x;at_[n++][1]=p.z;

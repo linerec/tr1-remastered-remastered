@@ -45,6 +45,7 @@ int  candidates(Candidate* out, int room);                               // at m
 // pace: metres a second whatever his own is; above 2.6 he runs
 // reach: stop this many metres from somebody instead of the usual distance, still obeying kerbs and barriers
 struct Move { uint8_t act, manner, look; int32_t at; float seconds; uint16_t card; uint8_t as = 0xFF; uint8_t haste = 0; bool up = false, into = false; float off = 0, pace = 0, reach = 0; };
+void show_way(uint32_t citizen,int place);
 Move move(int slot, double minute);                                      // asked by the walkers at decision points only
 
 // ---- who
@@ -213,6 +214,8 @@ struct World {
     bool (*point)(int32_t number, float& x, float& z) = nullptr;
     int (*tapes)(Shun* out, int room) = nullptr;
     void (*witness)(uint32_t number, const Deed& d) = nullptr;
+    float (*approach)(uint32_t citizen,const char* purpose,int strength) = nullptr;
+    uint32_t (*dispute)(uint32_t citizen) = nullptr; // her two accounts of one deed
 };
 struct Now {                                                             // once a control step, before the walkers' step
     double minute = 0;
@@ -225,7 +228,7 @@ struct Now {                                                             // once
     int room = -1;                                                       // the house she is in; -1 the street
     bool busy = false;                                                   // she speaks to somebody, is in a scene or at a machine: one waits
 };
-bool open(const wchar_t* folder, const World& w);                        // minds.dat beside citizens.dat; without it temper and ties are made up
+bool open(const wchar_t* folder, const World& w, void (*report)(const char*, ...) = nullptr); // JOY net                        // minds.dat beside citizens.dat; without it temper and ties are made up
 void close();
 bool ready();
 void step(const Now& n);
@@ -247,7 +250,7 @@ void perform(uint32_t citizen, const Perform& p);
 bool duty(uint32_t citizen);                                              // World::on_duty: nobody moves him, Lara neither
 const Perform* performing(uint32_t citizen);                             // null: he does as he feels
 // Who wants a word with her, and why: at most one every six to ten minutes (the director). Null: nobody.
-struct Errand { uint32_t citizen = kNobody; uint32_t why = 0; double since = 0; };
+struct Errand { uint32_t citizen = kNobody; uint32_t why = 0; double since = 0; const char* purpose = ""; };
 const Errand* errand();
 void errand_done(bool spoken);
 

@@ -53,7 +53,7 @@ war+ | Come once. You'll be cold and you'll shout, and you'll feel better. || �
 < other | Been shouting at anything lately? || 요즘은 어디서 소리 지르세요?
 
 == liking | town_like famous_for where_go she_lost | !visitor a>13
- | And what do you make of it here? || 그쪽은 어떠세요, 여기?
+ | And what do you make of it here? || 여긴 좀 어떠세요?
 > fond | I like it. || 좋아요.
  | Say that in February. || 이월에도 그렇게 말씀하시나 볼게요.
 war+ | I'm glad. We grumble, but we like to hear it. || 기분 좋네요. 저희끼리는 흉봐도, 좋다고 하면 좋거든요.
@@ -140,7 +140,7 @@ a<14 | Do you get a cake? || 케이크 먹어요?
  | I'm trying to get rid of mine. || 제 것도 남는데요.
 
 == work_like | other_job work_how boss | worker
- | And yours? Do you like what you do? || 그쪽은요? 하시는 일 좋아하세요?
+ | And yours? Do you like what you do? || 하시는 일은 마음에 드세요?
 > love | I'd do it for nothing. || 돈 안 받아도 할 거예요.
  | Don't let them hear that. || 그 말은 어디 가서 하지 마세요. 진짜 안 줘요.
 > hate | Not on Mondays. || 월요일만 빼고요.

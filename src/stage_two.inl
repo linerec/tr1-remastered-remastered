@@ -24,8 +24,16 @@ constexpr uint32_t IFACE_LEVEL_OUTFIT = 0x0C, IFACE_CHOSEN = 0xA90, BLOCK_OUTFIT
 constexpr int NO_LEVEL = 0x18;                       // (the title's number: the rest of the mod stands aside there)
 constexpr int k_things[] = {0xAE, 0xAF, 0xB0, 0xB1, 0xC1, 0xC2, 0xC3, 0xC4, 0xCD, 0xCE};   // puzzle pieces, keys, finds: they stay there
 // Where she comes to her feet in a stage, and where the way home is then: x y z.
-struct Foot { int level, x, y, z; };
-constexpr Foot k_feet[] = {{1, 64176, 5376, 26090}};
+// 180 pictures from a fresh start, hands off. 3 is in a boat, 5 wakes on the floor, 7 and 9 start under water.
+struct Foot { int level, x, y, z, state = 2; const char* file = ""; };
+constexpr Foot k_feet[] = {
+    {1, 64176, 5376, 26090, 2, "WALL"}, {2, 58880, 0, 23288, 2, "VENICE"}, {3, 73216, 4859, 19968, 1, "BOAT"},
+    {4, 79360, 2816, 31212, 2, "OPERA"}, {5, 46592, -1536, 90624, 8, "RIG"}, {6, 49664, -256, 57856, 2, "PLATFORM"},
+    {7, 28160, -4096, 41472, 13, "UNWATER"}, {8, 66048, -4352, 29184, 2, "KEEL"}, {9, 92672, 5376, 79360, 13, "LIVING"},
+    {10, 48640, -2048, 52736, 2, "DECK"}, {11, 95322, -256, 17920, 2, "SKIDOO"}, {12, 96768, 3455, 16896, 2, "MONASTRY"},
+    {13, 3584, -5632, 36352, 2, "CATACOMB"}, {14, 61952, 7936, 66048, 2, "ICECAVE"}, {15, 7680, -22784, 81408, 2, "XIAN"},
+    {16, 82432, -9216, 55808, 2, "FLOATING"}, {17, 73216, -9472, 78336, 2, "EMPRTOMB"}
+};
 uint8_t* g_two = nullptr;
 using Title = uint32_t(__fastcall*)();
 Title g_title = nullptr;
@@ -64,14 +72,15 @@ void way_home() {
     const bool act = now && !g_act_was;
     g_act_was = now != 0;
     uint8_t* const it = lara();
+    const int state = it ? at<int16_t>(it, tr1::ITEM_STATE) : -1;
     bool here = false;
     for (const Foot& f : k_feet)
-        here = here || (it && f.level == var<int>(RVA_LEVEL) && at<int16_t>(it, tr1::ITEM_STATE) == 2 && at<int16_t>(it, tr1::ITEM_HITPOINTS) > 0 &&
+        here = here || (it && f.level == var<int>(RVA_LEVEL) && (state == 2 || state == f.state || (f.state == 1 && state == 0)) && at<int16_t>(it, tr1::ITEM_HITPOINTS) > 0 &&
                         std::abs(at<int32_t>(it, tr1::ITEM_POS_X) - f.x) < 1280 && std::abs(at<int32_t>(it, tr1::ITEM_POS_Y) - f.y) < 512 &&
                         std::abs(at<int32_t>(it, tr1::ITEM_POS_Z) - f.z) < 1280);
     const bool told = g_refused && GetTickCount64() - g_refused < 8000;
     quest_prompt(told ? g_visit->save_words : here ? g_visit->home_words : L"");
-    if (here && act) leave();
+    if (here && act && !told && !var<int32_t>(RVA_COMPLETE)) leave();
 }
 using Track = void(__fastcall*)(const char*, int, int, int);
 Track g_track = nullptr;
@@ -83,11 +92,11 @@ void __fastcall picture() {                          // behind each picture of t
     if (g_picture) g_picture();
     if (!g_visit) return;
     if (sound_mod.pre) sound_mod.pre();              // (Home's own music and places fall silent: another game is on)
+    if (g_aside) return;
     if (!g_pictures++) {
         tell("first picture");
         log("stages: %.0f ms after she went", ms_since(g_first));
     }
-    if (g_aside) return;                             // (its last scene, its statistics)
     way_home();
     if (!g_visit->seconds) return;
     const ULONGLONG t = GetTickCount64();
@@ -127,15 +136,17 @@ void kit_back(uint8_t* from, uint8_t* one) {
     memcpy(one + 0x2C, &bits, 2);
 }
 // Each level of TR2 has a sequence of its own, a list of int16: films, its music, what all its secrets are worth, the level,
-// its last scene, "complete". The lines before the level or behind it. Left out: the films, and what is done here.
-std::vector<int16_t> lines(int level, bool behind) {
+// its last scene, "complete". The lines before the level or behind it. The Wall films are shown in Home. The other old films stay in their sequence.
+enum Part { Before, Behind, AfterPage };
+std::vector<int16_t> lines(int level, Part part, bool films = false) {
     std::vector<int16_t> out;
     const int16_t* p = var<const int16_t*>(RVA_SEQUENCES + static_cast<uint32_t>(level) * 8);
-    bool passed = false;
+    Part here = Before;
     for (int n = 0; p && n < 64 && *p >= 0 && *p <= 16; ++n) {
         const int words = *p == Cut || *p == Complete || *p == GameComplete || *p == 13 || *p == 14 || *p == 16 ? 1 : 2;
-        if (*p == Level) passed = true;
-        else if (passed == behind && *p != Film && *p != Complete && *p != GameComplete) out.insert(out.end(), p, p + words);
+        if (*p == Level) here = Behind;
+        else if (*p == Complete || *p == GameComplete) here = AfterPage;
+        else if (here == part && (*p == Film ? films : part != AfterPage)) out.insert(out.end(), p, p + words);
         p += words;
     }
     out.push_back(End);
@@ -146,8 +157,10 @@ void play_lines(const std::vector<int16_t>& l, int kind) {      // kind 1: a new
 }
 // A level that begins, as the sequence and the runner 0x25580 do it: its music, the reward for all its secrets, a start
 // record, time and kills from nothing, the marks the achievements go by.
-void before_level(int level, bool from_block) {
-    play_lines(lines(level, false), from_block ? 2 : 1);
+void before_level(int level, bool from_block, bool films) {
+    g_aside = true;
+    play_lines(lines(level, Before, films), from_block ? 2 : 1);
+    g_aside = false;
     if (from_block) return;
     var<int32_t>(RVA_LEVEL) = level;
     fn<void(__fastcall*)(int)>(RVA_MODIFY)(level);
@@ -161,14 +174,19 @@ void before_level(int level, bool from_block) {
 }
 // And one that is finished: its last scene; the mark in the book of finished levels, which opens the level in the menu; the
 // statistics page with the record, the achievements and the writing of the options. The next level is not begun.
-void behind_level(int level) {
+void behind_level(int level, bool films) {
     g_aside = true;
     quest_prompt(L"");
-    const std::vector<int16_t> l = lines(level, true);
+    const std::vector<int16_t> l = lines(level, Behind, films);
     if (l.size() > 1) play_lines(l, 1);
     at<uint32_t>(iface(), IFACE_DONE_BITS + 4) |= 1u << ((level - 1) & 31);
     var<int32_t>(RVA_LEVEL) = level;
     fn<int (*)()>(RVA_STATISTICS)();
+    // A film behind Complete (the last expedition) follows the statistics.
+    if (films) {
+        const auto after = lines(level, AfterPage, true);
+        if (after.size() > 1) play_lines(after, 1);
+    }
     g_aside = false;
     const uint8_t* const r = record(level);
     uint32_t time;
@@ -176,11 +194,11 @@ void behind_level(int level) {
     log("stages: TR2 level %d is finished in its own book: time %u ticks, finished levels %X", level, time, at<uint32_t>(iface(), IFACE_DONE_BITS + 4));
 }
 // The stage, from its beginning or as she left it. False: not loaded.
-bool begin(Visit& v, bool again) {
+bool begin(Visit& v, bool again, bool first) {
     const ULONGLONG t = GetTickCount64();
     const bool before = v.block.size() == 0x6800;
     var<uint8_t>(RVA_NEW_GAME_PLUS) = 0;             // (the passport's choice in the game's own menu, perhaps an hour ago)
-    fn<void (*)()>(RVA_NEW_GAME)();
+    if (first) fn<void (*)()>(RVA_NEW_GAME)();
     // Its loader (0x6E000) dresses her for the stage unless the player has chosen: so her own clothes are the choice. Its
     // list of outfits is the first game's too, the training clothes among them.
     if (v.outfit > 0) {
@@ -189,9 +207,18 @@ bool begin(Visit& v, bool again) {
         at<int32_t>(iface(), tr1::IFACE_OUTFIT) = v.outfit;
     }
     if (before) memcpy(g_two + RVA_BLOCK, v.block.data(), v.block.size());
-    before_level(v.level, before);
+    trek::Trip* const trip = v.trip;
+    const bool films = trip && v.level != 1 && !before && !again && !trip->films[trip->index()];
+    before_level(v.level, before, films);
     if (before && v.outfit > 0) memcpy(g_two + RVA_BLOCK + BLOCK_OUTFIT, &v.outfit, 4);
-    else if (!before) kit_over(v.kit, record(v.level), true);     // (what the game gives her there, and what she has)
+    else if (!before) {
+        auto* const start = record(v.level);
+        if (trip && trip->packed) {
+            memcpy(start, trip->bag, 0x14);
+            memcpy(start + 0x2C, trip->bag + 0x2C, 2);
+            kit_over(v.kit, start, false);
+        } else kit_over(v.kit, start, !trip || !trip->brought);
+    }
     if (!fn<int(__fastcall*)(int, int)>(RVA_LOAD)(v.level, before ? 2 : 1) || !lara()) return false;
     if (before) {
         int things[sizeof k_things / sizeof k_things[0]], k = 0;
@@ -203,6 +230,15 @@ bool begin(Visit& v, bool again) {
         for (const int o : k_things)
             for (int n = things[k++]; n > 0; --n) fn<int(__fastcall*)(int)>(RVA_ADD)(o);
         at<int16_t>(lara(), tr1::ITEM_HITPOINTS) = static_cast<int16_t>(again ? tr1::LARA_MAX_HITPOINTS : v.health);
+    }
+    if (trip) {
+        trip->films[trip->index()] = 1;
+        if (!before && trip->packed) {
+            int k = 0;
+            for (const int o : k_things)
+                for (int n = trip->things[k++] - fn<int(__fastcall*)(int)>(RVA_COUNT)(o); n > 0; --n)
+                    fn<int(__fastcall*)(int)>(RVA_ADD)(o);
+        }
     }
     log("stages: TR2 level %d loaded %s in %.0f ms", v.level, before ? "as she left it" : "from its beginning", ms_since(t));
     return true;
@@ -221,7 +257,13 @@ uint32_t __fastcall title_hook() {
         return RUN_ENDS;
     }
 #endif
-    for (bool again = false; begin(v, again); again = true) {
+    bool first = true, again = false;
+    uint8_t entry[0x6D0];                       // the run before this level, restored on a death
+    for (;;) {
+        if (again) memcpy(g_two + RVA_BLOCK, entry, sizeof entry);
+        else memcpy(entry, g_two + RVA_BLOCK, sizeof entry);
+        if (!begin(v, again, first)) break;
+        v.end = Visit::NotThere;
         g_goes_back = false;
         g_act_was = true;
         const int r = fn<int(__fastcall*)(int)>(RVA_LOOP)(0);
@@ -232,6 +274,7 @@ uint32_t __fastcall title_hook() {
             v.end = g_goes_back ? Visit::Back : Visit::Finished;
         } else if (hp <= 0 && var<int32_t>(RVA_PAGE) == 1 && var<int32_t>(RVA_RING) == 5) {
             log("stages: she died there and starts the stage again");
+            again = true;
             continue;                                // (as she came into it)
         } else {
             v.end = Visit::Out;
@@ -243,20 +286,40 @@ uint32_t __fastcall title_hook() {
         memcpy(home, record(0), sizeof home);
         fn<void(__fastcall*)(int)>(RVA_MAKE_RECORD)(0);
         kit_back(record(0), v.kit);
+        if (v.trip) {
+            memcpy(v.trip->bag, record(0), RECORD);
+            v.trip->packed = 1;
+            int k = 0;
+            for (const int o : k_things) v.trip->things[k++] = static_cast<uint16_t>(fn<int(__fastcall*)(int)>(RVA_COUNT)(o));
+        }
         memcpy(record(0), home, sizeof home);
         v.block.clear();
         if (v.end == Visit::Back) {
             fn<void(__fastcall*)(int)>(RVA_SNAPSHOT)(0);
             v.block.assign(g_two + RVA_BLOCK, g_two + RVA_BLOCK + 0x6800);
+            if (v.trip) v.trip->back(v.block);
         } else {
-            behind_level(v.level);
+            behind_level(v.level, v.trip && !v.trip->brought);
+            const uint8_t* const result = record(v.level);        // (as the first game's: time, kills, secrets)
+            memcpy(&v.ticks, result + 0x14, 4);
+            v.kills = at<uint32_t>(record(v.level), 0x20) & 0xFFFF;
+            v.secrets = at<uint32_t>(record(v.level), 0x28) & 0xFFFF;
+            if (v.trip && v.trip->finish({v.ticks, v.kills, v.secrets}) && v.trip->waiting()) {
+                if (v.checkpoint) v.checkpoint();
+                v.level = v.trip->level;
+                v.end = Visit::Out;
+                first = again = false;
+                continue;
+            }
         }
         break;
     }
     if (v.end == Visit::NotThere) v.end = Visit::Out;
     return RUN_ENDS;
 }
+travel::EngineFile engine{L"tomb2.dll", tr2::EXPECTED_DLL_SHA256};
 bool ready() {
+    if (engine.check(false) != trek::Ready) return false;
     static bool tried = false;
     if (tried) return g_two != nullptr;
     tried = true;
@@ -275,6 +338,24 @@ bool ready() {
 }
 }  // namespace two
 
+trek::Access check_two(const regions::Region& r, bool refresh) {
+    const auto access = two::engine.check(refresh);
+    if (access != trek::Ready) return access;
+    static int first = -1, last = -1;
+    static trek::Access result = trek::Missing;
+    if (refresh || first != r.first || last != r.last) {
+#ifdef STAGE_BOX
+        const wchar_t* root = L"..\\2";
+#else
+        const std::wstring dir = std::wstring(module_dir()) + L"\\..\\2";
+        const auto* root = dir.c_str();
+#endif
+        result = travel::files(root, r, two::k_feet);
+        first = r.first;
+        last = r.last;
+    }
+    return result;
+}
 bool two_there() { return ready() && two::ready(); }
 // One of the second game's films, shown by the first: where its file lies goes by the game last set.
 void film_of_two(const char* name) {
@@ -286,7 +367,7 @@ void film_of_two(const char* name) {
     game_set = was;
 }
 // Her passport there would write a save of TR2 that knows nothing of Home: who loads it from the menu has lost the way back.
-bool save_refused() {
+bool refuse_two() {
     if (!two::g_visit) return false;
     two::g_refused = GetTickCount64();
     log("stages: no save in TR2 while she is there from Home");
@@ -299,7 +380,7 @@ bool visit_two(Visit& v) {
     uint8_t* const save = g_base + 0x4F45C0;
     const std::vector<uint8_t> block(save, save + 0x6800);
     void* const her = global<void*>(tr1::RVA_LARA_ITEM_PTR);
-    const int32_t number = global<int32_t>(tr1::RVA_LEVEL_NUMBER), track = global<int32_t>(0x41D778);
+    const int32_t number = global<int32_t>(tr1::RVA_LEVEL_NUMBER);
     // of the exe
     constexpr Span vars[] = {{0x340, 0x378}, {0x6BC, 0x6CC}, {0x6E4, 0x6E8}, {0x7E0, 0x7FC}, {0x824, 0x828}, {0x840, 0x858}, {0xA8E, 0xA94}, {0xAE4, 0xAF8}};
     constexpr uint32_t more[] = {0x0C, 0x800, 0x80C};                       // (int32s its run() sets)
@@ -310,16 +391,13 @@ bool visit_two(Visit& v) {
     constexpr uint32_t slots[] = {0x28, 0x38, 0x2F0, 0x2A0};
     void* was[4];
     for (int i = 0; i < 4; ++i) was[i] = at<void*>(iface(), slots[i]);
-    uint32_t tex[CLASSES];
-    for (int i = 0; i < CLASSES; ++i) tex[i] = names()[i];
-    const int32_t depth = slices();
+    travel::Handoff shared;
     int32_t& game = *reinterpret_cast<int32_t*>(exe() + two::X_GAME);
     int32_t& game_set = *reinterpret_cast<int32_t*>(exe() + two::X_GAME_SET);
     const int32_t game_was = game, set_was = game_set;
 
     two::g_first = GetTickCount64();
-    at<void (*)(int)>(iface(), 0x268)(-1);           // the first game's sounds end
-    at<void (*)()>(iface(), 0x2A8)();
+    shared.silence();
     global<void*>(tr1::RVA_LARA_ITEM_PTR) = nullptr; // for the mod nothing is being played now
     global<int32_t>(tr1::RVA_LEVEL_NUMBER) = two::NO_LEVEL;
     at<void*>(iface(), 0x28) = reinterpret_cast<void*>(&two::pool);
@@ -333,17 +411,14 @@ bool visit_two(Visit& v) {
     }
     at<int32_t>(iface(), 0x6BC) = 1;                 // no loading picture, no fade, no wait
     at<uint32_t>(iface(), 0x854) |= two::NO_LEGAL_PAGES;
-    for (int i = 1; i < CLASSES; ++i) names()[i] = 0;
-    slices() = wide::GAME_SLICES;
-    for (int i = 1; i < CLASSES; ++i) reinterpret_cast<void (*)(int)>(exe() + wide::X_CREATE_CLASS)(i);
-    at<void (*)(void*, int, int)>(iface(), 0x170)(nullptr, 0, 0);   // (no mesh of the first game stays bound)
-    rebind();
+    shared.begin();
     game = game_set = 1;
     two::g_pictures = two::g_shots = 0;
     two::g_refused = 0;
     two::g_until = two::g_first + static_cast<ULONGLONG>(v.seconds) * 1000;
     two::g_visit = &v;
     other_game() = true;
+    quest_leaves();
     log("stages: into TR2, level %d", v.level);
     reinterpret_cast<void(__fastcall*)(void*)>(GetProcAddress(reinterpret_cast<HMODULE>(two::g_two), "run"))(iface());
     two::g_visit = nullptr;
@@ -352,24 +427,14 @@ bool visit_two(Visit& v) {
     const ULONGLONG t = GetTickCount64();
     game = game_was;
     game_set = set_was;
-    at<void (*)(int)>(iface(), 0x268)(-1);
-    at<void (*)()>(iface(), 0x2A8)();
-    at<void (*)(void*, int, int)>(iface(), 0x170)(nullptr, 0, 0);
-    uint32_t gone[CLASSES - 1];
-    for (int i = 1; i < CLASSES; ++i) gone[i - 1] = names()[i], names()[i] = tex[i];
-    wide::delete_textures(CLASSES - 1, gone);
-    slices() = depth;
-    rebind();
+    shared.end();
     for (int i = 0; i < 4; ++i) at<void*>(iface(), slots[i]) = was[i];
     for (int i = 0; i < 8; ++i) memcpy(iface() + vars[i].lo, kept[i], vars[i].hi - vars[i].lo);
     for (int i = 0; i < 3; ++i) at<int32_t>(iface(), more[i]) = kept_more[i];
     memcpy(save, block.data(), block.size());
     global<void*>(tr1::RVA_LARA_ITEM_PTR) = her;
     global<int32_t>(tr1::RVA_LEVEL_NUMBER) = number;
-    // The music as loud as the player has it, by the first game's rule: TR2 may have ended in the middle of a fade.
-    const int loud = at<int16_t>(iface(), 0x85E);
-    at<void (*)(int)>(iface(), 0x2B0)(loud ? loud * 25 + 5 : 0);
-    if (track > 0) reinterpret_cast<void (*)(int, int)>(g_base + 0x55230)(track, 1);
+    shared.music();
     static const char* const how[] = {"it did not start", "by the way she came", "the stage is finished", "she died or left by the passport"};
     log("stages: back from TR2 after %.1f s: %s; the last %.0f ms in this game", two::ms_since(two::g_first) / 1000.0, how[v.end], two::ms_since(t));
     return v.end != Visit::NotThere;

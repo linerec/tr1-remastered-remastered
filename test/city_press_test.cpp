@@ -112,6 +112,8 @@ int main() {
     fame::tick((500 - 87) * 1440 + 11 * 60., 1);
     fame::rehearse_level(1, 7);
     std::wstring head, text;
+    check(!fame::level_news(501 % 365, false, head, text), "no news from an unfinished expedition"); // JOY trek
+    fame::rehearse(fame::bit(fame::Rig), fame::ByProgress);
     check(!fame::level_news(500 % 365, false, head, text) && fame::level_news(501 % 365, false, head, text) && say(head).find("FORTY") != std::string::npos, "a level is in the paper of the next morning");
     fame::rehearse_level(0, 2); fame::rehearse_level(0, 4);
     check(fame::level_of(0, 4) == fame::Peru && fame::level_of(2, 6) == fame::Pacific && fame::level_of(0, 21) == -1, "which chapter a level is of");

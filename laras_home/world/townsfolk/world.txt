@@ -1,0 +1,444 @@
+# The one vocabulary of what happens, what people want of each other because of it, and how they say so. TALK.md explains it; world_words.py checks it and
+# makes src/city_world_words.inl. Who is what to whom stands in relations.txt; what a deed does to feelings in minds_deeds.txt. Names here are used in talk_lines.txt.
+
+# ================================================================ aspects: what can be asked of any topic
+# aspect NAME | what Lara's row says when nothing better fits | who can answer
+aspect what      | What happened? || 무슨 일이에요?                    | saw heard told
+aspect who       | Who is it? || 누군데요?                             | saw told knows
+aspect why       | Why's that? || 왜요?                                | knows guesses
+aspect how_is    | Is he all right? || 괜찮아요?                       | near guesses
+aspect where     | Whereabouts? || 어디서요?                           | saw told knows
+aspect when      | When was that? || 언제요?                           | saw told knows
+aspect since     | How long's that been going on? || 언제부터 그랬는데요?   | knows
+aspect whose     | Whose is it? || 누구 건데요?                        | knows guesses
+aspect by_whom   | Who did that? || 누가 그랬는데요?                    | saw told
+aspect what_next | What will you do? || 어떻게 하실 거예요?              | self near
+aspect true      | Are you sure? || 정말요?                            | self
+aspect how_known | Who told you? || 누구한테 들으셨어요?                 | self
+
+# ================================================================ events
+# event NAME | is CLASS.. | deeds DEED.. (minds::DeedKind) or odd NAME (city_odd)
+#   raises ASPECT..      the questions it leaves open, in the order they come to mind
+#   breaks NORM          who feels called upon to say something: property safety law queue decency quiet, or none
+#   roles  ROLE MIN-MAX (CONDITION) ..
+#   ring METRES-METRES   where they stand; far: away from it, behind something
+#   lasts SECONDS after the last change, most SECONDS
+#   to PURPOSE..         what somebody may want of the one it happened to, or who did it
+#   tells 0-3            as minds_deeds news; name: how she is spoken of afterwards
+# Classes: danger harm oddity spectacle kindness offence loss row arrival.
+
+event into_the_water | is oddity danger | deeds in_harbour
+  raises why how_is who what_next
+  breaks safety
+  roles helper 0-1 (cou>60, at the edge) caller 0-1 (nobody comes up for 6 s) teller 1-2 asker 1-3 guesser 0-2 watcher 2-6 scold 0-1 (age>55) shepherd * passer *
+  ring 1-4
+  lasts 30 most 150
+  to are_you_ok offer_dry why_did_you scold
+  tells 2 name the one who went in off the quay || 부두에서 물에 뛰어든 사람
+event swims | is oddity | deeds swim
+  raises why how_is
+  breaks none
+  roles watcher 0-3 teller 0-1 asker 0-1 passer *
+  ring 1-4
+  lasts 12 most 60
+  to why_did_you
+  tells 1
+event dripping | is oddity | odd dripping
+  raises why how_is
+  breaks none
+  roles watcher 0-2 passer *
+  ring 2-6
+  lasts 4 most 20
+  to are_you_ok offer_dry
+  tells 1
+event up_a_front | is oddity spectacle danger | odd climbs_front walks_roof at_edge on_the_rope
+  raises what why who how_is
+  breaks safety property
+  roles teller 0-1 asker 0-2 guesser 0-2 watcher 1-6 scold 0-1 (owner, constable, age>55) shepherd * passer *
+  ring 6-16
+  lasts 14 most 120
+  to come_down why_did_you
+  tells 2 name the one on the roofs || 지붕 위로 다니는 사람
+event down_beside | is oddity | odd drops_beside
+  raises why how_is
+  breaks safety
+  roles watcher 0-2 passer *
+  ring 2-5
+  lasts 5 most 25
+  to are_you_ok why_did_you
+  tells 1
+event hard_fall | is harm danger | odd falls_hard limps
+  raises how_is what why what_next
+  breaks none
+  roles helper 1-2 (cou>40 or war>60) second 0-1 caller 0-1 teller 0-1 asker 0-2 watcher 0-4 passer *
+  ring 1-3
+  lasts 14 most 90
+  to are_you_ok sit_down
+  tells 1
+event gun_out | is danger | deeds weapon
+  raises what why who
+  breaks law safety
+  roles frozen 0-3 fleer * caller 0-1 shepherd * passer *
+  ring far
+  lasts 15 most 90
+  to put_it_away
+  tells 2 name the woman with the guns || 권총 차고 다니는 여자
+event shot_fired | is danger | deeds shot
+  raises what where who how_is
+  breaks law safety
+  roles fleer * frozen 0-4 shepherd * caller 0-2 asker 1-3 (behind something, afterwards) teller 0-2 guesser 0-2
+  ring far
+  lasts 25 most 180
+  to put_it_away
+  tells 3
+event man_down | is harm danger | deeds knocked_down killed
+  raises how_is who what by_whom what_next
+  breaks law
+  roles kin * helper 1-2 (trade first aid, or cou>66; more when it has been quiet for 6 s) second 0-2 caller 1 fleer * frozen 0-3 shepherd * teller 0-2 asker 0-3 watcher 0-4 passer *
+  ring 3-7
+  lasts 40 most 300
+  to give_room who_saw
+  tells 3
+event collapsed | is harm | deeds collapse
+  raises how_is what who what_next
+  breaks none
+  roles kin * helper 1-2 second 0-1 caller 0-1 teller 0-1 asker 0-2 guesser 0-1 watcher 0-4 shepherd * passer *
+  ring 2-5
+  lasts 25 most 200
+  to are_you_ok sit_down give_room
+  tells 2
+event in_tears | is loss | deeds tears
+  raises how_is why
+  breaks none
+  roles helper 0-1 (war>60, alone with it for 8 s) passer *
+  ring 1-2
+  lasts 10 most 90
+  to are_you_ok
+  tells 1
+event behaves_oddly | is oddity | odd talks_to_himself stands_in_rain drunk lost circles stares follows same_again blocks_road tries_doors rings_and_goes
+  raises what how_is why
+  breaks decency
+  roles watcher 0-2 asker 0-1 passer *
+  ring 3-8
+  lasts 5 most 40
+  to are_you_ok can_i_help stop_that
+  tells 1
+event stands_on_it | is offence oddity | odd on_car on_stall on_bench on_statue
+  raises why whose who
+  breaks property decency
+  roles scold 0-1 (owner first) watcher 0-3 asker 0-1 teller 0-1 passer *
+  ring 2-8
+  lasts 8 most 60
+  to come_down that_is_mine
+  tells 1 name the one who stood on the car || 자동차 위에 올라갔던 사람
+event crash | is harm spectacle | deeds crash near_miss wild_drive over_pavement
+  raises how_is what by_whom whose what_next
+  breaks safety law
+  roles helper 0-2 owner 0-1 caller 0-1 teller 1-2 asker 0-3 guesser 0-2 watcher 0-6 scold 0-1 shepherd * passer *
+  ring 3-9
+  lasts 25 most 200
+  to are_you_ok that_is_mine scold
+  tells 2
+event quarrel | is row | deeds quarrel fight
+  raises what who why
+  breaks quiet decency
+  roles second 0-1 (friend of one of them) scold 0-1 (cou>60) watcher 0-3 asker 0-1 guesser 0-1 passer *
+  ring 4-10
+  lasts 10 most 90
+  to calm_down
+  tells 1
+event theft | is offence loss | deeds theft picked_up
+  raises by_whom what what_next where
+  breaks law property
+  roles owner 0-1 caller 0-1 teller 0-2 asker 0-2 guesser 0-1 passer *
+  ring 2-6
+  lasts 20 most 150
+  to that_is_mine who_saw
+  tells 2
+event burning | is danger spectacle | deeds fire
+  raises how_is what whose what_next
+  breaks safety
+  roles caller 1 helper 0-2 teller 0-1 asker 1-3 guesser 0-2 watcher 2-8 shepherd * passer *
+  ring 9-20
+  lasts 60 most 400
+  to give_room who_saw
+  tells 3
+event good_turn | is kindness | deeds help gift rescue returned kindness
+  raises who why
+  breaks none
+  roles teller 0-1 asker 0-1 watcher 0-3 passer *
+  ring 2-6
+  lasts 8 most 40
+  to thank praise
+  tells 2 name the one who helped || 도와준 그분
+event performs | is spectacle | deeds dance stunt
+  raises who what
+  breaks none
+  roles watcher 2-10 asker 0-2 teller 0-1 guesser 0-1 passer *
+  ring 3-9
+  lasts 20 most 400
+  to praise
+  tells 1
+event dropped_things | is loss | odd dropped
+  raises what_next
+  breaks none
+  roles helper 0-2 (nearest) passer *
+  ring 0-2
+  lasts 5 most 30
+  to can_i_help
+  tells 0
+event child_alone | is loss | odd child_alone
+  raises whose where what_next
+  breaks none
+  roles helper 1 (parent first, then war>60) caller 0-1 asker 0-2 passer *
+  ring 1-3
+  lasts 30 most 240
+  to whose_child
+  tells 1
+event famous_face | is arrival | deeds none
+  raises who true
+  breaks none
+  roles asker 0-1 teller 0-1 passer *
+  ring 3-10
+  lasts 4 most 20
+  to autograph photograph
+  tells 1
+event taken_away | is row spectacle | deeds arrested chased
+  raises what who why
+  breaks none
+  roles teller 0-2 asker 1-3 guesser 0-2 watcher 1-6 passer *
+  ring 6-14
+  lasts 15 most 90
+  to -
+  tells 3
+
+# ================================================================ purposes: why somebody opens his mouth
+# purpose NAME | WHO to WHOM | want EXPRESSION | cost EXPRESSION | when CONDITIONS
+#   moves     how it goes: what he begins with > what he is after > how it ends well / otherwise
+#   done WHAT; gives up WHEN
+# her: Lara. stranger acquaintance friend: by the bond. Costs beyond the common ones of TALK.md section 2.
+
+# ---- a citizen to Lara
+purpose give_room | helper to her | want duty | cost 5 | when event no_gun
+  moves order > leave / leave
+  done gone; gives up walks_on
+purpose who_saw | trained to her | want duty | cost 8 | when event no_gun
+  moves ask by_whom > thank leave / leave
+  done answered; gives up does_not_know
+purpose calm_down | citizen to her | want duty | cost 18 | when event no_gun
+  moves warn > leave / leave
+  done stopped; gives up danger
+purpose whose_child | citizen to her | want warmth | cost 10 | when event no_gun
+  moves ask whose > thank leave / leave
+  done answered; gives up does_not_know
+purpose autograph      | citizen to her | want admiration*known | cost shy | when fan knows_face adult_or_teen she_is_free
+  moves attention > request name_on > thank leave / sorry leave
+  done signed; gives up refused, she walks on, somebody else was before him
+purpose photograph     | citizen to her | want admiration*known | cost shy+8 | when fan knows_face adult_or_teen company camera she_is_free
+  moves attention > request picture > thank leave / sorry leave
+  done taken; gives up refused
+purpose is_it_you      | citizen to her | want admiration/2+curious | cost shy+12 | when half_knows she_is_free
+  moves attention > ask true > react leave / sorry leave
+  done answered; gives up no_answer
+purpose are_you_ok     | citizen to her | want warmth+event.harm | cost 10 | when event how_is.open no_gun
+  moves ask how_is > offer > leave_be / leave_be
+  done answered; gives up told_to_go
+purpose offer_dry      | citizen to her | want warmth | cost 20 | when she_is_wet war>60
+  moves offer dry > tell where > leave_be / leave_be
+  done accepted; gives up declined
+purpose why_did_you    | citizen to her | want curious*event.size | cost 25-tal/4 | when event why.open she_is_safe no_gun
+  moves ask why > react > leave / leave
+  done answered; gives up no_answer
+purpose sit_down       | citizen to her | want warmth+event.harm | cost 8 | when she_is_hurt
+  moves request sit > offer fetch > leave_be / leave_be
+  done sat; gives up declined
+purpose come_down      | citizen to her | want norm.safety | cost 15 | when she_is_high
+  moves warn > order > leave / fetch_somebody
+  done down; gives up ignored_twice
+purpose put_it_away    | trained to her | want duty | cost 30 | when gun cou>70 trade_law
+  moves order > request > leave / fetch_somebody
+  done put_away; gives up danger
+purpose scold          | citizen to her | want norm+pri/3-tru/4 | cost courtesy/2 | when event breaks no_gun
+  moves complain > ask why > accept_sorry leave / leave
+  done sorry; gives up walks_on
+purpose that_is_mine   | owner to her | want 80 | cost 0 | when event whose.self
+  moves complain > request leave_it > accept_sorry / fetch_somebody
+  done off; gives up ignored_twice
+purpose stop_that      | citizen to her | want norm+irritation | cost courtesy/2 | when same_again>2
+  moves ask what > request stop > leave / leave
+  done stopped; gives up ignored_twice
+purpose can_i_help     | citizen to her | want warmth | cost 14 | when she_looks_lost
+  moves offer way > tell where > leave / leave
+  done answered; gives up declined
+purpose thank          | citizen to her | want debt | cost 5 | when owes_her
+  moves thank > tell outcome > leave / leave
+  done said; gives up never
+purpose praise         | citizen to her | want admiration/2 | cost 26 | when saw_good
+  moves praise > leave / leave
+  done said; gives up never
+purpose tell_her       | citizen to her | want tie+news | cost 8 | when acquaintance has_news_for_her
+  moves greet > tell what > react leave / leave
+  done told; gives up she_walks_on
+purpose ask_her_help   | citizen to her | want need+trust | cost 22 | when trust>20 matter_open
+  moves attention > tell what > request help > thank / accept_no
+  done granted; gives up refused
+purpose ask_her_way    | visitor to her | want lost | cost 10 | when visitor she_is_free
+  moves attention > ask where > thank leave / thank leave
+  done answered; gives up does_not_know
+purpose take_it_up     | citizen to her | want anger+hurt | cost courtesy/3 | when she_wronged_him no_gun
+  moves complain > accept_sorry leave / leave
+  done sorry; gives up walks_on
+purpose you_said       | citizen to her | want distrust | cost 24 | when her_claims_differ
+  moves tell her_claim > ask true > react leave / leave
+  done answered; gives up no_answer
+purpose say_hello      | citizen to her | want liking | cost 4 | when acquaintance
+  moves greet > ask how_since > leave / leave
+  done said; gives up never
+
+# ---- Lara to a citizen (her rows; cost: how much of his patience it takes)
+purpose greets         | her to citizen | want - | cost 1 | when always
+  moves greet > leave / leave
+  done said; gives up never
+purpose asks_way       | her to citizen | want - | cost 6 | when place_wanted
+  moves ask where > thank leave / thank leave
+  done answered; gives up does_not_know
+purpose asks_time      | her to citizen | want - | cost 3 | when no_clock_in_view
+  moves ask time > thank leave / thank leave
+  done answered; gives up never
+purpose asks_what      | her to citizen | want - | cost 4 | when event_near what.open_or_told
+  moves ask what > follow > leave / leave
+  done answered; gives up does_not_know
+purpose asks_him_ok    | her to citizen | want - | cost 0 | when he_is_hurt he_is_low
+  moves ask how_is > offer > leave_be / leave_be
+  done answered; gives up told_to_go
+purpose offers_hand    | her to citizen | want - | cost 0 | when he_struggles matter_told
+  moves offer help > request what > thank / decline
+  done helped; gives up declined
+purpose says_sorry     | her to citizen | want - | cost 0 | when she_wronged_him
+  moves apologise > forgive leave / not_forgive leave
+  done said; gives up never
+purpose explains       | her to citizen | want - | cost 2 | when asked_why event_of_hers
+  moves tell why > react > leave / doubt leave
+  done said; gives up never
+purpose asks_witness   | her to citizen | want - | cost 6 | when event_told by_whom.open
+  moves ask by_whom > tell > thank / does_not_know who_would
+  done answered; gives up does_not_know
+purpose asks_back_to   | her to citizen | want - | cost 3 | when digest.open
+  moves ask outcome > tell > react leave / leave
+  done answered; gives up never
+purpose remarks        | her to citizen | want - | cost 4 | when thing_in_view_of_his
+  moves praise thing > tell thing > follow > leave / leave
+  done said; gives up never
+purpose passes_time    | her to citizen | want - | cost 5 | when setting_waits
+  moves remark setting > react > follow > leave / leave
+  done said; gives up his_bus
+purpose keeps_them_off | her to citizen | want - | cost 0 | when focus_on_her
+  moves tell all_well > react > leave / doubt
+  done dispersed; gives up never
+purpose sends_for_help | her to citizen | want - | cost 0 | when man_down
+  moves order ring > accept leave / frozen
+  done gone; gives up never
+
+# ---- citizen to citizen
+purpose wonders        | citizen to citizen | want curious | cost 6 | when focus open_question neighbour_looks_as_if_he_knew
+  moves ask what > tell > follow > react / does_not_know guess
+  done answered; gives up nobody_knows
+purpose sees_to_him    | citizen to citizen | want warmth+event.harm | cost 6 | when odd_or_hurt
+  moves ask how_is > offer > thank leave_be / leave_be
+  done answered; gives up told_to_go
+purpose sends          | helper to citizen | want duty | cost 0 | when man_down no_caller
+  moves order ring > accept
+  done gone; gives up never
+purpose nudges         | citizen to friend | want admiration_of_friend | cost 2 | when friend_dares_not
+  moves encourage > refuse encourage > goes / lets_it_be
+  done gone; gives up twice
+purpose warns_child    | parent to child | want fondness | cost 0 | when event danger
+  moves order come_here > ask why > tell enough
+  done gone; gives up never
+purpose passes_it_on   | citizen to known | want news | cost 4 | when has_news not_yet_told
+  moves greet > tell what > follow > react > doubt / react
+  done told; gives up his_way
+purpose between_us     | citizen to known | want matter | cost 8 | when tie matter_shared
+  moves greet > ask matter > tell > react
+  done said; gives up others_listen
+
+# ================================================================ moves and what may answer them (first is the usual one)
+move attention    > yes hurry not_notice refuse
+move greet        > greet nod not_notice
+move ask          > close leave complain order tell guess does_not_know refuse remind notice_repeat ask insist aside ask_back slip send_on
+move tell         > ask insist close  react follow doubt thank own
+move guess        > doubt agree react
+move react        > react tell ask thank close pause
+move follow       > close leave complain order insist remind notice_repeat ask tell guess does_not_know refuse aside ask_back slip send_on
+move doubt        > complain insist give_in how_known tell guess close does_not_know remind notice_repeat refuse ask leave aside ask_back slip send_on
+move remark       > leave complain guess remark agree tell react close does_not_know refuse remind ask notice_repeat aside ask_back slip send_on
+move praise       > thank wave_off
+move offer        > accept decline
+move request      > grant refuse ask
+move order        > accept refuse frozen
+move warn         > accept wave_off ask
+move complain     > apologise refuse explain
+move apologise    > forgive not_forgive ask close order
+move thank        > wave_off close
+move encourage    > goes refuse
+move remind       > thank sorry ask
+move notice_repeat > sorry explain ask
+move close        > close
+
+# ================================================================ asked again (TALK.md 4)
+# style NAME | when | step 2 | 3 | 4 | 5
+style plain       | always                               | remind | notice_repeat | close | leave
+style patient     | pat>70 or liking>40                  | tell | remind | notice_repeat | close
+style busy        | hurry or late                        | notice_repeat | close | leave | leave
+style adores      | adult admiration>=75                  | tell_more | tell_more | tell_more | laugh_tell
+style forgetful   | age>74 odd                           | tell_as_new | tell_as_new | remind | tell_as_new
+style helps_harder | foreign or war>70 pat>50            | tell_slowly | tell_with_hands | ask_understood | close
+style child       | age<13                               | tell | laugh_tell | ask_why | run_off
+style suspicious  | constable guard hides                | ask_why | refuse | order | fetch_somebody
+style proud       | pri>75                               | remind | complain | leave | leave
+
+# Content labels of moves, not additional questions.
+detail leave name_on picture dry sit fetch leave_it stop way outcome her_claim help how_since time thing setting all_well ring come_here enough matter sad relieved shocked glad laugh
+role helper second caller teller asker guesser watcher scold shepherd frozen fleer kin passer owner child newcomer anybody
+odd dripping climbs_front walks_roof at_edge on_the_rope drops_beside falls_hard limps talks_to_himself stands_in_rain drunk lost circles stares follows same_again blocks_road tries_doors rings_and_goes on_car on_stall on_bench on_statue dropped child_alone
+end bus answered patience nothing_open she_leaves refused hurry danger
+# How variants of a move read in the turn order.
+variant tell_more laugh_tell tell_as_new tell_slowly tell_with_hands = tell
+variant ask_why ask_understood = ask
+variant run_off = leave
+move yes > ask close request react
+move nod > ask close
+move hurry > close
+move not_notice > close
+move leave > close
+move leave_be > close
+move fetch_somebody > close
+move goes > close
+move lets_it_be > close
+move does_not_know > thank close ask
+move refuse > thank close ask react
+move agree > react close ask
+move own > react close ask
+move how_known > react close ask
+move insist > react close ask
+move give_in > react close ask
+move explain > react close ask insist
+move who_would > react close ask
+move accept > thank tell ask close
+move grant > thank tell ask close accept
+move decline > react close
+move frozen > react close
+move forgive > close
+move not_forgive > close
+move wave_off > close
+move accept_sorry > close
+move accept_no > close
+move sorry > forgive close
+move pause > pause ask close
+
+# Extensions to the answer. The citizen still yields the floor after one turn.
+move aside > ask follow thank react close
+move ask_back > tell explain refuse close
+move slip > ask follow thank doubt close
+move send_on > thank ask close
+detail shut_now shuts_soon shut_today same_way just_been on_the_way better from_here face wet alone odd again

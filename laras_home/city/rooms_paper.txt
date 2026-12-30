@@ -111,7 +111,7 @@ ebb|Low|간조
 0527.a|A thousand plastic ducks went off the bridge at two o'clock yesterday. Number 214 won, after a long wait under the pier with 215.|어제 두 시, 다리에서 장난감 오리 천 마리가 떠났다. 214번이 우승했다. 215번과 함께 잔교 밑에서 오래 머문 뒤였다.
 0527.b|Nine hundred and eighty-one have been collected. The other nineteen are bound for France, and the French have been told.|구백팔십한 마리를 건졌다. 나머지 열아홉 마리는 프랑스로 가고 있으며, 프랑스에도 알렸다.
 0531.h.letter|THIRTY-ONE LETTERS|서른한 통
-0531.a|The letters were handed out at Straker's yesterday by the alphabet. Thirty-one people have lost their work. Every window in Keel Street had somebody in it.|어제 스트레이커에서 이름 순서대로 통지서를 나눠 주었다. 서른한 명이 일자리를 잃었다. 킬 스트리트에는 창마다 사람이 서 있었다.
+0531.a|The letters were handed out at Straker's yesterday by the alphabet. Thirty-one people have lost their work. Every window in Capstan Road had somebody in it.|어제 스트레이커에서 이름 순서대로 통지서를 나눠 주었다. 서른한 명이 일자리를 잃었다. 캡스턴 로드에는 창마다 사람이 서 있었다.
 0531.b|The Courier will print any of their trades, free, for as long as it takes. The first is on page three: a pipe-fitter, thirty years, own spanners.|본지는 이들의 구직 광고를 얼마가 걸리든 무료로 싣는다. 첫 번째는 3면에 있다. 배관공, 경력 삼십 년, 연장 있음.
 0603.h.money|BANK GIVES MONEY AWAY; TOWN SUSPICIOUS|은행이 돈을 준다, 시민들은 의심
 0603.a|The Savings Bank became a company yesterday, and everyone who had a passbook has been sent shares. In Cheap Street people were reading their letters twice.|어제 저축은행이 주식회사가 되었고, 통장이 있던 사람은 모두 주식을 받았다. 칩 스트리트에서는 다들 편지를 두 번씩 읽었다.
@@ -145,7 +145,7 @@ ebb|Low|간조
 0811.b|An ice-cream van was surrounded on Bankside and surrendered at four. The driver was found in his own refrigerator, reading.|뱅크사이드에서 포위된 아이스크림 차가 네 시에 항복했다. 기사는 자기 냉장고 안에서 책을 읽다가 발견되었다.
 0813.h.ship|FERRY COMES HOME: ELEVEN WEEKS' WORK|여객선이 돌아온다, 십일 주 일감
 0813.a|The Nightstar will have her refit at Straker's Yard after all. It is eleven weeks' work, and the hooter went at noon though nobody had asked it to.|나이트스타호 정비를 결국 스트레이커 조선소가 맡는다. 십일 주 일감이다. 아무도 시키지 않았는데 정오에 고동이 울렸다.
-0813.b|In Keel Street there were sausages. A woman was seen buying a melon.|킬 스트리트에서는 소시지를 구웠다. 멜론을 사는 여자도 목격되었다.
+0813.b|In Capstan Road there were sausages. A woman was seen buying a melon.|캡스턴 로드에서는 소시지를 구웠다. 멜론을 사는 여자도 목격되었다.
 0826.h.castle|MINSTER WINS SANDCASTLE CUP. IT RAINED|모래성 대회, 대성당이 우승. 비가 왔다
 0826.a|First prize on the beach went to a Minster five feet high, with both towers. The Dean judged it and says the drains are better than his.|바닷가 일등상은 탑 두 개가 다 있는 일 미터 반짜리 대성당이 받았다. 심사한 주임 사제는 배수구가 진짜보다 낫다고 한다.
 0826.b|At ten past three it rained, as it has on this day since 1902. The tide took what was left, and was not placed.|세 시 십 분에 비가 왔다. 1902년부터 이날은 늘 그랬다. 남은 것은 바닷물이 가져갔고, 순위에는 들지 못했다.
@@ -199,7 +199,7 @@ ebb|Low|간조
 1110.b|On Saturday night the television said good night for the last time. From now on it does not go to bed. Our advice is that you should.|토요일 밤 텔레비전이 마지막으로 잘 자라는 인사를 했다. 이제 텔레비전은 자지 않는다. 여러분은 주무시기를 권한다.
 1118.h.bridge|BRIDGE OPEN. FIRST ACROSS WANTED STAMPS|다리 개통, 첫 손님은 우표 사러
 1118.a|Old Bridge was opened again at eight yesterday morning. The Mayor had brought scissors, but a woman with a pushchair went under the ribbon. She only wanted stamps.|어제 아침 여덟 시 옛 다리가 다시 열렸다. 시장이 가위를 들고 왔지만, 유모차를 민 여자가 리본 밑으로 지나갔다. 우표를 사러 가는 길이었다.
-1118.b|The number 9 got a cheer on the top deck. One gentleman walked over and back eleven times, for the pleasure of it.|9번 버스 이 층에서 환호가 터졌다. 한 신사는 그저 좋아서 열한 번을 왔다 갔다 했다.
+1118.b|The number 11 got a cheer on the top deck. One gentleman walked over and back eleven times, for the pleasure of it.|11번 버스 이 층에서 환호가 터졌다. 한 신사는 그저 좋아서 열한 번을 왔다 갔다 했다.
 1124.h.lights|LIGHTS ON, AFTER A FALSE START|한 번 헛다리 짚고 켜진 불빛
 1124.a|The Christmas lights were switched on by the bank on Saturday at five. The first time, only a reindeer came on, and it was facing the wrong way.|토요일 다섯 시 은행 앞에서 크리스마스 전구를 켰다. 처음에는 순록 하나만 들어왔는데, 그마저 반대쪽을 보고 있었다.
 1124.b|The band played on in the dark, from memory, and it is generally agreed that this was the best part.|악대는 어둠 속에서 외워서 연주를 이어 갔다. 다들 그때가 제일 좋았다고 입을 모은다.
@@ -239,10 +239,10 @@ any.00.h.bridge|COUNCIL TO DISCUSS DISCUSSION|시의회, 논의를 논의하기�
 any.00.a|The council met for four hours last night to decide when to meet. A motion to open a window was carried. A motion to shut it again was referred to committee.|시의회는 어젯밤 언제 모일지 정하려고 네 시간 동안 모였다. 창문을 열자는 안은 통과되었다. 도로 닫자는 안은 위원회로 넘어갔다.
 any.00.b|The public gallery held one member of the public. He had thought it was the pottery class.|방청석에는 시민 한 명이 있었다. 도자기 교실인 줄 알았다고 한다.
 any.01.h.clock|FOUR CLOCKS AGREE|시계 네 개가 일치하다
-any.01.a|The clocks of the Minster, the station, City Hall and the Regent showed the same time on Tuesday, for eleven seconds. It was the wrong time.|화요일, 대성당과 역과 시청과 리전트 극장의 시계가 십일 초 동안 같은 시각을 가리켰다. 틀린 시각이었다.
+any.01.a|The clocks of the Minster, the station, City Hall and the Sovereign showed the same time on Tuesday, for eleven seconds. It was the wrong time.|화요일, 대성당과 역과 시청과 소버린 극장의 시계가 십일 초 동안 같은 시각을 가리켰다. 틀린 시각이었다.
 any.01.b|Mr Tull, who winds three of them, saw it happen and has asked for the afternoon off.|셋을 태엽 감는 털 씨는 그 장면을 보고 오후 휴가를 신청했다.
 any.02.h.cat|CAT TAKES BUS, KNOWS STOP|버스 타는 고양이, 내릴 곳도 안다
-any.02.a|A ginger cat has been travelling on the number 9 between Alma Street and the fish market, there in the morning and back after lunch. He sits downstairs.|노란 고양이 한 마리가 9번 버스로 앨마 스트리트와 어시장을 오간다. 아침에 가서 점심 먹고 돌아온다. 자리는 아래층이다.
+any.02.a|A ginger cat has been travelling on the number 36 between Alma Street and the fish market, there in the morning and back after lunch. He sits downstairs.|노란 고양이 한 마리가 36번 버스로 앨마 스트리트와 어시장을 오간다. 아침에 가서 점심 먹고 돌아온다. 자리는 아래층이다.
 any.02.b|The bus company says that children under five go free, and that he is four.|버스 회사는 다섯 살 미만은 무료이며, 고양이는 네 살이라고 밝혔다.
 any.03.h.beer|PUB QUIZ ENDS IN DRAW, THEN IN CAR PARK|퀴즈 대회 무승부, 승부는 주차장에서
 any.03.a|The final question at the Old Dock was the length of the river. Both teams said it depended. The landlord went out to look and has not settled it.|올드 독 퀴즈 대회의 마지막 문제는 강의 길이였다. 두 팀 다 재기 나름이라고 답했다. 주인은 나가서 보고 왔지만 결론을 못 냈다.
@@ -263,7 +263,7 @@ any.08.h.ship|SUBMARINE WAS A BUOY, SAYS BUOY|잠수함이 아니라 부표였�
 any.08.a|What was reported off the mole on Thursday as a periscope was the Number Four buoy, which has been there since 1954. The gentleman who saw it has given up binoculars.|목요일 방파제 밖에서 잠망경으로 신고된 것은 1954년부터 거기 있던 4번 부표였다. 신고한 신사는 쌍안경을 끊었다.
 any.08.b|The Navy has thanked him, and confirmed that all its submarines are where they are.|해군은 감사를 전하며, 모든 잠수함은 있을 곳에 있다고 밝혔다.
 any.09.h.fair|WINTER GARDEN SEAL RETIRES|윈터 가든 물개 은퇴
-any.09.a|Admiral, who has played the horn at the Winter Garden for nineteen seasons, gave his last performance on Saturday. He was offered a clock and ate it.|윈터 가든에서 열아홉 해 동안 나팔을 분 물개 '제독'이 토요일 마지막 공연을 했다. 기념 시계를 선물받고 먹어 버렸다.
+any.09.a|Commodore, who has played the horn at the Winter Garden for nineteen seasons, gave his last performance on Saturday. He was offered a clock and ate it.|윈터 가든에서 열아홉 해 동안 나팔을 분 물개 '준장'이 토요일 마지막 공연을 했다. 기념 시계를 선물받고 먹어 버렸다.
 any.09.b|He goes to live at the Aquarium, where there are friends, and no matinees.|이제 수족관에서 산다. 거기에는 친구들이 있고, 낮 공연이 없다.
 any.10.h.beer|PIE MADE TO 1911 RECIPE; WHY, ASKS TOWN|1911년 요리법대로 만든 파이, 시민들 "왜?"
 any.10.a|The Museum has baked an eel pie from the pages of an old guide. Twelve people tasted it. Four said it was interesting, which was the kindest thing said.|박물관이 옛 안내서에 나온 장어 파이를 구웠다. 열두 명이 맛보았다. 네 명이 "흥미롭다"고 했고, 그게 가장 다정한 평이었다.
@@ -273,7 +273,7 @@ any.11.a|Residents of the ninth floor say that the lift in Gannet House went sid
 any.11.b|Mrs Prentice, 83, was inside with a cake. "It was a change," she said.|여든셋 프렌티스 부인이 케이크를 들고 안에 있었다. "색다르긴 하데요."
 any.12.h.tv|PROGRAMME CUT OFF; TOWN MAKES UP ENDING|끊긴 드라마, 결말은 시민들이
 any.12.a|A swan on a wire put out the television in Whimbrel Road on Sunday, four minutes before the end of the serial. Forty households have since agreed on what happened.|일요일 전선에 앉은 고니 때문에 연속극이 끝나기 사 분 전 휨브럴 로드의 텔레비전이 꺼졌다. 그 뒤 마흔 가구가 모여 결말을 정했다.
-any.12.b|It was the vicar. Those who saw the real ending say that this is better.|범인은 목사였다. 진짜 결말을 본 사람들은 이쪽이 낫다고 한다.
+any.12.b|It was the vicar. Those who saw the real ending say that this is better.|범인은 교구 신부였다. 진짜 결말을 본 사람들은 이쪽이 낫다고 한다.
 any.13.h.key|WHOSE KEY IS THIS?|이 열쇠 주인은 누구
 any.13.a|A key nine inches long has been found in a drain in Paternoster Lane. It fits nothing. The Dean, the Museum and the brewery have each claimed it, and each been told to prove it.|패터노스터 레인 하수구에서 이십 센티미터가 넘는 열쇠가 나왔다. 맞는 자물쇠가 없다. 주임 사제와 박물관과 양조장이 저마다 자기 것이라 했고, 저마다 증명하라는 말을 들었다.
 any.13.b|Readers with a very large door are asked to come forward.|아주 큰 문을 가진 독자는 연락 바란다.
@@ -311,20 +311,20 @@ any.24.h.money|TREASURE WAS BOTTLE TOPS|보물은 병뚜껑이었다
 any.24.a|A gentleman with a metal detector dug for three days on the beach, watched by a crowd, and on the third came up with two hundred and six bottle tops, all of Tarn's bitter.|금속 탐지기를 든 신사가 구경꾼에 둘러싸여 사흘 동안 바닷가를 파더니, 사흘째에 탄 맥주 병뚜껑 이백여섯 개를 캐냈다.
 any.24.b|"They were good people, whoever they were," he said.|"누군지 몰라도 좋은 사람들이었네요." 그가 말했다.
 any.25.h.sun|MAN WINS ARGUMENT WITH SUNDIAL|해시계와 말다툼해서 이긴 남자
-any.25.a|The sundial in the Physic Garden is eleven minutes wrong, according to Mr Noakes of Sundial Street, who has stood beside it with a watch since Sunday.|선다이얼 스트리트의 녹스 씨에 따르면 약초원 해시계는 십일 분이 틀리다. 그는 일요일부터 손목시계를 들고 그 옆에 서 있었다.
+any.25.a|The sundial in the Physic Garden is eleven minutes wrong, according to Mr Noakes of Cloister Road, who has stood beside it with a watch since Sunday.|클로이스터 로드의 녹스 씨에 따르면 약초원 해시계는 십일 분이 틀리다. 그는 일요일부터 손목시계를 들고 그 옆에 서 있었다.
 any.25.b|It has clouded over, and the sundial has declined to continue.|구름이 끼자 해시계는 더 이상 대꾸하지 않았다.
 
 # ------------------------------------------------------------------------------------------------ short ones
-brief.00|FOUND: A glass eye, on the number 14. It is at Lost Property, and is said to follow the clerk about.|분실물: 14번 버스에서 유리 눈 하나. 분실물 보관소에 있으며, 직원을 눈으로 좇는다고 한다.
+brief.00|FOUND: A glass eye, on the number 4. It is at Lost Property, and is said to follow the clerk about.|분실물: 4번 버스에서 유리 눈 하나. 분실물 보관소에 있으며, 직원을 눈으로 좇는다고 한다.
 brief.01|CHESS: The match in the Old Dock enters its ninth week. White is thinking.|체스: 올드 독의 대국이 구 주째에 접어들었다. 백이 생각 중이다.
 brief.02|PIANO: One has been left in Alma Street with a note: "Sorry. It was the stairs."|피아노: 앨마 스트리트에 한 대가 버려져 있다. 쪽지에는 "죄송합니다. 계단 때문에요."
 brief.03|CHOIR: The sopranos of the Harbour Singers have stopped speaking to the altos. Rehearsals have improved.|합창단: 하버 싱어스의 소프라노들이 알토들과 말을 끊었다. 연습이 좋아졌다.
 brief.04|BISCUITS: Tolliver's has brought back the Broken Assortment. It never went away, says Tolliver's. They had just stopped breaking them.|비스킷: 톨리버가 '부서진 모둠'을 다시 내놓았다. 없앤 적은 없고, 그동안 안 부쉈을 뿐이라고 한다.
-brief.05|BUSES: The number 9 will again leave from the wrong side of Station Parade. This is now official.|버스: 9번은 앞으로도 스테이션 퍼레이드 반대편에서 떠난다. 이제 공식이다.
+brief.05|BUSES: The number 4 will again leave from the wrong side of Station Parade. This is now official.|버스: 4번은 앞으로도 스테이션 퍼레이드 반대편에서 떠난다. 이제 공식이다.
 brief.06|MUSEUM: The mechanical donkey is working. Please do not feed it again.|박물관: 기계 당나귀가 다시 움직인다. 제발 또 먹이지 마시기 바란다.
 brief.07|CORRECTION: Councillor Pugh is not "boring for Kingsmere". He is boring in Kingsmere, for water.|정정: 퓨 의원은 '킹스미어를 지루하게' 하지 않는다. 킹스미어에서 우물을 '뚫고' 있다.
 brief.08|ALLOTMENTS: The water is on again. Mr Garth says he never touched it.|주말농장: 물이 다시 나온다. 가스 씨는 손댄 적이 없다고 한다.
-brief.09|CINEMA: The Sovereign shows "The Man Who Mended Fog" until Thursday, or until somebody mends the projector.|영화관: 소버린은 목요일까지, 또는 영사기를 고칠 때까지 "안개를 고친 남자"를 상영한다.
+brief.09|CINEMA: The Sovereign shows "Last Tram to Marsh End" until Thursday, or until somebody mends the projector.|영화관: 소버린은 목요일까지, 또는 영사기를 고칠 때까지 "마시엔드행 마지막 전차"를 상영한다.
 brief.10|GULLS: A notice on the Promenade asking people not to feed the gulls has been taken by the gulls.|갈매기: 산책로의 '갈매기에게 먹이를 주지 마시오' 푯말을 갈매기가 가져갔다.
 brief.11|WEDDING: Miss Dunn and Mr Dunne were married on Saturday. She will be keeping the e.|결혼: 던(Dunn) 양과 던(Dunne) 씨가 토요일에 결혼했다. 신부는 e를 쓰기로 했다.
 brief.12|FERRY: The 7.10 left at 7.10 on Tuesday. Eleven people missed it.|여객선: 화요일 일곱 시 십 분 배가 일곱 시 십 분에 떠났다. 열한 명이 놓쳤다.
@@ -342,14 +342,14 @@ brief.23|MARKET: The man who sells clocks has gone. Nobody noticed when.|시장:
 brief.24|MINSTER: The roof fund stands at halfway. So, for the moment, does the roof.|대성당: 지붕 기금이 절반 모였다. 지붕도 당분간 절반이다.
 brief.25|TWINS: Kingsmere's twin town has written to ask whether we are identical.|자매 도시: 킹스미어의 자매 도시가 우리더러 일란성이냐고 편지로 물었다.
 brief.26|DARTS: Regulars at the Crossed Keys scored 180 between them on Friday, over the evening.|다트: 크로스드 키스 단골들이 금요일에 180점을 냈다. 다 합쳐서, 저녁 내내.
-brief.27|TELEPHONES: The box in Mint Yard rang for an hour. It was for the box in Bell Yard.|전화: 민트 야드의 공중전화가 한 시간 동안 울렸다. 벨 야드 공중전화를 찾는 전화였다.
+brief.27|TELEPHONES: The box in Oystergate rang for an hour. It was for the box in Bell Yard.|전화: 오이스터게이트의 공중전화가 한 시간 동안 울렸다. 벨 야드 공중전화를 찾는 전화였다.
 
 # large advertisements: what it is|what it says under it
 show.00|TARN'S LOW TIDE\nIt leaves you standing.|탄 로 타이드\n마셔도 서 있을 수 있는 맥주
 show.01|TOLLIVER'S\nThe biscuit that was there before you.|톨리버\n당신보다 먼저 있던 비스킷
 show.02|MARLOWE BOOKS\nTwo floors. One cat. No hurry.|말로 서점\n두 층. 고양이 하나. 서두를 일 없음.
 show.03|MERE RECORDS\nWe buy, we sell, we sigh.|미어 레코드\n사고, 팔고, 한숨 쉽니다.
-show.04|NELL'S CAFE\nAll-day breakfast, from seven till we sit down.|넬 카페\n온종일 아침 식사. 일곱 시부터 저희가 앉을 때까지.
+show.04|NELL'S CAFE\nAll-day breakfast, from seven till we sit down.|넬스 카페\n온종일 아침 식사. 일곱 시부터 저희가 앉을 때까지.
 show.05|ORBIT COLA\nIt goes round.|오빗 콜라\n돌고 돕니다.
 show.06|SWIFT REPAIRS\nReady Thursday.|스위프트 수선\n목요일에 됩니다.
 
@@ -359,12 +359,12 @@ mail.01|Sir, May I say through your columns to the gentleman who raised his hat 
 mail.02|Sir, I have been a reader for fifty years, and should like to stop. How is it done? "Weary", Beacon Road|편집자께. 오십 년째 독자인데 이제 그만 읽고 싶습니다. 어떻게 하면 됩니까? 비컨 로드에서 '지친 이'
 mail.03|Sir, Your crossword called my late husband's regiment "an obsolete body of men (7)". He would have got it at once. Mrs Tancred|편집자께. 십자말풀이에서 돌아가신 남편의 연대를 '사라진 남자들의 무리, 일곱 글자'라고 하셨더군요. 남편이라면 단번에 맞혔을 겁니다. 탱크리드 부인
 mail.04|Sir, The first cuckoo was heard on Alder Green this morning. It was the clock at number 6. But it was the first. Col. R. Fane|편집자께. 오늘 아침 올더 그린에서 첫 뻐꾸기 소리를 들었습니다. 6번지 시계였습니다. 그래도 처음은 처음이지요. R. 페인 대령
-mail.05|Sir, In my day the number 9 went to the lido. There is no lido now, but it might still try. F. Pym, Seaview Road|편집자께. 예전에는 9번 버스가 바닷가 수영장까지 갔습니다. 수영장은 없어졌지만, 가 보기는 해야 하지 않습니까. 시뷰 로드, F. 핌
+mail.05|Sir, In my day the number 36 went to the lido. There is no lido now, but it might still try. F. Pym, Seaview Road|편집자께. 예전에는 36번 버스가 바닷가 수영장까지 갔습니다. 수영장은 없어졌지만, 가 보기는 해야 하지 않습니까. 시뷰 로드, F. 핌
 mail.06|Sir, My wife says I write too many letters to the newspaper. I should be glad of your view. G. Noakes (weekly)|편집자께. 아내가 저더러 신문에 편지를 너무 많이 쓴답니다. 어떻게 생각하시는지요. G. 녹스 (매주)
 mail.07|Sir, Is it only I who have noticed that the statue of Alderman Stout has turned round? J. Lamb. (It is. Ed.)|편집자께. 스타우트 의원 동상이 돌아선 걸 저만 알아챘습니까? J. 램. (네, 혼자십니다. 편집자)
 mail.08|Sir, I am nine and I found a shoe. If I find the other one is it a pair or two finds? Nadia M., Inkerman Street|편집자께. 저는 아홉 살이고 신발 한 짝을 주웠어요. 다른 짝도 주우면 한 켤레예요, 아니면 두 번 주운 거예요? 잉커먼 스트리트, 나디아 M.
 mail.09|Sir, The young man at the record shop called my gramophone "vintage". I am eighty-one, and he has not heard the last of it. Miss A. Prosser|편집자께. 음반 가게 청년이 제 축음기를 '빈티지'라고 하더군요. 저는 여든하나입니다. 그냥 넘어가지 않겠어요. A. 프로서 양
-mail.10|Sir, I should like to thank whoever pushed my car up Castle Hill on Sunday. I was not in it at the time, and it is still up there. D. Hobday|편집자께. 일요일에 제 차를 캐슬 힐 위까지 밀어 주신 분께 감사드립니다. 저는 타고 있지 않았고, 차는 아직 거기 있습니다. D. 홉데이
+mail.10|Sir, I should like to thank whoever pushed my car up Tanners Hill on Sunday. I was not in it at the time, and it is still up there. D. Hobday|편집자께. 일요일에 제 차를 태너스 힐 위까지 밀어 주신 분께 감사드립니다. 저는 타고 있지 않았고, 차는 아직 거기 있습니다. D. 홉데이
 mail.11|Sir, You printed that I was dead. This is the second time. I shall let you know. A. Mould, Chapel Road|편집자께. 제가 죽었다고 실으셨더군요. 두 번째입니다. 때가 되면 알려 드리겠습니다. 채플 로드, A. 몰드
 mail.12|Sir, If the council wants us to use less water, let it begin with the soup at the City Hall canteen. "Taxpayer"|편집자께. 시청이 물을 아끼라고 하려거든 구내식당 수프부터 시작하십시오. '납세자'
 mail.13|Sir, On the question of whether a tomato is a fruit, I have asked mine, and it would rather not be drawn. P. Dobbs|편집자께. 토마토가 과일이냐는 문제를 두고 저희 집 토마토에게 물어보았습니다만, 답을 피하더군요. P. 도브스
@@ -375,7 +375,7 @@ mail.15|Sir, I found Mr Marlowe's bookshop shut on Tuesday, with a note saying "
 ad.00|TROMBONE, slide missing. Would suit patient player. 62 0188|트롬본. 슬라이드 없음. 참을성 있는 분께. 62 0188
 ad.01|PIPE-FITTER, 30 years, own spanners, seeks anything with pipes.|배관공. 경력 30년. 연장 있음. 관이 있는 일이면 무엇이든.
 ad.02|WEDDING DRESS, size 12, worn once, by mistake.|웨딩드레스. 12호. 한 번 입음. 실수로.
-ad.03|LOST: grey cat, answers to Admiral, or does not.|찾습니다: 회색 고양이. '제독'이라 부르면 대답하거나, 안 함.
+ad.03|LOST: grey cat, answers to Bosun, or does not.|찾습니다: 회색 고양이. '갑판장'이라 부르면 대답하거나, 안 함.
 ad.04|FOUND: grey cat. Has eaten a trout. Please hurry.|주웠습니다: 회색 고양이. 송어를 먹어 치움. 빨리 오세요.
 ad.05|LADDER, 14 rungs, one of them good.|사다리. 14단. 그중 한 단은 튼튼함.
 ad.06|LEARN TO DANCE in six weeks, or continue.|육 주 완성 춤 교실. 안 되면 계속.

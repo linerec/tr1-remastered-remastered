@@ -263,7 +263,9 @@ void move(size_t k, const World& w, const street::Pose& a, bool rides, const veh
         const Walk& q = g_script.walks[size_t(p.walk)];
         std::vector<double> way = q.way;
         for (double& v : way) v *= kBlock;
-        if (!g_scene.on && !talking(k)) p.guide.step(way, her, float(q.waits), p.pace);
+        const bool hurry = q.hurry && (q.hurry_when.empty() || w.flag(q.hurry_when));
+        if (!g_scene.on && !talking(k)) p.guide.step(way, her, float(q.waits), p.pace, hurry,
+                                                    int(std::ceil(q.pause * 30)), float(q.facing * kPi / 180));
         else p.guide.gait = errand::Gait::Stands;
         if (p.guide.gait != errand::Gait::Stands) p.guide.p.y = ground(p.guide.p.x, p.guide.p.y, p.guide.p.z);
         set(p, p.guide.p.x, p.guide.p.y, p.guide.p.z, p.guide.yaw);

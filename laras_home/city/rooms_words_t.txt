@@ -2,7 +2,7 @@ slab_lobby|Kestrel House|케스트럴 하우스
 slab_flat|83 Kestrel House|케스트럴 하우스 83호
 do_lift|Press the only button that is not burnt|타지 않은 버튼 하나 누르기
 lift_1|It goes up the way old men do: with a noise, and stopping to think.|노인처럼 올라간다. 소리를 내고, 중간중간 생각에 잠기면서.
-lift_2|Somebody has had chips in here. Not lately. Not once.|누가 여기서 감자튀김을 먹었다. 최근은 아니고, 한 번도 아니다.
+lift_2|Somebody has had chips in here. Not lately. Not once.|누가 여기서 감자튀김을 먹었다. 최근 일도 아니고, 한두 번도 아니다.
 lift_3|The light goes. The lift does not mind.|불이 나간다. 승강기는 신경 쓰지 않는다.
 lift_4|Eight persons, says the plate. It does not say how well they should know each other.|정원 여덟 명이라고 적혀 있다. 얼마나 친해야 하는지는 적혀 있지 않다.
 do_scope|Look through the telescope|망원경 들여다보기

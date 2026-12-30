@@ -1,0 +1,21 @@
+[occasion shop_tide]
+title = 타이드 테이블스
+
+[talk shop_air]
+prompt = 비상용 공기통 살펴보기
+say = line_sails: 결혼반지를 찾으러 물에 들어갔어요. 저 통을 메고 갔더니 남편 반지까지 찾을 시간이 되더군요.
+
+[talk shop_light]
+prompt = 할로겐 손전등 살펴보기
+say = line_sails: 그 안갯속에 부두 끝에서 비춰 보니, 남편이 우리 배 이름 ‘HANNAH’에서 맨 끝 H를 빼먹었더라고요.
+
+[talk shop_line]
+prompt = 심해용 릴 살펴보기
+say = line_sails: 42미터예요. 30미터 지점엔 아버지식 매듭을 넣었죠. 장갑 너머로도 느껴질 거예요.
+
+[talk shop_short]
+say = line_sails: 맡아 둘게요. ‘나사’라고 써 놓은 상자는 아무도 안 열어 보거든요.
+
+[talk shop_tables]
+prompt = 킹스미어항 조석표 살펴보기
+say = line_sails: 간조 한 시간 전에 가 봐요. 말뚝 아래 웅덩이에 새우가 보여요.

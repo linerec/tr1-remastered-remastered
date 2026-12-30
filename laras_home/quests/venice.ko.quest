@@ -1,0 +1,175 @@
+[npc venice_desk]
+name = 객실 관리인 스럽 부인
+
+[occasion venice_hotel_place]
+title = 크로프트 양 앞으로 온 계산서
+
+[talk venice_ring]
+prompt = 그랜드 호텔
+say = venice_desk: 그랜드 호텔입니다, 크로프트 양. 계산서 때문에요. 일곱 밤, 침대 두 개, 그리고 반신욕조 하나.
+say = lara: 거기 묵은 적이 없는데요.
+say = venice_desk: 네, 그러시겠죠. 객실 아이도 콧수염이 나셨다고 하더군요. 두 분 다요.
+say = lara: 숙박부 펼쳐 두세요. 지금 내려갈게요.
+do = note 해안 도로의 그랜드 호텔 · 스럽 부인이 숙박부를 갖고 있다
+
+[talk venice_register]
+prompt = 숙박부 보기
+say = venice_desk: 라라 크로프트. 라라 크로프트. 한 사람이 둘 다 썼어요. 두 번째는 칸이 모자랐고요.
+say = lara: 하나는 크고, 하나는 작고요?
+say = venice_desk: 예의가 참 발랐어요. 벨보이한테 팁으로 카지노 칩을 주더군요.
+say = venice_desk: 아침 여덟 시면 면도하러 갔죠. 밸런타인네로요. 나갈 때보다 입술 위가 더 무성해져서 돌아왔어요.
+do = note 이발사 밸런타인 · 문 앞 계단에서 담배를 피운다
+
+[talk venice_desk_again]
+prompt = 스럽 부인과 이야기하기
+say = venice_desk: 욕조는 그분들이 쓴 그대로 뒀어요. 씨를 뿌려도 되겠더군요.
+
+[npc venice_alec]
+name = 앨릭 밸런타인
+
+[occasion venice_barber_place]
+title = 계단에서 한 대
+
+[talk venice_shave]
+prompt = 아침 여덟 시의 두 손님 묻기
+say = venice_alec: 일주일 내내 아침마다 콧수염 두 개를 붙여 줬지. 이유는 안 물었소. 이 일 하면서 그런 건 안 묻는 법이라.
+say = venice_alec: 작은 양반 건 수건에 묻어 떨어졌고. 어찌나 웃던지 양말에서 이게 빠지더군.
+say = lara: 열쇠네요. 14번.
+say = venice_alec: 중앙역 물품 보관함이오. 빗하고 같이 담가 뒀지.
+do = note 킹스미어 중앙역 매표 홀 · 14번 보관함
+
+[talk venice_shave_again]
+prompt = 앨릭 밸런타인과 이야기하기
+say = venice_alec: 큰 양반은 끝만 살짝 다듬어 달랍디다. 대머리인데.
+
+[talk venice_open]
+prompt = 14번 보관함 열기
+say = lara: 야회복 한 벌. 베네치아에서 빌렸고, 반납일은 10월. 수프를 흘렸네.
+say = lara: 그리고 축척까지 맞춘 무대 도면. 빨간 줄 하나가 마룻바닥을 뚫고 곧장 내려가. 그 밑에 이렇게 적혀 있어. ‘물’.
+say = lara: 종이 냅킨에 싸 뒀네. 해안 산책로, 바시 아이스크림.
+do = note 해안 산책로의 바시 아이스크림 · 도면을 보여 준다
+
+[talk venice_open_early]
+prompt = 14번 보관함 열어 보기
+say = lara: 14번. 표에 적힌 박스석도 14번이었지. 한번 정이 들면 못 바꾸나 봐.
+
+[npc bassi]
+name = 바시 부인
+
+[talk venice_plan]
+prompt = 도면 보여 주기
+say = bassi: 누가 그린 거야? 주역이 내려가는 구멍을 우리 고양이 자리에다 그려 놨네.
+say = lara: 그 극장을 아시는군요.
+say = bassi: 내가 옷을 입혔지. 1931년부터 38년까지. 거기 핀은 죄다 한 번씩 내 입에 물렸던 거야.
+say = lara: 신사 두 분이 여기 와서 물었죠.
+say = bassi: 투티프루티 하나씩 팔고 보냈어. 자네한텐 보여 주지. 쟁반 이리 줘. 콘이 탑이야. 아니, 먹지 말고.
+do = note 대리석 계산대 위 · 무대를 움직여 본다
+
+[talk venice_wish]
+say = bassi: 자. 먼저 모래, 다음은 달, 그다음엔 헤엄이야. 난 무대엔 못 서 봤어. 늘 등 뒤 단추만 채워 줬지.
+say = bassi: 마지막 날 밤에 그이가 기계에다 노래를 불렀어. 나 들으라고. 딱 한 장. 프롬프터 자리에 넣어 뒀는데, 그자들이 들이닥쳐서 난 도망쳤지.
+say = lara: 59년 전이네요. 물이 남겨 뒀다면요.
+say = bassi: 물이 남겨 뒀다면. 아흐레 남았어. 웨이퍼 뒤에 전화기 있어. 짧게 해, 국제 전화니까.
+do = note 계산대 뒤의 전화기
+
+[npc venice_peg]
+name = 페그 캐로
+
+[talk venice_pilot]
+prompt = 페그 캐로에게 전화하기
+say = venice_peg: 캐로예요. 우편 얘기면, 늦었어요.
+say = lara: 페그. 우리 집 뒤 옛날 활주로. 오늘 밤, 찾을 수 있으면요.
+say = venice_peg: 거긴 그냥 풀밭이잖아, 자기. 아직 양 있어?
+say = lara: 꽤 있죠.
+say = venice_peg: 그럼 불이 필요해. 양옆으로 주황 불, 가까운 끝엔 초록, 먼 끝엔 빨강. 열여섯 개. 거기 항구에 안개용으로 한 벌 있을 거야.
+say = bassi: 항구? 대니 패스코를 찾아. 나한테 선디 열한 개 외상이 있어.
+do = note 대니 패스코 · 항구의 부잔교
+
+[npc venice_danny]
+name = 대니 패스코
+
+[occasion venice_quay_place]
+title = 앞의 반쪽은 가라앉았다
+
+[talk venice_borrow]
+prompt = 램프 열여섯 개 묻기
+say = venice_danny: 갑문 사무실에 있어요. 에이머스 영감은 안 빌려줘요. 지금 몇 신지도 안 알려 주는 양반인데.
+say = lara: 그럼 뭘 하죠?
+say = venice_danny: 내기요. 문이 움직이기 시작하면 아무도 못 지나간다나. 내 자전거도 거기 있어요.
+say = venice_danny: 이 배 써요. 이름이 ‘다른 반쪽’이에요. 앞의 반쪽은 가라앉았거든요.
+say = lara: 얼마면 돼요?
+say = venice_danny: 자전거요.
+do = note ‘다른 반쪽’은 이제 마음껏 몰 수 있다 · 오션 부두 너머의 갑문
+
+[talk venice_danny_again]
+prompt = 대니와 이야기하기
+say = venice_danny: 꺾기 전에 미리 기울여요. 얘는 생각부터 하고 움직이거든요.
+
+[talk venice_danny_bike]
+prompt = 대니와 이야기하기
+say = venice_danny: 체인에 기름을 쳐 놨더라고요. 내가 알아챘다고는 하지 마요.
+
+[npc venice_amos]
+name = 갑문지기 에이머스 털
+
+[occasion venice_lock_place]
+title = 19초
+
+[talk venice_offer]
+say = venice_amos: 거긴 갑문이오, 아가씨. 결승선이 아니라!
+say = lara: 램프 열여섯 개만 빌려주세요!
+say = venice_amos: 나도 내 무릎 좀 돌려받고 싶소! 저 문은 닫히는 데 19초요. 노란 부표부터!
+say = venice_amos: 닫히는 동안 지나가면 램프는 아가씨 거요. 못 하면 돌아서 다시 하고. 남들도 다 그랬소.
+do = note 노란 부표를 전속력으로 지나, 닫히는 문 사이로
+
+[talk venice_late_one]
+say = venice_amos: 닫혔소! 원래 그래.
+
+[talk venice_late_two]
+say = venice_amos: 19초. 교회 시계를 여기다 맞춰도 될걸.
+
+[talk venice_late_three]
+say = venice_amos: 그 녀석은 그보다 가까웠소. 노를 저어서!
+
+[talk venice_won]
+say = venice_amos: 틈이! 양쪽에 다 틈이 있었소! 내가 저 문을 스물두 해를 지켰는데!
+say = lara: 램프 열여섯 개요, 털 씨.
+say = venice_amos: 충전돼 있소. 자전거도 가져가요, 걸리적거리기만 하니. 그 녀석더러 다 댁까지 실어 가라고 하지.
+do = note 어두워진 뒤 · 집 뒤편의 옛 활주로
+
+[talk venice_amos_after]
+prompt = 에이머스 털과 이야기하기
+say = venice_amos: 이젠 18초라고 하고 다니오. 문이 빨라지는 줄 알면 나쁠 것 없지.
+
+[talk venice_amos_early]
+prompt = 에이머스 털과 이야기하기
+say = venice_amos: 걸어서? 물로 와야지, 아가씨. 그러라고 있는 문이오.
+
+[talk venice_field]
+say = lara: 상자 열여섯 개, 발전기 하나, 그리고 쪽지. ‘양은 별도. D.’
+do = note 낡은 배선함마다 램프를 놓고 활주로를 밝힌다
+
+[talk venice_door]
+say = venice_peg: 활주로라며, 자기. 잔디밭이란 말은 없었잖아.
+say = lara: 열여섯 개라면서요.
+say = venice_peg: 세어 봤어. 난 늘 세거든. 타, 얘는 서 있는 걸 싫어해.
+do = note 비행기에 오른다
+
+[errand venice]
+title = 다른 반쪽
+
+[talk venice_back]
+say = lara: 음반 한 장. 안 젖었어. 더 좋은 데서 더 나쁜 것도 들고 나와 봤지.
+do = note 바시 부인 · 해안 산책로
+
+[talk venice_record]
+prompt = 음반 건네기
+say = bassi: 안 휘게 가져왔네. 착하기도 하지.
+say = bassi: 대니. 문. 열어 둬.
+
+[talk venice_deposit]
+prompt = 그랜드 호텔
+say = venice_desk: 크로프트 양, 보증금 때문에요. 600파운드, 본인 성함으로 돼 있어요.
+say = lara: 그건 그 사람들 돈인데요.
+say = venice_desk: 네. 그런데 영수증에 적힌 건 크로프트 양이에요. 두 번이나요.
+do = note 그랜드 호텔이 정산해 주었다 · £600

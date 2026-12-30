@@ -11,6 +11,7 @@
 #include <string>
 
 #include "city_mix.h"
+#include "city_outcry_audio.h" // CRY
 #include "city_physics.h"
 
 namespace trmod { namespace country { struct Field; } }
@@ -38,6 +39,7 @@ void close();
 bool ready();
 void land(const country::Field* f);                     // the country; nullptr or an empty one: none. It is copied. After open()
 bool country();                                         // there is one
+void underground(const citymix::Bank* b);              // optional second bank while below
 void bank(const citymix::Bank* b);                      // names become numbers; before the first step
 void step(const World& w, citymix::Scene& out);         // thirty times a second
 
@@ -49,7 +51,7 @@ enum Sole : uint8_t { Natural, Bodywork, Deck, Plate, Pane, Boards, Slabs, Tiles
 void sole(Sole what, float ring = .5f);
 void land(const float at[3], float speed);              // from a jump: metres a second
 void hit(const float at[3], uint8_t matter, float impulse, float mass, bool broke, int thing = -1);     // kg m/s
-void bang(const float at[3]);                           // a gun: the engine plays the shot, this its echoes and whom it frightens
+void bang(const float at[3],bool played=false);                           // a gun: the engine plays the shot, this its echoes and whom it frightens
 struct Car {
     uint32_t id;                                        // the same every step
     float p[3], v[3];                                   // units, units a step

@@ -84,7 +84,7 @@ void rows(bool hello){
     input={};input.enabled=on;simulated=sim;
     open(Talk);
     input.started=input.changed=false;target=cityTalk::target;
-    if(hello)cityTalk::begin(true);
+    if(hello){cityTalk::begin(true);if(cityTalk::passenger){close();return;}}
     cityTalk::talk.held=true;cityTalk::talk.let=false;cityTalk::talk.fresh=true;
     input_gate_take_shut();
 }
@@ -101,6 +101,16 @@ bool speak(){
     if(input.mode || !input.enabled)return false;
     simulated=cfg_testing();
     rows(true);
+    return true;
+}
+// One of the people round the house (life::offer): his first words are the model's.
+bool neighbour(int item){
+    std::lock_guard<std::mutex> guard(lock);
+    if(input.mode || !input.enabled || !guestTalk::neighbour(item,true))return false;
+    input={};input.enabled=true;simulated=cfg_testing();
+    open(Talk);
+    input.started=input.changed=false;target=guestTalk::target;
+    input_gate_take_shut();
     return true;
 }
 // The same with somebody who is in town on an occasion.
@@ -365,7 +375,7 @@ void render(){
                 set_wstr(p.rows[k],80,std::to_wstring(k+1)+L"   "+input.offer[k]);
         }
     }else{
-        set_wstr(p.title,96,ko?L"\uc6e8\uc2a4\ud2b8\ubc84\ub7ec    /    \uc8fc\ubbfc \uae30\uc5b5":L"Westborough    /    Resident memory");
+        set_wstr(p.title,96,ko?L"\ud0b9\uc2a4\ubbf8\uc5b4    /    \uc8fc\ubbfc \uae30\uc5b5":L"Kingsmere    /    Resident memory");
         p.page=input.row/Panel::pageSize;
         p.pages=settingCount/Panel::pageSize;
         p.selected=input.row%Panel::pageSize;
@@ -385,6 +395,14 @@ void render(){
             L"\u2191\u2193 Select / page    \u2190\u2192 Edit    R Reset    Enter Save    Esc Cancel");
     }
     ui_dirty();input.changed=false;
+}
+// The sign that an answer is being written counts the seconds: the panel is laid again six times in one, and once when it is there.
+bool clocked(bool may){
+    static bool was=false;
+    const bool on=may && (guestTalk::on()?cityTalk::writing(guestTalk::now<guestTalk::s.until):cityTalk::writing(cityTalk::speaking()));
+    const bool again=on!=was || (on && cityTalk::s.now%5==0);
+    was=on;
+    return again;
 }
 void tick(uint8_t* lara){
     if(g_sess.level!=0 || !street::state().ready){reset();return;}
@@ -406,6 +424,7 @@ void tick(uint8_t* lara){
     if(g_ui.town.mode==Reply && !cityTalk::busy() && (!input.enabled || borough::day.ticks>=until)){
         g_ui.town={};ui_dirty();
     }
+    if(input.enabled && !input.mode && !g_ui.town.mode && !veh_rt::is_riding() && cityTalk::incoming(lara))rows(true);
     ++guestTalk::now;
     if(!input.mode)return;
     const bool there=input.enabled && (simulated || game_focused());
@@ -439,9 +458,19 @@ void tick(uint8_t* lara){
     if(input.mode==Chat && target==guestTalk::target)actkey::within(actkey::Person);
     if(there && input.mode==Talk && target==guestTalk::target){
         if(!guestTalk::still(lara)){close();return;}
-        const auto turn=input.cancel?guestTalk::Leaves:guestTalk::step(input.pick,input.move,input.apply);
+        const bool off=guestTalk::parted(lara);
+        if((off || input.cancel) && guestTalk::s.live){
+            cityTalk::breaks(off?cityTalk::WalksOff:cityTalk::BreaksOff,guestTalk::now<guestTalk::s.until);
+            if(cityTalk::cut!=cityTalk::Fair){
+                const auto who=guestTalk::name(),words=cityTalk::mutters(uint32_t(guestTalk::s.npc),cityTalk::cut);
+                cityTalk::cut=cityTalk::Fair;
+                close();show(who,words,75+int(words.size())*(ko?4:2));
+                return;
+            }
+        }
+        const auto turn=off || input.cancel?guestTalk::Leaves:guestTalk::step(input.pick,input.move,input.apply);
         input.pick=input.move=0;input.apply=false;
-        if(turn==guestTalk::Goes_on){if(guestTalk::s.fresh)guestTalk::draw();return;}
+        if(turn==guestTalk::Goes_on){if(guestTalk::s.fresh || clocked(guestTalk::s.live && guestTalk::s.rows.empty()))guestTalk::draw();return;}
         if(turn==guestTalk::Types){
             const bool sim=simulated;
             input={};input.enabled=true;simulated=sim;
@@ -450,8 +479,10 @@ void tick(uint8_t* lara){
         return;
     }
     if(there && input.mode==Talk){
-        if(!cityTalk::still(lara) || cityTalk::parted(lara)){cityTalk::clear();close();return;}         // he has gone, or she was carried off
-        const auto turn=input.cancel?cityTalk::Leaves:cityTalk::step(input.pick,input.move,input.apply);
+        if(!cityTalk::still(lara)){cityTalk::clear();close();return;}         // he has gone, or she was carried off
+        const bool off=cityTalk::parted(lara);
+        if(off || input.cancel)cityTalk::breaks(off?cityTalk::WalksOff:cityTalk::BreaksOff,cityTalk::speaking());
+        const auto turn=off || input.cancel?cityTalk::Leaves:cityTalk::step(input.pick,input.move,input.apply);
         input.pick=input.move=0;input.apply=false;
         if(turn==cityTalk::Types){
             const bool sim=simulated;
@@ -462,7 +493,7 @@ void tick(uint8_t* lara){
             close();
             if(scene>=0){start_talk(scene,0);return;}
             if(turn==cityTalk::Leaves)cityTalk::part();
-        }else if(cityTalk::talk.fresh)cityTalk::draw();
+        }else if(cityTalk::talk.fresh || clocked(cityTalk::lively.on && cityTalk::talk.rows.empty()))cityTalk::draw();
         return;
     }
     if(!there || input.cancel){close();return;}
@@ -497,12 +528,19 @@ void tick(uint8_t* lara){
         const bool nothing=text.find_first_not_of(L" \t")==std::wstring::npos;
         if(i==cityTalk::target && (!nothing || input.back)){
             rows(false);
+            cityTalk::talk.typed=true;
             if(!nothing)cityTalk::question(text);
             return;
         }
         if(i==guestTalk::target){
             guest_rows();
             const auto turn=nothing?guestTalk::Goes_on:guestTalk::word(text);
+            if(turn!=guestTalk::Goes_on)finish(turn);
+            return;
+        }
+        if(!nothing && guestTalk::neighbour(i,false)){              // from here on it is a talk, with rows
+            guest_rows();
+            const auto turn=guestTalk::word(text);
             if(turn!=guestTalk::Goes_on)finish(turn);
             return;
         }
@@ -530,6 +568,7 @@ void test(const std::string& cmd){
         const auto m=cmd.substr(8);
         // The player's own choices (weather.h): "weather snow", "weather choose clear|rain|snow|auto",
         // "weather hour auto|morning|noon|evening|night".
+        if(m=="fog"){weather::override_mode().store(Mode::Auto);weather::set_mode(weather::Fog);log("town: weather fog");return;}
         if(m=="snow"){weather::override_mode().store(Mode::Auto);weather::set_mode(weather::Snow);log("town: weather snow");return;}
         if(m.compare(0,7,"choose ")==0){
             const auto k=m.substr(7);

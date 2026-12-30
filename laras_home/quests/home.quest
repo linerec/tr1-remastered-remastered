@@ -1,4 +1,7 @@
-; Lara's Home: the desk call, the A37, the Copper Kettle in Kingsmere and Winston's mountain track.
+; Lara's Home: St Bride's and the gallery, the desk call, the A37, the Copper Kettle in Kingsmere and Winston's mountain track.
+; The order of the first game's story here: the bell strikes thirteen -> the lever at St Bride's opens the gallery (hook.quest),
+; the room everything starts from -> she nods off in the study, the telephone -> Kingsmere -> clothes and pistols -> the hill.
+; Company from the town is a wish of Winston's and no condition.
 ; Who comes to Kingsmere on special days, and what they say: kingsmere.quest.
 ;
 ; The track to the caves (the old training ground) starts behind the house's coast and climbs north (toward -z) between
@@ -113,20 +116,50 @@ height = -20224 -18432
 area = 149.05 34.0 151.3 37.94          ; (up to the tower's wall: she comes to 34.098 of it, where its door stands)
 height = -20400 -18400
 
-; Beatrice's call as a film (laras_home/films/telephone.film), straight out of the prologue's white light. Whoever has our films switched
-; off walks to the study's door as before and has the long call below.
-[talk telephone]
+; The very first thing: the church strikes, and does not stop at twelve (hook_model_bell.inl counts from here to thirteen).
+[talk bell_wakes]
 on = auto
-when = prologue, !called
+when = prologue, !called, !museum_seen
 once = yes
 camera = none
+
+[talk bell_note]
+on = auto
+when = prologue, bell_heard, !called, !museum_seen
+once = yes
+camera = none
+do = note St Bride's is striking. The church is down the lane, past the front garden.
+
+; The gallery behind the library, once the lever in the tower has opened it: where every journey of hers begins and ends.
+[zone gallery]
+area = 35 37 44 45.6
+height = -1590 -1030
+
+[talk gallery_first]
+on = enter gallery
+when = prologue, !called, !museum_seen
+once = yes
+captions = yes
+say = lara: Hello, you lot. Sorry about the dust.
+say = lara: All these stands, and hardly a thing on them. I call that an invitation.
+do = set museum_seen
+do = note The lifeboat's line thrower is in the case by the portraits. Then five minutes in the study.
+
+; Beatrice's call as a film (laras_home/films/telephone.film): she has sat down with a book after the climb, and wakes by it. Whoever has our
+; films switched off walks to the study's door as before and has the long call below.
+[talk telephone]
+on = enter desk
+when = prologue, museum_seen, !called, telephone_film
+once = yes
+captions = yes
+say = lara: One chapter. Then a bath.
 do = film study
 do = set called
 do = note Change for town at the east wardrobe in this room
 
 [talk natla_call]
 on = enter study_exit
-when = prologue, !called
+when = prologue, museum_seen, !called, !telephone_film
 once = yes
 camera = portrait
 ; begin reel natla_call
@@ -473,7 +506,7 @@ do = note Change for town at the east wardrobe in this room
 
 [talk closed_hall]
 on = enter hall_door
-when = prologue, !town_clothes
+when = prologue, called, !town_clothes
 camera = none
 do = note The front door is locked. Check the telephone and the wardrobe upstairs.
 
@@ -557,7 +590,7 @@ do = note Take the car to Kingsmere
 
 [talk work_clothes]
 on = use wardrobe
-when = prologue, !hired
+when = prologue, !briefed
 camera = none
 captions = yes
 prompt = Check the expedition case
@@ -1038,7 +1071,7 @@ do = play weighing_up
 
 [talk weighing_up]
 on = enter kettle
-when = prologue, briefed, !hired
+when = prologue, briefed, !hired, !gate_open
 once = yes
 camera = portrait
 ; begin reel weighing_up
@@ -1186,11 +1219,11 @@ cut = 16 0 4032 world 20.3772 1719 559.804074 19.878704 1710.32 560.414506 to 20
 cut = 16 4032 1568 world 19.659972 1610.5 561.215088 19.918448 1719 560.213196 to 19.535393 1176.5 561.656276 20.070779 1666.92 559.608841 lens 1
 say = -: ...
 ; end reel weighing_up
-do = note Hire Callum outside Nell's or Geoffrey at the solicitor's, both a few doors up Kingsway
+do = note Pack for the hill: the dressing-room key is in the pool, the pistols are on the beach. Callum or Geoffrey, up Kingsway, might come along.
 
 [talk hire_callum]
 on = talk punk
-when = prologue, briefed, !hired
+when = prologue, briefed, !hired, !gate_open
 prompt = Offer Callum the job
 camera = auto
 performance = hire_callum
@@ -1251,7 +1284,7 @@ do = note Find the dressing-room key in the pool. Pack expedition clothes and th
 
 [talk hire_geoffrey]
 on = talk porter
-when = prologue, briefed, !hired
+when = prologue, briefed, !hired, !gate_open
 prompt = Offer Geoffrey the job
 camera = auto
 performance = hire_geoffrey
@@ -1301,10 +1334,26 @@ do = set hired_geoffrey
 do = set hired
 do = note Find the dressing-room key in the pool. Pack expedition clothes and the pistols from the beach.
 
+[talk gate_bell]
+on = enter gate
+npc = winston
+when = prologue, !called, !museum_seen
+camera = auto
+say = winston: The hill has waited this long, Madam. St Bride's has struck thirteen, and the verger is not a patient woman.
+do = note See who is at the bell: St Bride's, down the lane from the front garden
+
+[talk gate_rest]
+on = enter gate
+npc = winston
+when = prologue, museum_seen, !called
+camera = auto
+say = winston: You have been up a church tower before breakfast, Madam. Do sit down for five minutes. The hill will still be there.
+do = note Rest in the study for five minutes
+
 [talk no_brief]
 on = enter gate
 npc = winston
-when = prologue, !briefed
+when = prologue, called, !briefed
 camera = auto
 say = winston: A telephone call is hardly a full itinerary, Madam. Shall we hear the lady out?
 say = winston: Your great-aunt's Eldermere is in the coach house. I have had it polished, so it is bound to rain.
@@ -1313,15 +1362,17 @@ do = note Meet Natla's contact at the Copper Kettle in Kingsmere: the A37 over t
 [talk need_company]
 on = enter gate
 npc = winston
-when = prologue, briefed, !hired
+when = prologue, briefed, !hired, !dressed
+once = yes
 camera = auto
 say = winston: Somebody must go with you, Madam. I had hoped to hear of your adventures from a source other than the coroner.
-do = note Ask Callum outside Nell's or Geoffrey at the solicitor's, both on Kingsway in Kingsmere
+say = winston: Callum outside Nell's, or Geoffrey at the solicitor's. I only mention it, Madam. I have given up insisting.
+do = note Change at the east wardrobe by the library. The key is at the bottom of the pool. Callum or Geoffrey on Kingsway would come along.
 
 [talk gate_first_trip]
 on = enter gate
 npc = winston
-when = prologue, hired, !dressed
+when = prologue, briefed, !dressed
 camera = auto
 say = winston: Kingsmere may approve of those clothes, Madam. I doubt the hill will. It has its own weather.
 say = lara: I was going to change on the way.
@@ -1331,7 +1382,7 @@ do = note Change at the east wardrobe by the library. The key is at the bottom o
 [talk gate_kit]
 on = enter gate
 npc = winston
-when = prologue, hired, dressed, !has pistols
+when = prologue, briefed, dressed, !has pistols
 camera = auto
 say = winston: Much better, Madam. There is still the small matter of what you left on the beach.
 do = note Recover the pistols left on the beach
@@ -1339,7 +1390,7 @@ do = note Recover the pistols left on the beach
 [talk departure]
 on = enter gate
 npc = winston
-when = prologue, contract, dressed, has pistols, !gate_open
+when = prologue, contract, hired, dressed, has pistols, !gate_open
 camera = over_npc
 say = winston: A companion, proper kit and both pistols. You seem determined to deprive me of my excuses, Madam.
 say = lara: Will you have tea ready when I get back?
@@ -1348,15 +1399,45 @@ do = set gate_open
 do = walk winston 150.4 64.3 90
 do = note Climb to the snowy forecourt. Enter the carved cave.
 
+[talk departure_alone]
+on = enter gate
+npc = winston
+when = prologue, contract, !hired, dressed, has pistols, !gate_open
+camera = over_npc
+say = winston: Proper kit, both pistols, and nobody to carry the cases. I shall not ask you to think again, Madam. I have only so many afternoons.
+say = lara: Will you have tea ready when I get back?
+say = winston: I shall lay for two. Do try to make the second cup necessary.
+do = set gate_open
+do = walk winston 150.4 64.3 90
+do = note Climb to the snowy forecourt. Enter the carved cave.
+
+; Peru is one journey: behind the last of its four stages she comes down the hill again (stages.cpp, home_first).
+[talk peru_home]
+on = enter gate
+npc = winston
+when = prologue, finished peru, !finished greece
+once = yes
+camera = over_npc
+say = winston: Welcome home, Madam. There is a bullet hole in your rucksack.
+say = lara: Miss Natla's man. He missed everything else.
+say = winston: Her payment came on Tuesday. I took the liberty of banking it before I knew she meant to have you shot.
+say = lara: Winston, you're a treasure.
+say = winston: So I have often been told, Madam. Usually just before somebody shuts me in the freezer.
+say = lara: There are more pieces, and she has sent another man for the next. Where does one sail from these days?
+say = winston: Night Star Ferries, Madam, in Kingsmere. I hear the sea has stopped looking at the captain.
+do = pay 250
+do = record peru
+
 [talk flight]
 on = enter peru_door
 when = campaign, gate_open
 camera = none
 do = chapter caves
 
+; // DAGGER door, the legacy pack and shortcut keep the former gate
 [talk wall_closed]
 on = enter china
-when = campaign, !tr1_complete
+when = campaign, !tr1_complete, !door_story
 camera = none
 captions = yes
 say = lara: Great Wall. Still under construction. Apparently they intend to do it one brick at a time.
@@ -1364,7 +1445,7 @@ do = note Finish TR1 to open the Great Wall. The carved cave leads to the first 
 
 [talk wall_crossing]
 on = use china
-when = tr1_complete
+when = tr1_complete, !door_story
 prompt = Begin Tomb Raider II · The Great Wall
 camera = none
 do = chapter wall
@@ -1567,7 +1648,7 @@ do = play wardrobe_change
 
 [talk expedition_case]
 on = use wardrobe
-when = prologue, hired, has key1, !dressed
+when = prologue, briefed, has key1, !dressed
 camera = none
 captions = yes
 at_once = yes
@@ -1582,7 +1663,7 @@ height = 1800 6400
 
 [talk key_found]
 on = enter pool
-when = prologue, hired, has key1, !dressed, is swimming
+when = prologue, briefed, has key1, !dressed, is swimming
 once = yes
 captions = yes
 at_once = yes
@@ -1591,7 +1672,7 @@ do = play key_to_the_door
 
 [talk key_to_the_door]
 on = use wardrobe
-when = prologue, hired, has key1, !dressed, is swimming
+when = prologue, briefed, has key1, !dressed, is swimming
 camera = none
 prompt = Unlock the dressing room
 do = wait 1100
@@ -1605,7 +1686,7 @@ do = fade in 500 on
 ; In the story's own way she does not have to come all the way down again: when she has changed, three cuts take her out.
 [talk expedition_out]
 on = use wardrobe
-when = prologue, hired, has key1, !dressed
+when = prologue, briefed, has key1, !dressed
 camera = none
 prompt = Unlock the dressing room
 do = walk lara 44.35 48.5 90
@@ -1627,7 +1708,7 @@ do = fade in 500 on
 ; (If it was ever broken off, the wardrobe takes her out.)
 [talk leave_dressed]
 on = use wardrobe
-when = prologue, hired, dressed
+when = prologue, briefed, dressed
 once = yes
 prompt = To the front door
 camera = portrait
@@ -1791,7 +1872,7 @@ do = set said_dressed
 
 [talk expedition_find]
 on = auto
-when = prologue, hired, has pistols, !said_pistols
+when = prologue, briefed, has pistols, !said_pistols
 camera = none
 captions = yes
 say = lara: Oh, good. Winston can stop combing the beach. Literally.
@@ -2009,11 +2090,19 @@ area = 60 33 76 50
 
 [talk first_bell]
 on = enter forecourt
+when = !seen bell_wakes
 once = yes
 do = sound bell
 do = look 113 82.5 -17000 3.5
 
 ; Winston / F6
+
+; On the first morning the bell is striking already: only the look over the wall.
+[talk first_look]
+on = enter forecourt
+when = seen bell_wakes, !museum_seen
+once = yes
+do = look 113 82.5 -17000 3.5
 
 [memory dressing_key]
 npc = winston
@@ -2059,6 +2148,10 @@ aside = I rather hope you keep me employed.
 npc = winston
 type = prepare
 match = mountain|track|gate|go up|climb|block|pass|ready|outfit|clothes|pistols|gear|wolves|boots|let me|hire|phone|natla|cafe|kettle|a37
+phase = bell
+when = prologue, !called, !museum_seen
+say = Thirteen strokes, Madam. St Bride's is down the lane. The hill can wait for its turn.
+detail = Your gallery's lever is up that tower, Madam. So, I fear, is whoever is pulling it.
 phase = phone
 when = prologue, !called
 say = The telephone in your room, Madam. Would you be so kind as to answer it?
@@ -2072,7 +2165,7 @@ when = prologue, town_clothes, !briefed
 say = You're to meet at the Copper Kettle in Kingsmere, Madam. The A37 will take you there.
 detail = Over the ridge on the A37, Madam. The cafe is at the first big crossing, on the left.
 phase = companion
-when = prologue, briefed, !hired
+when = prologue, briefed, !hired, !dressed, !has key1
 say = Hire Callum or Geoffrey, Madam. Both are to be found on Kingsway. One will do.
 detail = Callum stands outside Nell's, Madam, Geoffrey at the solicitor's. Somebody should know.
 phase = complete

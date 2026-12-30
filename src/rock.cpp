@@ -24,13 +24,34 @@
 // Settings: the Graphics panel (Customize, the Graphics row, Enter; or [rock] key) and the World panel it opens change
 // them live while the game waits behind them, and save them to [rock] in trr.ini when Graphics closes. The look's ten values match the browser tuning
 // sample; presets: custom (trr.ini), default, rough cliffs, subtle, near original.
+#include "tide_bay.h" // JOY tide
+#include "museum_play.h"
+#include "plane.h" // JOY strip
+#include "strip_mesh.h" // JOY strip
+#include "torch.h"
+#include <memory>
+#include <thread>
 #include "home_tone.h"
 #include "screen_film.h"
+#include "sea_show.h"
+#include "rescue.h" // JOY rescue
 #include "common.h"
+#include "beacon.h" // JOY beacon
 #include "film_menu.h"
 #include "engine.h"
+#include "gaze.h"
+#include "strip_share.h" // JOY strip
+#include "hook.h"
+#include "hook_draw.h"
 #include "junctions.h"
 #include "testctl.h"
+#include "froth.h"
+#include "surf.h"
+#include "sea_glow.h"
+#include "whale.h"
+#include "surf_shaders.h"
+#include <fstream>
+#include <sstream>
 #include "room_visibility.h"
 #include "model.h"
 #include "relief.h"
@@ -38,10 +59,19 @@
 #include "rock_tex2.h"
 #include "sha256.h"
 #include "swap_pick.h"
+#include "overlap.h"
 #include "stage_images.h"
 #include "stages.h"
 #include "wide_tex.h"
 #include "home_props.h"
+#include "air_law.h"
+#include "hook_kept.h"
+#include "keys.h" // railway signal
+#include "hook_model.h"
+#include "dagger_door.h" // DAGGER door
+#include "lamp_picture.h"
+#include "own_things.h" // JOY torch
+#include "lamp_kept.h"
 #include "house_doors.h"
 #include "grip.h"
 #include "home_daylight.h"
@@ -52,10 +82,19 @@
 #include "home_weather.h"
 #include "sky_atmo.h"
 #include "sky_events.h"
+#include "sky_moon.h"
+#include "clouds.h"
+#include "clouds_sky.h"
 #include "home_sky_glsl.h"
 #include "ocean_spec.h"
 #include "home_ocean_glsl.h"
 #include "weather.h"
+#include "litter.h" // JOY leaves
+#include "airborne.h"
+#include "mist.h" // JOY mist
+#include "murk.h"
+#include "swash.h"
+#include "air_law.h"
 #include "year.h"
 #include "city_fame.h"
 #include "year_post.h"
@@ -68,6 +107,14 @@
 #include "menu_words.h"
 #include "editor.h"
 #include "city_gl.h"
+#include "boat_water.h" // JOY boat
+#include "boat.h"
+#include "ropeway.h" // JOY rope
+#include "nights.h" // JOY night
+#include "city_sea_cues.h"
+#include "city_far.h"
+#include "city_fog_over.h"
+#include "city_actor.h"
 #include "card_clock.h"
 #include "mem_note.h"
 #include "shortage.h"
@@ -75,6 +122,7 @@
 #include "city_rooms.h"
 #include "city_nods.h"
 #include "city_game.h"
+#include "city_climb.h"
 #include "film_home.h"
 #include "home_gate.h"
 #include "film_play.h"
@@ -82,6 +130,10 @@
 #include "film_stage.h"
 #include "machines.h"
 #include "city_mind_play.h"
+#include "city_outcry.h"
+#include "city_hum.h"
+#include "feelsound.h" // JOY sound
+#include "city_body.h" // BODY
 #include "city_people.h"
 #include "city_sound.h"
 #include "year_show.h"
@@ -550,7 +602,7 @@ const Atmos kAtmos[] = {
     // coastland.py SLY) at 5120; outdoors the hills, the country and the coast seen far off through a light haze; in
     // the house and the church next to none of it, and fainter shafts (they lay like fog over dark beams and paintings)
     {{0.78f, 0.76f, 0.72f}, 0.25f, 0.0f, 0.0f, 1.0f, SP_DUST, 0.5f, 1.0f, {1.00f, 0.93f, 0.80f}, false, 0.0f, 5120.0f,
-     160.0f, 0.8f, 0.7f},
+     460.0f, 0.8f, 0.7f},
     // 1 Caves: the cold
     {{0.52f, 0.66f, 0.88f}, 1.0f, 1.0f, 1.0f, 1.0f, SP_ICE, 1.0f, 0.8f, {0.86f, 0.93f, 1.00f}, true, 0.0f},
     // 2 City of Vilcabamba: cool mountain air, a light mist over the ponds
@@ -1109,7 +1161,9 @@ const char* const kShadowDecl = "uniform sampler2DArrayShadow sShadow;\nuniform 
 // her while she moved: the fog seemed to churn whenever she ran.) Her shots do, a little and briefly: each bullet
 // drags the air along its line and warms it, each muzzle's hot gas carries a puff of powder smoke forward that dries
 // the mist it takes in and rises (rk_shot).
-const char* const kFog = R"GLSL(
+const char* const kFog =
+#include "torch_beam.inl" // JOY torch
+R"GLSL(
 uniform vec4 uFogA;   // x haze, y ground mist, z wisps, w on
 uniform vec4 uFogB;   // rgb the fog's colour, w how much the air's light shows in it
 uniform vec4 uFogC;   // x seconds, y z how far the gusts carried the two copies (s at full strength), w the reach
@@ -1343,7 +1397,9 @@ vec4 rk_fog_apply(vec4 d, vec4 f, int mode) {
 // volume (below) looked up at the pixel's place on the screen and its distance from the eye, one filtered lookup per
 // pixel, so the fog and the light shafts are the same smooth field on every surface, whatever its triangles. Beyond the
 // volume's far end the haze goes on alone, worked out here.
-const char* const kFroxUse = R"GLSL(
+const char* const kFroxUse =
+#include "torch_beam.inl" // JOY torch
+R"GLSL(
 uniform vec4 uFogA;          // x haze, w on
 uniform vec4 uFogB;          // rgb the fog's colour, w how much the air's light shows in it
 uniform vec4 uFogN;          // w how the draw blends (rk_fog_apply)
@@ -1352,8 +1408,16 @@ uniform vec4 uFroxO;         // the viewport it was made for: x y its corner, z 
 uniform vec4 uFroxD;         // x its near end, y log(far / near), z slices, w 1 when it is there
 uniform vec4 uFlashP;        // chest flashlight: xyz world pos, w power (0 off .. 1 full)
 uniform vec4 uFlashD;        // chest flashlight: xyz unit beam direction, w ray hit distance (<0: pos valid, light off)
+uniform vec4 uGuard[2];
+)GLSL"
+#include "lamp_light.inl"
+R"GLSL(
 vec3 rk_flash_obj(vec3 wp) {
     vec3 res = vec3(0.0);
+    if(uGuard[0].w>0.){
+        vec3 face=cross(dFdx(wp),dFdy(wp));
+        res=guard_light(wp,face*inversesqrt(max(dot(face,face),1e-12)),uGuard[0],uGuard[1])*.65;
+    }
     vec3 to_p = wp - uFlashP.xyz;
     float d = length(to_p);
     // Soft character fill around Lara so she stays readable instead of a dark backlit silhouette. The same with the
@@ -1365,24 +1429,25 @@ vec3 rk_flash_obj(vec3 wp) {
             res += vec3(0.98, 0.96, 0.92) * fill;
         }
     }
-    if (uFlashP.w <= 0.001 || d < 55.0 || d > 5400.0) return res;
+    if (uFlashP.w <= 0.001 || d < 55.0 || d > (uHalogen!=0 ? 19530. : 4340.)) return res;
     float ca = dot(to_p / d, uFlashD.xyz);
     if (ca < 0.56) return res;
     // Broad, even cave-exploring beam (gentle center lift, no harsh overexposed hotspot)
     float beam = smoothstep(0.56, 0.89, ca) * 0.62 + smoothstep(0.84, 0.985, ca) * 0.22;
     float eff_d = max(d, 360.0);
-    float att = (1.0 / (1.0 + (eff_d * 0.00046) * (eff_d * 0.00046))) * (1.0 - smoothstep(3200.0, 5400.0, d));
+    float att = (1.0 / (1.0 + (eff_d * 0.00046) * (eff_d * 0.00046))) * (1.0 - smoothstep(3200.0, 4340.0, d));
     float nf = smoothstep(65.0, 165.0, d);
-    float occ = 1.0 - smoothstep(uFlashD.w + 350.0, uFlashD.w + 1350.0, d);
+    float occ = 1.0 - smoothstep(uFlashD.w + 96., uFlashD.w + 224., d);
     vec3 col = mix(vec3(1.00, 0.93, 0.82), vec3(1.03, 0.99, 0.92), smoothstep(0.76, 0.95, ca));
     vec3 fl = col * (beam * att * nf * occ * uFlashP.w * 1.15);
+    fl += vec3(1.,.75,.46)*(2.4*torch_hot(ca,d/434.)*nf*occ*uFlashP.w); // JOY torch
     return res + fl / (vec3(1.0) + fl * 0.45);
 }
 vec3 rk_flash_surf(vec3 wp, vec3 n, vec3 fn, vec3 cur_light) {
     if (uFlashP.w <= 0.001) return vec3(0.0);
     vec3 to_p = wp - uFlashP.xyz;
     float d = length(to_p);
-    if (d > 5600.0) return vec3(0.0);
+    if (d > (uHalogen!=0 ? 19530. : 4340.)) return vec3(0.0);
     vec3 v = to_p / max(d, 1.0);
     float ca = dot(v, uFlashD.xyz);
     if (ca < 0.54) return vec3(0.0);
@@ -1390,13 +1455,14 @@ vec3 rk_flash_surf(vec3 wp, vec3 n, vec3 fn, vec3 cur_light) {
     float beam = smoothstep(0.54, 0.88, ca) * 0.66 + smoothstep(0.83, 0.985, ca) * 0.22
                + exp(-pow((ca - 0.72) * 14.0, 2.0)) * 0.04;
     float eff_d = max(d, 380.0);
-    float att = (1.0 / (1.0 + (eff_d * 0.00045) * (eff_d * 0.00045))) * (1.0 - smoothstep(3200.0, 5600.0, d));
-    float occ = 1.0 - smoothstep(uFlashD.w + 350.0, uFlashD.w + 1350.0, d);
+    float att = (1.0 / (1.0 + (eff_d * 0.00045) * (eff_d * 0.00045))) * (1.0 - smoothstep(3200.0, 4340.0, d));
+    float occ = 1.0 - smoothstep(uFlashD.w + 96., uFlashD.w + 224., d);
     float ndl = max(dot(n, -v), 0.0);
     float fndl = smoothstep(-0.14, 0.26, dot(fn, -v));
     float lit = (ndl * 0.82 + 0.18 * fndl) * fndl;
     vec3 col = mix(vec3(1.00, 0.92, 0.80), vec3(1.03, 0.99, 0.92), smoothstep(0.75, 0.95, ca));
     vec3 fl = col * (beam * att * occ * lit * uFlashP.w * 1.25);
+    fl += vec3(1.,.75,.46)*(3.8*torch_hot(ca,d/434.)*lit*occ*uFlashP.w); // JOY torch
     return fl / (vec3(1.0) + max(cur_light, vec3(0.0)) * 0.55 + fl * 0.40);
 }
 vec4 rk_air(vec3 rel) {
@@ -1505,7 +1571,7 @@ vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
     if (uFlashP.w > 0.001) {
         vec3 fp = p - uFlashP.xyz;
         float fd = length(fp);
-        float fmax = min(uFlashD.w + 260.0, 4000.0);
+        float fmax = min(uFlashD.w + 200., uHalogen!=0 ? 19530. : 4340.);
         if (fd > 24.0 && fd < fmax) {
             float ca = dot(fp / fd, uFlashD.xyz);
             if (ca > 0.64) {
@@ -1513,8 +1579,8 @@ vec4 rk_frox_at(vec3 dir, vec3 cam, float d, float w) {
                 float att = (1.0 / (1.0 + (fd * 0.00095) * (fd * 0.00095))) * (1.0 - smoothstep(fmax * 0.55, fmax, fd));
                 float nf = smoothstep(45.0, 170.0, fd);
                 float phase = 0.72 + 0.45 * (1.0 - abs(dot(dir, uFlashD.xyz)) * 0.5);
-                float scatter = (sig * 0.72 + 0.00018) * cone * att * nf * phase * uFlashP.w;
-                L += vec3(1.00, 0.95, 0.86) * (scatter * 0.92);
+                float scatter = (sig * 0.72 + 0.00018) * (cone * att + .18*torch_hot(ca,fd/434.)) * nf * phase * uFlashP.w;
+                L += mix(vec3(1.,.95,.86),vec3(1.,.75,.46),float(uHalogen)) * (scatter * 0.92);
             }
         }
     }
@@ -1766,15 +1832,21 @@ uniform mat4 uIP;
 uniform vec4 uRes;     // xy one pixel (uv)
 uniform vec4 uHaze;    // x 1 on, y the fog distance, z the sky picture's mip level, w the sea's surface (world y; 0 none)
 uniform vec4 uHazeE;   // xy where the drawn world's edge fades out, z the fog's falloff power, w the air colour's mip level
-uniform vec4 uHazeC;   // rgb the game's fog colour (linear)
+uniform vec4 uHazeC;   // rgb the game's fog colour (linear), w how far one sees by the town's own shaders (less than 0: she is not in it, and only the country beyond it goes by that)
 uniform vec4 uHazeV[4];   // the game's view (rows: xyz the axes, w the eye's place)
+uniform vec4 uHazeT;      // x how far the town is drawn (0: it is not)
 uniform vec4 uHazeI;   // x how much the eye is indoors (0: uHaze and uHazeE are the fog as it is; then the shaders' fog
                        // reaches further or not at all, and here are the real ones:) y the fog distance, zw the edge
+uniform sampler2D uFogLight;   // the town's fog as a body of air (city_fog_shaders.h): its light, what comes through it; and how far off that was seen
+uniform sampler2D uFogFar;
+uniform float uFogOn;
 uniform sampler3D uAir;   // the rooms' air: 0 the rock, 0.63 indoors, 1 outdoors (1024 x 128 x 1024 units a texel)
 uniform vec4 uAirO;    // its corner (world)
 uniform vec4 uAirN;    // its texels
+uniform vec4 uThin;    // the law of the air round the town (air_law.h)
 in vec2 vUV;
 out vec4 fragColor;
+)GLSL" AIR_LAW R"GLSL(
 // How much of the look along w (world, unit) up to d is still inside the building the eye is in: up to the first air
 // that is outdoors. (A wall's own texels, a window's frame, count as inside; the last bit before the surface does not
 // count: a wall between a room and the open has no thickness.)
@@ -1800,6 +1872,7 @@ float rk_in_len(vec3 w, float d) {
     }
     return b;
 }
+)GLSL" CITY_FOG_OVER R"GLSL(
 float rk_l(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float rk_vd_d(vec2 uv, float d) {
     vec4 v = uIP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
@@ -1807,6 +1880,12 @@ float rk_vd_d(vec2 uv, float d) {
 }
 vec3 rk_dec(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
 vec3 rk_enc(vec3 l) { return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), l)); }
+vec3 rk_fogged(vec3 c, float d) {
+    if (uFogOn < 0.5) return c;
+    vec4 f = fog_over(vUV, d);
+    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+    return rk_enc(max(rk_dec(c) * f.a + f.rgb, vec3(0.0))) + grain * (1.0 - f.a) / 220.0;      // (wide even fields: no steps in them)
+}
 void main() {
     vec3 c0 = textureLod(uCol, vUV, 0.0).rgb;
     float d0 = textureLod(uDep, vUV, 0.0).r;
@@ -1821,8 +1900,10 @@ void main() {
         if (uAtm[0].x > .5) {   // (the sky by the hour and the weather: home_sky_glsl.h)
             float det = uHaze.x > .5 && uHaze.z > 0. ? rk_atm_detail(rk_dec(c0), textureLod(uSky, vUV, uHazeE.w - 2.).rgb) : 1.;
             c0 = rk_atm_sky(c0, ray, det);
+            if (uHazeI.x < .5) c0 = rk_enc(rk_beam_on(rk_dec(c0), rk_beams(vec3(ray.x, -ray.y, ray.z), 60000.).rgb));
         } else
             c0 = rk_enc(max(vec3(0.),rk_clouds(rk_dec(c0),ray) + rk_stars(ray)));
+        c0 = rk_fogged(c0, 2e7);
         c0 = rk_snowfall(c0,d0);
     c0 = rk_weather(c0,d0);
         fragColor = vec4(c0, rk_l(c0));
@@ -1837,8 +1918,26 @@ void main() {
         // the sea drawn to the horizon (home_ocean.inl), and what lies at its level: its own haze, thinner past the
         // drawn world's reach, and no edge there to fade into the sky's picture
         o = uOcean.x > 0.5 ? smoothstep(uOcean.y - 2200.0, uOcean.y - 1300.0, wy) : 0.0;
-        float a = mix(exp(-pow(d / uHaze.y, uHazeE.z)), rk_ocean_a(d, uHaze.y, uHazeE.z), o);
-        float e = mix(uHazeE.y > uHazeE.x ? 1.0 - smoothstep(uHazeE.x, uHazeE.y, d) : 1.0, 1.0, o);
+        // In the town its shaders have laid their own haze over the picture (city_shaders.h, finish): exactly that much of the fog's colour is changed
+        // for the air's. By the shorter distance of the country it was more than there is, and roofs a street away stood in milk.
+        // It ends where the town's own reach does, too: by the country's, which is a quarter of that, the sky was laid over every tower
+        // further off than it, and they stood there like glass.
+        vec2 plot = vec2(uHazeV[0].w + v.x * uHazeV[0].x + v.y * uHazeV[1].x + v.z * uHazeV[2].x,
+                         uHazeV[2].w + v.x * uHazeV[0].z + v.y * uHazeV[1].z + v.z * uHazeV[2].z) / 1024.0 - vec2(-180.0, 488.0);
+        // (from the quays' level: the town's own square, and the hill's behind it, which is as long and twice as wide)
+        bool town = uHazeT.x > 0.0 && plot.x > 0.0 && plot.y > 0.0 && plot.y < 1024.0 && plot.x < (plot.y < 512.0 ? 512.0 : 1024.0);
+        if (o > 0.0 && plot.y > -40.0 && plot.y < 330.0 && plot.x > 0.0) {      // the town's bay: only what really lies on the water of this hour (not the pier's legs, nor the sands)
+            float k_ = clamp(max((plot.y - 112.0) / 46.0, (-34.0 - plot.y) / 46.0), 0.0, 1.0), high_ = uOcean.y - 434.0 * uHazeT.z * (1.0 - k_ * k_ * (3.0 - 2.0 * k_));
+            o = smoothstep(high_ - mix(440.0, 2200.0, uHazeT.w), high_ - mix(190.0, 1300.0, uHazeT.w), wy);
+        }
+        float clear = uHazeC.w > 1.0 ? uHazeC.w : uHaze.y;
+        float a = town ? air_left(air_way(d, 10240.0 - wy - uHazeV[1].w, uThin), uThin) : exp(-pow(d / clear, uHazeE.z));
+        // Home's country from here (wide_air)
+        float wide = !town && plot.x > 0.0 && plot.x < 512.0 && plot.y <= 0.0 && plot.y > -640.0 ? uHazeT.y : 0.0;
+        a = mix(a, air_left(air_way(d, 10240.0 - wy - uHazeV[1].w, uThin), uThin), wide);
+        a = mix(a, rk_ocean_a(d, uHaze.y, uHazeE.z), o);
+        vec2 end_ = town ? vec2(.86, .98) * uHazeT.x : uHazeE.xy;
+        float e = mix(end_.y > end_.x ? 1.0 - smoothstep(end_.x, end_.y, d) : 1.0, 1.0, max(o, wide));
         float ga = 1.0 - a, ge = a * (1.0 - e);
         // the eye indoors: what the shaders left out (or put in, on the way through a door) changed for the fog of the
         // stretch outdoors (c0 = the surface x av + the fog's colour x (1 - av))
@@ -1848,20 +1947,43 @@ void main() {
                           dot(v.xyz, vec3(uHazeV[0].y, uHazeV[1].y, uHazeV[2].y)),
                           dot(v.xyz, vec3(uHazeV[0].z, uHazeV[1].z, uHazeV[2].z))) / max(d, 1.0);
             float dout = max(d - uHazeI.x * rk_in_len(w, d), 0.0);
-            a = mix(exp(-pow(dout / uHazeI.y, uHazeE.z)), rk_ocean_a(dout, uHazeI.y, uHazeE.z), o);
-            e = mix(uHazeI.w > uHazeI.z ? 1.0 - smoothstep(uHazeI.z, uHazeI.w, d) : 1.0, 1.0, o);
+            a = town ? air_left(air_way(dout, 10240.0 - wy - uHazeV[1].w, uThin), uThin) : exp(-pow(dout / uHazeI.y, uHazeE.z));
+            a = mix(a, air_left(air_way(dout, 10240.0 - wy - uHazeV[1].w, uThin), uThin), wide);
+            a = mix(a, rk_ocean_a(dout, uHazeI.y, uHazeE.z), o);
+            if (!town) e = mix(uHazeI.w > uHazeI.z ? 1.0 - smoothstep(uHazeI.z, uHazeI.w, d) : 1.0, 1.0, max(o, wide));
             ga = 1.0 - a;
             ge = a * (1.0 - e);
             c0 = rk_enc(max((rk_dec(c0) - fog * (1.0 - av)) * min(a * e / max(av, 1e-4), 1.0) +
                             fog * (ga + ge), vec3(0.0)));
         }
+        // The country beyond the town (city_far.inl) keeps its own law of the air, which leaves far hills to be seen, and draws its depth
+        // together at the end of the view: the true distance back out of it, then as much of the air's colour as that law has put there.
+        float far_ = d, own = 1.0 - o;                       // how far it truly is; 1 what was painted without knowing of the clouds
+        if (plot.x > 0.0 && plot.x < 1024.0 && plot.y > 512.0 && plot.y < 1024.0) own = 0.0;
+        if (uAtm[9].w > 1.5 && o < 1.0) {
+            vec4 last = uIP * vec4(0.0, 0.0, 1.0, 1.0);
+            float end = .63 * abs(last.z / last.w), seen = max(abs(v.z), 1.0);
+            float real = seen > end ? end * pow(max((end / .63 / seen - 1.0) / .5873, 1e-6), -1.4925) : seen;
+            vec3 w = v.xyz * (real / seen);
+            vec2 at = vec2(uHazeV[0].w + dot(w, vec3(uHazeV[0].x, uHazeV[1].x, uHazeV[2].x)),
+                           uHazeV[2].w + dot(w, vec3(uHazeV[0].z, uHazeV[1].z, uHazeV[2].z))) / 1024.0;
+            vec2 beyond = max(vec2(-180.0, -152.0) - at, at - vec2(332.0, 1000.0)), over = max(vec2(-180.0, 1000.0) - at, at - vec2(844.0, 1512.0));
+            float downs = (1.0 - o) * step(0.0, min(max(beyond.x, beyond.y), max(over.x, over.y)));     // (exactly where its first field begins)
+            float up = uHazeV[1].w + dot(w, vec3(uHazeV[0].y, uHazeV[1].y, uHazeV[2].y));
+            float thick = 1.0 - air_left(air_way(length(w), 10240.0 - up - uHazeV[1].w, uThin), uThin);
+            ga = mix(ga, thick, downs);
+            ge *= 1.0 - downs; own *= 1.0 - downs; far_ = mix(d, length(w), downs);
+        }
         if (ga + ge > 0.002) {
             float sea = uHaze.w != 0.0 ? smoothstep(uHaze.w - 48.0, uHaze.w + 48.0, wy) : 0.0;
-            vec3 air = textureLod(uSky, vUV, uHazeE.w * (1.0 - sea)).rgb;
+            vec3 air = textureLod(uSky, vUV, uHazeE.w * (1.0 - sea)).rgb; vec4 beam = vec4(0.0, 0.0, 0.0, 1.0); float patch_ = 1.0;
             vec3 sky = ge > 0.002 ? textureLod(uSky, vUV, uHaze.z * (1.0 - sea)).rgb : air;
             if (uAtm[0].x > .5) {   // (the photograph as the air is now: the broad colour cheaply, the edge in full)
                 vec3 ray = rk_look(v.xyz);
                 air = rk_atm_haze(air, ray);
+                beam = rk_beams(vec3(ray.x, -ray.y, ray.z), far_ / 434.0) * vec4(vec3(1.0 - uHazeI.x), 1.0);
+                air = mix(min(air, ATM_AMB.rgb * .95), air, beam.w);
+                if (own > 0.0 && uHazeI.x < 0.5) patch_ = mix(1.0, rk_cloud_patch(vec3(plot.x, (5120.0 - wy) / 1024.0, plot.y) * 2.35945, town ? uCloudSet[0].w : 1.0), own * (town ? smoothstep(26000.0, 70000.0, d) : 1.0));
                 if (o > 0.0) air = mix(air, rk_ocean_air(ray), o);   // (the air over the sea: the horizon's)
                 if (ge > 0.002) sky = rk_dec(rk_atm_sky(rk_enc(sky), ray, 1.));
                 else sky = air;
@@ -1870,9 +1992,12 @@ void main() {
                 air = rk_clouds(air,ray);
                 sky = rk_clouds(sky,ray) + (1.-sea)*rk_stars(ray);
             }
-            c0 = rk_enc(max(rk_dec(c0) + ga * (air - fog) + ge * (sky - fog), vec3(0.0)));
+            // The game's fog out first, never below nothing: what was drawn without it (a far house's window frames and gutter)
+            // came out less than black where the night's air is darker than that fog, and stood in the fog as black lines.
+            c0 = rk_enc(rk_beam_on(max(rk_dec(c0) - (ga + ge) * fog, vec3(0.0)) * patch_ + max(ga * air + ge * sky, vec3(0.0)), beam.rgb));
         }
     }
+    if (uFogOn > 0.5) c0 = rk_fogged(c0, d0 >= 0.9999999 ? 2e7 : rk_vd_d(vUV, d0));
     c0 = rk_snowfall(c0,d0);
     c0 = rk_weather(c0,d0);
     // A pixel can only have >= 5 of 8 neighbours closer than z0 - gap if at least 1 of its 4 cardinal neighbours has
@@ -1884,7 +2009,7 @@ void main() {
     int card = int(dW < d0 - 1e-6) + int(dE < d0 - 1e-6) + int(dS < d0 - 1e-6) + int(dN < d0 - 1e-6);
     // (the sea has no cracks: a trough behind a crest is no pinhole, and its neighbours' colours here are still without
     // the haze, the game's black fog)
-    if (card < 1 || o > 0.0) { fragColor = vec4(c0, rk_l(c0)); return; }
+    if (card < 1 || o > 0.0 || uFogOn > 0.5) { fragColor = vec4(c0, rk_l(c0)); return; }
     float z0 = rk_vd_d(vUV, d0), gap = max(32.0, z0 * 0.04);
     vec3 s = vec3(0.0);
     int n = 0;
@@ -2068,6 +2193,7 @@ void main() {
     c *= 1.0 - uPost.w * 0.3 * smoothstep(0.12, 0.75, dot(v, v));
     float n = fract(sin(dot(gl_FragCoord.xy + fract(uPost2.z * 7.13) * 97.0, vec2(12.9898, 78.233))) * 43758.5453);
     c += (n - 0.5) * (0.03 * uPost2.y);
+    if (uGlass.y>0.) c *= 1.-smoothstep(.457,.465,length(v)); // JOY beacon
     fragColor = vec4(c, 1.0);
 }
 )GLSL";
@@ -2333,14 +2459,18 @@ vec3 rk_water_add(vec3 wp, vec3 pos, vec3 n, float lev) {
 // The fog every vertex takes (vFog: how much of the surface is left), in place of the game's exp(-(d / 15000)^2):
 // x the fog distance (units), y and z where the edge of the drawn world fades out (units), w the falloff's power
 // (2 the game's, 1 air). Unset (0): the game's own.
-const char* const kFarFog = R"GLSL(
+// uRkWide: seen from Kingsmere the country in between is under the town's own law of the air (x: twice the eye's height over the sea; y: how much so).
+const char* const kFarFog = AIR_LAW R"GLSL(
 uniform vec4 uRkFar;
+uniform vec4 uRkThin;
+uniform vec4 uRkWide;
 float rk_far_t(vec3 q) {
     float d = length(q);
     float f = uRkFar.x > 0.0 ? uRkFar.x : 15000.0;
     float s = uRkFar.w > 0.0 ? uRkFar.w : 2.0;
     float e = uRkFar.z > uRkFar.y ? 1.0 - smoothstep(uRkFar.y, uRkFar.z, d) : 1.0;
-    return clamp(exp(-pow(d / f, s)) * e, 0.0, 1.0);
+    float left = clamp(exp(-pow(d / f, s)) * e, 0.0, 1.0);
+    return uRkWide.y > 0.0 ? mix(left, air_left(air_way(d, uRkWide.x - q.y, uRkThin), uRkThin), uRkWide.y) : left;
 }
 // (the game's other fog, a straight fade from 12 to 20 blocks: stretched the same way)
 float rk_far_lin(vec3 q) {
@@ -3326,7 +3456,8 @@ constexpr unsigned long long kNever = ~0ull;
 struct Prog {
     home_night::Uniforms home;
     veh_gl::Uniforms veh;
-    GLint speech=-1;
+    GLint speech=-1, thin=-1, wide=-1;
+    GLint joints = -1, origin = -1, lamps = -1;   // rock_actor.inl
     GLuint q = 0;              // 0: none
     bool sync = true;          // copy the game program's uniform values into q before its next use
     unsigned params_gen = 0;   // which g_params_gen q has
@@ -3353,7 +3484,8 @@ struct Prog {
     GLint grass_slot = -1;     // uGrassSlot (zero-GS grass ring slot)
     GLint sight = -1;
     bool sight_ready = false;
-    GLint flash_p = -1, flash_d = -1;   // uFlashP, uFlashD (chest flashlight)
+    GLint guard = -1;
+    GLint flash_p = -1, flash_d = -1, halogen = -1;   // uFlashP, uFlashD (chest flashlight)
     unsigned long long ip_frame = kNever;
     float fog_blend = -1.0f;   // what uFogN.w has: 0 the line's own way, 2 added light, 3 multiplied, 4 added light the game's fog fades too (-1 unknown)
     unsigned long long fog_frame = kNever, snow_frame = kNever;   // the frame its per-frame values are of
@@ -3361,6 +3493,8 @@ struct Prog {
     int turned = 0;            // its shadow map and main light are turned so often a quarter (turn_lights)
 };
 struct Swap {
+    bool skinned = false;
+    std::unique_ptr<Swap> town;
     bool checked = false;
     Prog m;   // the stand-in for the game's program (0: not one of the programs we change, or it failed)
     Prog x;   // room copies: the grass blade draw program (instanced VS+FS when nogs_grass, else GS fallback)
@@ -4389,6 +4523,8 @@ bool inject_fog(std::string& f, const char* rel, bool room = false) {
                 home = "d.xyz = rk_lenses(d.xyz * rk_local_light(vWorldPos,vec3(0.,-1.,0.),false),vWorldPos); ";
             if (!home.empty()) home = "if ((uHomeTime.x > 0. || uShowers.x > 0. || uShowers.w > 0. || uCityGlow.w > .5) && uFogN.w < 1.5) { " + home + "} ";
         }
+        if (room && f.find("in vec3 vWorldPos;") != std::string::npos) // JOY strip: Mill Lea above the turf
+            home += "if(uHomeInfo.x>0. && abs(vWorldPos.x-3584.)<4608. && abs(vWorldPos.z-105472.)<1450. && vWorldPos.y<365.+.063*vWorldPos.x) discard; ";
         // braces: the game's line may be the whole body of an if / else
         const std::string f_of = std::string("rk_air(") + (rel ? rel : "vPos") + ")";
         // The flashlight and the fill round Lara light what the draw covers, not light added on top (uFogN.w 2) or
@@ -5123,6 +5259,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                        "                               * (0.6 + 0.4 * vRock.w));\n"
                        "        }\n"
                        "        vec2 rk_w = rk_wet(rk_wp, normal);\n"
+#include "city_shore_pond.inl"
                        "        if (rk_w.x > 0.0) {\n"
                        "            vec3 rk_l = normalize(uLightPos[0].xyz - pos * uLightPos[0].w);\n"
                        "            float rk_nh = max(dot(normal, normalize(rk_l + normalize(-pos))), 0.0);\n"
@@ -5138,6 +5275,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
                        "        vec3 rk_lux = rk_local_light(rk_wp, normal, false);\n"
                        "        light *= rk_lux; rk_add *= rk_lux;\n"
                        "    }\n"
+                       "    rk_add += guard_light(rk_wp,normal,uGuard[0],uGuard[1])*.48;\n"
                        "    rk_add += rk_flash_surf(rk_wp, normal, normalize(vFaceN), light + rk_add);\n"
                        "    light += rk_add;\n"
                        // the two views ignore the texture's alpha (the snow textures' is near 0: they went black)
@@ -5388,7 +5526,7 @@ bool build(GLuint p, Swap& s, bool cache_only = false) {
 // is, then the point is taken back through the pre-inverted projection to where it lies from the eye (world axes).
 #include "npc_speech_gl.inl"
 
-bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
+bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false, bool town = false) {
     GLuint sh[8] = {};
     GLsizei n = 0;
     g.GetAttachedShaders(p, 8, &n, sh);
@@ -5430,6 +5568,9 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
         return false;   // neither the world nor the water's surface (the HUD, shadow maps, the sky...)
     }
     const int tier = tier_now();
+    if (town) {
+        if (!city::actor::patch(v2,f2)) return false;
+    } else s.skinned = !is_surf && vs.find("uJoints[", vm) != std::string::npos;
     wrap_sight(f2, "rk_fp");
     f2 = with_tier(f2, tier);
     const std::vector<AttribSlot> att = prog_attribs(p);
@@ -5440,7 +5581,7 @@ bool build_fog_copy(GLuint p, Swap& s, bool cache_only = false) {
     if (cache_only && !has_q) return false;
     GLuint q = has_q ? prog_cache_load(key_q) : 0;
     if (cache_only && !q) return false;
-    if (!q && !g_parallel && g_bg_ok && g_src_salt.empty()) {
+    if (!town && !q && !g_parallel && g_bg_ok && g_src_salt.empty()) {
         bg_submit(key_q, {{GL_VERTEX_SHADER, v2, "vertex shader"},
                           {GL_FRAGMENT_SHADER, f2, "pixel shader"}}, &att, p, false);
         s.bg_wait = true;
@@ -5513,10 +5654,14 @@ void fog_locations(GLuint q, Prog& r) {
     r.water_ip = g.GetUniformLocation(q, "uWaterIP");
     r.scene3 = g.GetUniformLocation(q, "uScene3");
     r.speech = g.GetUniformLocation(q, "uSpeech[0]");
+    r.thin = g.GetUniformLocation(q, "uRkThin");
+    r.wide = g.GetUniformLocation(q, "uRkWide");
     const GLint gripUnit=7, grip=g.GetUniformLocation(q,"uGrip");
     if(grip>=0)g.ProgramUniform1iv(q,grip,1,&gripUnit);
     r.grass_slot = g.GetUniformLocation(q, "uGrassSlot");
     r.sight = g.GetUniformLocation(q, "uSightTarget");
+    r.guard = g.GetUniformLocation(q,"uGuard[0]");
+    r.halogen = g.GetUniformLocation(q, "uHalogen"); // JOY torch
     r.flash_p = g.GetUniformLocation(q, "uFlashP");
     r.flash_d = g.GetUniformLocation(q, "uFlashD");
     r.q = q;
@@ -7836,6 +7981,7 @@ bool is_pickup(int obj) {
     }
 }
 int scan_things(Thing* out, int max_n) {
+    if (eng::three()) return 0;
     int n = 0;
     __try {
         uint8_t* rooms = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ROOMS_PTR);
@@ -8046,6 +8192,7 @@ void upload_prints() {
 
 int level_number_now() {
     __try {
+        if (eng::three()) return -1;                  // no third graphics profile
         return tr1::level();                           // (Tomb Raider II's from eng::TWO_LEVELS on)
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return -1;
@@ -8585,6 +8732,7 @@ void add_ripple(float x, float z, float strength) {
 // each, into sec). The number of rooms, 0 when they cannot be read.
 struct RoomSnap { int x, z, sx, sz, water; size_t sec; };
 int snapshot_rooms(RoomSnap* out, int max_rooms, uint8_t* sec, size_t sec_max) {
+    if (eng::three()) return 0;
     __try {
         uint8_t* rooms = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ROOMS_PTR);
         const int n = *reinterpret_cast<int16_t*>(g_base + tr1::RVA_ROOM_COUNT);
@@ -8700,6 +8848,7 @@ void water_build(int level) {
 }
 
 int water_status_now() {
+    if (eng::three()) return 0;
     __try {
         return *reinterpret_cast<const int16_t*>(tr1::lara_info() + tr1::INFO_WATER_STATUS);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -9078,13 +9227,15 @@ void wave_frame() {
     g_wave_o[3] = 1.0f;
 }
 
+lamp::Light g_guard;
+GLint g_halogen = 0; // JOY torch
 float g_flash_p[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 float g_flash_d[4] = {0.0f, 0.0f, 1.0f, 4600.0f};
 
 bool far_eye(float* eye);
-const float* game_fog();        // the game's own colour of it (linear), null: not read yet
 float eye_x();
 float eye_z();
+namespace city_pass { float old_fog(); }   // (city_pass.inl)
 #include "home_sky.inl"
 
 float g_sight_target[4] = {};
@@ -9106,7 +9257,7 @@ void fog_tick() {
     const double now = fog_seconds();
     // Loss of the fog inputs is not a level exit. Keep the last weather
     // through a brief gap, but never carry it into another level.
-    const bool town = rock_mod.on && g_level.number == 0 && g_base;
+    const bool town = rock_mod.on && g_level.number == 0 && !eng::three() && g_base;
     const auto iface = town ? *reinterpret_cast<uint8_t* const*>(g_base+tr1::RVA_IFACE_PTR) : nullptr;
     g_hd_trace.render = iface ? int(iface[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX) : -1;
     g_hd_trace.terrain = at && g_level.misted;
@@ -9142,8 +9293,26 @@ void fog_tick() {
         weather::feed(fc.rain, fc.wet, fc.snow, fc.cover);
         auto& ws = weather::state();
         ws.cloud = fc.cloud; ws.wind = fc.wind; ws.low = fc.low; ws.fret = fc.fret;
-        ws.fog = fc.fog * year::in_fret(fc.fret, eye_x() / 1024.f + 180.f);     // (the city's western side, city::kX)
+        ws.fog = fc.fog; ws.here = year::in_fret(fc.fret, eye_x() / 1024.f + 180.f);     // (the city's western side, city::kX)
+        ws.top = fc.top; ws.creep = fc.creep; ws.warm = fc.warm; ws.damp = fc.damp(); ws.sort = fc.kind;
          ws.from_x = fc.from[0]; ws.from_z = fc.from[1];
+        {   // what the thing in the fog brings with it (sea_show.h), whatever the day or the player has chosen
+            auto it = home && on ? seashow::air() : seashow::Air{};
+            if (home && on) rescue::weather(it,ws); // JOY rescue
+            weather::state().visit = it.on;
+            if (it.on) {
+                // Under it lies what there was before: the day's own weather, or the one the player has chosen, so that neither its first nor its last second is a step.
+                const int chosen = ws.mode.load(std::memory_order_relaxed);
+                const bool day = chosen == weather::kAuto;
+                const float hard = weather::strength(), thick = day ? fc.fog : chosen == weather::Fog ? .35f + .65f * hard : 0.f, by = day ? ws.here.load() : 1.f;
+                const float here = thick * by, own = (std::min)(1.f, it.fog * 3), to = by + (1.f - by) * own;
+                ws.here = to; ws.fog = (std::min)(1.f, (std::max)(here, it.fog) / (std::max)(to, .05f));
+                ws.top = fc.top + ((std::max)(fc.top, 160.f) - fc.top) * own; ws.creep = (std::max)(fc.creep, .3f * own);
+                ws.cloud = (std::max)(day ? fc.cloud : 0.f, it.cloud); ws.wind = (std::max)(fc.wind * (1 - it.hush), it.wind);
+                const float falls = day ? fc.rain : chosen == weather::Rain ? hard : 0.f, flakes = day ? fc.snow : chosen == weather::Snow ? hard : 0.f;
+                weather::feed((std::max)(falls, it.rain), (std::max)(day ? fc.wet : ws.wet.load(), (std::min)(1.f, it.rain * 1.6f)), flakes * (1 - it.cloud), day ? fc.cover : ws.cover.load());
+            }
+        }
         if (home && on) {
             const int selected = choice.sample(weather::mode(), weather::speed()==3, now);
             weather::tick(last > 0 ? static_cast<float>(now - last) : 0.f, selected);
@@ -9151,6 +9320,13 @@ void fog_tick() {
         last = now;
     }
     sun=home ? year::light(ticks) : daylight::Light{};
+    if (const float dark = home && on ? (std::max)(seashow::air().gloom, .94f*rescue::gale.load()) : 0.f; dark > 0) { // JOY rescue
+        // The day goes out of the sky and the lamps burn low before the thing in the fog comes; they waver a little, and take their time to come back.
+        const float waver = .5f + .5f * std::sin(float(fmod(now, 4096.0)) * 1.9f) * std::sin(float(fmod(now, 4096.0)) * .73f + 1.f);
+        sun.lamps *= 1.f - dark * (.42f + .14f * waver);
+        sun.amber *= 1.f - .75f * dark;
+        sun.night += (1.f - sun.night) * .62f * dark;
+    }
     auto& streetLight=home_night::frame;
     streetLight.rain=home ? weather::effective(ticks) : weather::Fall{};
     streetLight.rain.wet*=weather::wet_scale();   // (as drawn: the panel's Wet ground and pools)
@@ -9189,13 +9365,17 @@ void fog_tick() {
     }
     home_sky::tick(home, home ? year::sky_hour(ticks) : 12.f, streetLight.rain.rate, streetLight.snowfall, sun.lamps, streetLight.seconds);
     memcpy(streetLight.atm, home_sky::st.haze, sizeof streetLight.atm);
+    memcpy(streetLight.veil, home_sky::st.veil, sizeof streetLight.veil);
     float eye[3];
     const float* camera=home && far_eye(eye) ? eye : nullptr;
     streetLight.traffic(camera);
     streetLight.select(g_level.home, camera);
     if (on) memcpy(g_fog_rgb, at->rgb, sizeof g_fog_rgb);
     if (streetLight.atm[3] > .5f)   // (the air's colour by the hour and the weather, as the sky's haze: home_sky.inl)
-        for (int i = 0; i < 3; ++i) g_fog_rgb[i] *= 1.f + g_home_share * (streetLight.atm[i] - 1.f);
+        for (int i = 0; i < 3; ++i) {
+            const float in_fog = g_home_share * streetLight.veil[3];      // (and in fog it is the fog's)
+            g_fog_rgb[i] = g_fog_rgb[i] * (1.f + g_home_share * (streetLight.atm[i] - 1.f)) * (1.f - in_fog) + streetLight.veil[i] * in_fog;
+        }
     else if (sun.night > 0.f) {
         const float share = g_level.number == 0 ? g_home_share : 1.f;
         g_fog_rgb[0] *= 1.f + share * (-.942f*sun.night + .18f*sun.amber);
@@ -9205,7 +9385,9 @@ void fog_tick() {
     g_fog_on = on;
     if (on) air_tick();
     FlashlightState fl{};
+    g_guard = ring ? lamp::Light{} : lamp::light(false);
     const bool fl_on = !ring && flashlight_state(&fl);
+    g_halogen = fl_on && account::halogen;
     if (fl_on) {
         g_flash_p[0] = fl.pos[0]; g_flash_p[1] = fl.pos[1]; g_flash_p[2] = fl.pos[2]; g_flash_p[3] = fl.power;
         g_flash_d[0] = fl.dir[0]; g_flash_d[1] = fl.dir[1]; g_flash_d[2] = fl.dir[2]; g_flash_d[3] = fl.range;
@@ -9287,6 +9469,7 @@ void far_indoors(unsigned long long frame) {
     const Level& L = g_level;
     float eye[3];
     const bool town = L.ok && L.number==0;
+    if(town && strip::flying) { g_far_in=0; shelter={}; fresh=true; return; } // JOY strip
     // Sky captures may be skipped indoors. The air grid is still valid for
     // weather and an absent capture is not evidence of an outdoor camera.
     if (!at || at->fog_far <= 0.0f || !g_fog_air ||
@@ -9327,7 +9510,7 @@ void far_indoors(unsigned long long frame) {
 // further may be cut by the engine, whose test is by depth, not distance), the falloff's power. Indoors all of them
 // go out of reach (far_indoors).
 float g_far_reach = 65536.0f;   // (render thread: how far the world is drawn this frame, units)
-namespace city_pass { bool near_(); }   // (city_pass.inl)
+namespace city_pass { bool near_(); float vapour_share(); float old_fog(); float town_clear(unsigned long long now); bool vapour(bool lay, unsigned out[2]); }   // (city_pass.inl)
 float g_ocean_far = 0.0f;       // while the sea is drawn (home_ocean.inl): the camera's far plane, past the horizon
 const float* far_uniform() {
     static float u[4] = {15000.0f, 0.0f, 0.0f, 2.0f};
@@ -9345,7 +9528,7 @@ const float* far_uniform() {
     at_frame = frame;
     at_level = g_level.number;
     const FarVals v = far_vals(g_level.ok ? g_level.number : -1);
-    const float thick = g_level.ok && g_level.number == 0 ? weather::fog() : 0.f;
+    const float thick = g_level.ok && g_level.number == 0 ? city_pass::old_fog() : 0.f;
     g_far_real[0] = v.fog;
     if (thick > .004f) g_far_real[0] = min(v.fog, year::sees(thick) * 434.f / powf(3.f, 1.f / v.shape));     // (what the city's own shaders say: a twentieth is left at that distance)
     g_far_real[0] *= film_home::clear_air();             // a film looks down from over the roofs (film_home.h)
@@ -9359,6 +9542,12 @@ const float* far_uniform() {
     g_far_reach = v.reach;
     return u;
 }
+
+// Lara's Home and its country as one sees them from Kingsmere. At Home the air is the country's, which closes in within a walk; from the town, and
+// from the hill above all, the same fields stood in a white square between the clear roofs and the clear downs. So the nearer the eye
+// is to the town, the more the town's law (air_law.h) holds for them. Every program that draws there and the finish ask here.
+struct WideAir { float thin[4], wide[4]; };
+const WideAir& wide_air();
 
 // The game's perspective projection reaches 64 blocks (far plane 65536): pushed out to the render distance, the same
 // for every program (they share one depth buffer). A projection is known by its bottom row, (0, 0, -1, 0), and the
@@ -9381,9 +9570,10 @@ const GLfloat* far_proj(const GLfloat* v, GLboolean tr, GLfloat* out) {
         lens_frame = frame;
         drive = g_level.ok && g_level.number==0 && veh_rt::active_in_level()
             ? stable::drive_scale().load(std::memory_order_relaxed) : 1.f;
+        if (g_level.ok && g_level.number == 0) drive *= city::climb::projection();
     }
     const float scripted = acting::lens().load();
-    const float zoom = scripted != 1.f ? scripted : drive * machines::hooks().lens.load(std::memory_order_relaxed);
+    const float zoom = scripted != 1.f ? scripted : drive * machines::hooks().lens.load(std::memory_order_relaxed) * hook::link().lens.load();
     if (rock_mod.on) far_uniform();
     float f = rock_mod.on && g_far_reach * 1.02f > 65536.0f ? g_far_reach * 1.02f : 65536.0f;
     if (rock_mod.on && g_ocean_far > f && g_level.number == 0) f = g_ocean_far;
@@ -9405,7 +9595,7 @@ void far_engine() {
     static int checked = 0;   // 1 the code is the one expected, -1 not (then nothing is touched)
     static int32_t put = 0x40000000;
     // (Tomb Raider II keeps its 64 blocks: it reads its far z, 0x309A10, in other places than the first game does. far_vals)
-    if (!g_base || eng::two()) return;
+    if (!g_base || eng::two() || eng::three()) return;
     uint8_t* ins = g_base + 0x759BA;
     if (!checked) {
         static const uint8_t kMov[10] = {0xC7, 0x05, 0x18, 0x5F, 0x25, 0x00, 0x00, 0x00, 0x00, 0x40};
@@ -9495,7 +9685,10 @@ void set_fog(Prog& s) {
     const float sec = static_cast<float>(fmod(w.t, 20000.0));   // (20000 s: a whole number of 8 s phases)
     auto put = [&](int i, const float* v, int n = 1) { if (s.fog[i] >= 0) g.ProgramUniform4fv(s.q, s.fog[i], n, v); };
     auto unit = [&](int i, GLint u) { if (s.fog[i] >= 0) g.ProgramUniform1iv(s.q, s.fog[i], 1, &u); };
-    const float a[4] = {g_fog.haze * at->haze, g_fog.mist * at->mist, g_fog.wisps * at->wisps, g_fog_on ? 1.0f : 0.0f};
+    // (out in the town the fog is a body of air of its own, laid over everything at the finish: city_fog.inl. The mist over the manor's
+    // floors reached her there and her alone, in the colour of the fog, and her boots went pale.)
+    const float country = 1.0f - (g_level.number == 0 && !images::peeking() ? city_pass::vapour_share() : 0.0f);
+    const float a[4] = {g_fog.haze * at->haze * country, g_fog.mist * at->mist * country, g_fog.wisps * at->wisps * country, g_fog_on ? 1.0f : 0.0f};
     const float b[4] = {g_fog_rgb[0], g_fog_rgb[1], g_fog_rgb[2], g_fog.light * at->light};
     const float c[4] = {sec, static_cast<float>(w.carried[0]), static_cast<float>(w.carried[1]), 2600.0f};
     float shots[kShots * 12];
@@ -9516,6 +9709,11 @@ void set_fog(Prog& s) {
     unit(5, kFogUnit); unit(6, kFogNoiseUnit); unit(13, kWaterUnit); unit(16, kFleshUnit); unit(21, 8);   // (kWaveUnit)
     unit(27, kFroxUnit); put(28, g_frox_o); put(29, g_frox_d);
     put(31, far_uniform());
+    if (s.wide >= 0) {
+        const WideAir& w = wide_air();
+        g.ProgramUniform4fv(s.q, s.wide, 1, w.wide);
+        if (s.thin >= 0) g.ProgramUniform4fv(s.q, s.thin, 1, w.thin);
+    }
     {
         static int of = -1000;
         static float k[4] = {0, 0, 0, 0};
@@ -9530,6 +9728,8 @@ void set_fog(Prog& s) {
         const float off[4] = {};
         g.ProgramUniform4fv(s.q, s.sight, 1, g_sight_frame == frame ? g_sight_target : off);
     }
+    if (s.guard >= 0) g.ProgramUniform4fv(s.q, s.guard, 2, g_guard.at);
+    if (s.halogen >= 0) g.ProgramUniform1iv(s.q, s.halogen, 1, &g_halogen); // JOY torch
     if (s.flash_p >= 0) g.ProgramUniform4fv(s.q, s.flash_p, 1, g_flash_p);
     if (s.flash_d >= 0) g.ProgramUniform4fv(s.q, s.flash_d, 1, g_flash_d);
     if (s.fog[14] >= 0) {
@@ -9706,7 +9906,10 @@ unsigned long long frame_id() {
 void tick() {
     const bool on = rock_mod.on;
     if (on && !g_was_on)
-        for (auto& kv : g_swaps) kv.second.m.sync = kv.second.x.sync = kv.second.g.sync = true;   // the game kept setting its own while off
+        for (auto& kv : g_swaps) {
+            kv.second.m.sync = kv.second.x.sync = kv.second.g.sync = true;   // the game kept setting its own while off
+            if (kv.second.town) kv.second.town->m.sync = true;
+        }
     g_was_on = on;
     unsigned long long now = GetTickCount64();
     if (g_stat_t == 0) g_stat_t = now;
@@ -9789,6 +9992,8 @@ void drop_pending(Swap& s) {
     s.bg_wait = false;
 }
 void drop_swap(Swap& s) {
+    if (s.town) { drop_swap(*s.town); s.town.reset(); }
+    if (g_cur == &s) g_cur = nullptr;
     if (s.m.q) g.DeleteProgram(s.m.q);
     if (s.x.q) g.DeleteProgram(s.x.q);
     if (s.g.q) g.DeleteProgram(s.g.q);
@@ -9852,6 +10057,7 @@ void rebuild_all() {
         // Keep active copies drawing seamlessly while the new tier loads from cache or compiles in the background
         for (auto& kv : g_swaps) {
             Swap& s = kv.second;
+            if (s.town) { drop_swap(*s.town); s.town.reset(); }
             drop_pending(s);
             s.checked = false;
             s.fog_tried = false;
@@ -10115,6 +10321,7 @@ void ahead_finish(GLuint now_bound) {
 }
 
 // ------------------------------------------------------------------------------------------------ hooks
+#include "rock_actor.inl"
 void use_program(GLuint p) {
     CpuSpan span(CP_HOOKS);
     g_game_prog = p;
@@ -10174,18 +10381,24 @@ void use_program(GLuint p) {
             if (ms > 30.0) log("rock: program %u: finishing its copy held the game %.0f ms", p, ms);
         }
         }   // (compiling)
+        if (s.town && !g_fog_on) s.town->m.sync = true;
         if (s.m.q && !s.tess && !g_fog_on) s.m.sync = true;   // the game's own draws while the fog is off: take its values again
         if (s.m.q && (s.tess || g_fog_on)) {
-            g.UseProgram(s.m.q);
-            prog_ready(p, s.m, s.tess);
-            g_cur = &s;
+            Swap& use = s.skinned ? town_actor::choose(p,s) : s;
+            g.UseProgram(use.m.q);
+            prog_ready(p, use.m, use.tess);
+            g_cur = &use;
             ++g_stat_binds;
             return;
         }
     }
     g.UseProgram(p);
 }
+bool g_later_waits = false, g_overlap = false;   // a finished picture has not been handed over yet (overlap.inl)
+void later_peek();
+void later_tell();
 void RK_API hk_use_program(GLuint p) {
+    if (g_later_waits) later_peek();
     if (shortage::spare(shortage::Picture, [p] { use_program(p); })) return;
     g_cur = nullptr;
     g.UseProgram(p);
@@ -10214,19 +10427,26 @@ struct FacePalette {
     float pose[96*4]{};
 };
 static FacePalette facePalette;
+struct ToolRoot {
+    GLuint program=0;
+    unsigned long long frame=kNever;
+    float joint[3]={};
+} toolRoot;
 
 void do_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
     // One marked sway batch per corner. Update both copies through the
     // usual uniform path, even when the player changes graphics presets.
     float signal[4];
     if (n==1 && v && v[1]==-723.f && v[3]==965.f && v[2]>=0 && v[2]<780 &&
-        g_level.number==0 && g_base) {
+        g_level.number==0 && !eng::three() && g_base) {
         const auto timer=*reinterpret_cast<const uint32_t*>(g_base+tr1::RVA_LEVEL_TIMER);
         junctions::installed().store(tr1::rooms(),std::memory_order_relaxed);
         signal[0]=v[0]; signal[1]=v[1]; signal[2]=float(junctions::mask(int(timer%780)+int(v[2])));
         signal[3]=v[3];
         v=signal;
     }
+    if (n==96 && v && g_cur && g_cur->skinned && hook_kept::has())
+        toolRoot={g_game_prog,frame_id(),{v[3],v[7],v[11]}};
     if (n==96 && v && (acting::channel().on.load(std::memory_order_acquire) || grip::tool().load(std::memory_order_relaxed))) {
         facePalette.program=g_game_prog;
         facePalette.location=loc;
@@ -10240,6 +10460,7 @@ void do_uniform4fv(GLint loc, GLsizei n, const GLfloat* v) {
         int l = mapped(m, loc);
         if (l >= 0) g.Uniform4fv(l, n, v);
         if (n > 0 && v) {
+            if (loc >= 0 && loc == m.joints && n >= 3) town_actor::joints(m,v,n);
             for (int i = 0; i < 4; ++i) {
                 if (loc == m.cam_p[i]) {
                     const int cnt = n < (4 - i) ? n : (4 - i);
@@ -10730,6 +10951,22 @@ struct Frox {
     GLuint shadow_tex = 0;
 };
 Frox g_fx;
+const WideAir& wide_air() {
+    static WideAir w = {};
+    static unsigned long long at = ~0ull;
+    const unsigned long long frame = frame_id();
+    if (at == frame && !images::peeking()) return w;
+    w = {};
+    if (images::peeking()) { at = ~0ull; return w; }
+    at = frame;
+    const float clear = g_level.ok && g_level.number == 0 ? std::fabs(city_pass::town_clear(frame)) : 0.f;
+    if (clear <= 1.f) return w;
+    const float t = min(1.f, max(0.f, (g_fx.view[11] / 1024.f - 420.f) / 84.f));
+    air::law(clear, false, w.thin);
+    w.wide[0] = 2.f * (5120.f - g_fx.view[7]);
+    w.wide[1] = t * t * (3.f - 2.f * t) * (1.f - g_far_in);
+    return w;
+}
 // The shafts and the motes in the air hang on one lamp, the one the game gives the shadow. When Lara runs into the next room it
 // takes another, within a picture, and all the air lit up at once (the owner's film of 23 December, 15.33 s). The new lamp's share
 // comes in over half a second instead; a cut of the camera is a cut for the air, too.
@@ -10968,7 +11205,7 @@ void sight_begin(Prog& cur, const GLint* vp, unsigned long long frame) {
     const float dx = g_sight_target[0] - g_fx.view[3], dz = g_sight_target[2] - g_fx.view[11];
     const float d2 = dx*dx + dz*dz;
     if (d2 <= 700.f*700.f || d2 > 8192.f*8192.f) return;
-    if (bike_riding()) {
+    if (!eng::three() && bike_riding()) {
         const float share = float(*reinterpret_cast<const int32_t*>(g_base + tr1::RVA_FRAME_FRAC)) / 256.f;
         const float own = weather::driving_cover(weather::drawn(weather::channel().read(), share), g_fx.view[3], g_fx.view[11]);
         if (own <= 0.f) return;
@@ -11027,7 +11264,7 @@ void froxel_pass(Prog& cur) {
     memcpy(g_cam_proj, proj, sizeof proj);
     memcpy(g_cam_ip, ip, sizeof ip);
     g_cam_frame = frame;
-    if (testctl::camera_samples().load(std::memory_order_relaxed) > 0) {
+    if (!eng::three() && testctl::camera_samples().load(std::memory_order_relaxed) > 0) {
         LARGE_INTEGER q;
         QueryPerformanceCounter(&q);
         log("viewtrace %lld %d %.3f %.3f %.3f %.5f %.5f %.5f %.7f %.7f %.4f %.4f %.4f %.4f", q.QuadPart,
@@ -11070,7 +11307,7 @@ void froxel_pass(Prog& cur) {
         g.GetIntegerv(0x8C1D /*GL_TEXTURE_BINDING_2D_ARRAY*/, &stex);
         if (stex > 0) f.shadow_tex = static_cast<GLuint>(stex);
     }
-    const float D[4] = {kFroxNear, logf(kFroxFar / kFroxNear), static_cast<float>(f.d), 1.0f};
+    const float D[4] = {kFroxNear, logf((g_halogen ? 22000.f : kFroxFar) / kFroxNear), static_cast<float>(f.d), 1.0f};
     // (z w: a cell's width and height 1 unit from the eye, from the projection's scale on x and y)
     const float sx = fabsf(proj[0]), sy = fabsf(proj[5]);
     const float C[4] = {static_cast<float>(f.w), static_cast<float>(f.h), sx > 1e-6f ? 2.0f / (sx * f.w) : 0.0f,
@@ -11357,7 +11594,7 @@ int eye_head_mesh(int16_t obj) {
 }
 
 int eyes_collect(EyeSample tmp[kMaxEyes]) {
-    if (eng::two()) return 0;                            // (whose eyes shine is known by the first game's numbers)
+    if (eng::two() || eng::three()) return 0;                            // (whose eyes shine is known by the first game's numbers)
     __try {
         uint8_t* lara = tr1::lara_item();
         if (lara != g_eyes_level) {
@@ -11570,11 +11807,61 @@ bool eye_build() {
 }
 
 #include "home_props_gl.inl"
+// The nearest skinned palette to Lara supplies the engine key for her equipment.
+struct ToolLight {
+    unsigned long long frame=kNever;
+    float distance=0, pos[4]={}, rgb[4]={};
+    void see(const Prog& m, unsigned long long now) {
+        if ((m.c_mask&0xC7u)!=0xC7u || toolRoot.frame!=now || toolRoot.program!=g_game_prog) return;
+        const auto* it=tr1::lara_item();
+        if (!it) return;
+        const auto* xyz=reinterpret_cast<const int32_t*>(it+tr1::ITEM_POS_X);
+        float d=0;
+        for (int i=0;i<3;++i) {
+            const float a=m.c_view[i*4+3]+toolRoot.joint[i]-float(xyz[i])+(i==1 ? 400.f : 0.f);
+            d+=a*a;
+        }
+        if (d>900*900 || (frame==now && d>=distance)) return;
+        frame=now; distance=d;
+        memcpy(pos,m.c_lpos,sizeof pos); memcpy(rgb,m.c_lcol,sizeof rgb);
+    }
+} toolLight;
+#include "hook_model_pass.inl"
+#include "museum_pass.inl"
+#include "strip_pass.inl" // JOY strip
+#include "lamp_pass.inl"
+#define SURVEY_HOME // DAGGER door
+#include "dagger_door_gl.inl"
+#undef SURVEY_HOME
 void editor_world_pass();   // (editor_gl.inl)
-namespace city_pass { void draw(); }   // (city_pass.inl)
+namespace city_pass { void draw(); bool stands(unsigned long long frame); bool streets(unsigned long long frame); void* gl_proc(const char* name); }   // (city_pass.inl)
+namespace ocean { void behind(); void lens(unsigned long long frame); }     // (home_ocean.inl)
+// The clouds over Home and the town (clouds.h), before anybody reads them: a strip of their sky, their shadows, their beams.
+void clouds_pass() {
+    static unsigned long long done = ~0ull; static int want = 1; static ULONGLONG asked = 0;
+    const unsigned long long frame = frame_id(); if (done == frame || g_cam_frame != frame) return; done = frame;
+    if (const ULONGLONG t = GetTickCount64(); t - asked >= 2000) { asked = t; want = cfg_int(L"weather", L"clouds", 1); }
+    auto& h = home_sky::st;
+    if (!want || !g_level.ok || g_level.number != 0 || images::peeking() || !home_sky::live() || !h.lut || !h.up_now) { clouds::none(); return; }
+    static bool tried = false, fine = false; static std::string why;
+    if (!tried) { tried = true; fine = clouds::open(&city_pass::gl_proc, why); if (!fine) log("clouds: %s", why.c_str()); }
+    if (!fine) return;
+    const auto& time = home_night::frame; const auto& w = weather::state();
+    clouds::Air a = clouds::under(h.now, h.look, h.u, time.cover, time.rain.wet, weather::wind());
+    a.eye[0] = (g_fx.view[3] - city::kX * 1024.f) / 434.f; a.eye[1] = (5120.f - g_fx.view[7]) / 434.f; a.eye[2] = (g_fx.view[11] - city::kZ * 1024.f) / 434.f;
+    a.from[0] = w.from_x; a.from[1] = w.from_z; a.fog = weather::fog(); a.day = home_sky::today(); a.tier = tier_now(); a.lut = h.lut;
+    clouds::turn(a);
+}
 void eyes_pass() {
+    clouds_pass();
     city_pass::draw();
+    ocean::behind();                              // if there was no town to wait for after all
+    gallery_pass::draw();
+    strip_pass::draw(); // JOY strip
     g_props.draw();
+    life_station::draw();
+    guard_case::draw();
+    survey_draw::draw(); // DAGGER door
     filmplay::house_drawn();
     editor_world_pass();
     EyePass& e = g_ep;
@@ -11632,7 +11919,7 @@ void eyes_pass() {
 // after the world (that is the HUD: the world's own blended effects are our air copies), or at the end of the frame.
 // Ambient occlusion from Medium up (8 / 12 / 16 samples), bloom from Low up (3 / 5 levels); the grading, vignette,
 // sharpening and grain on every tier. The frame is copied (colour, depth) first; the passes read the copy.
-struct PostLook { float aa = 1.0f, ao = 1.0f, bloom = 1.0f, grade = 1.0f, vignette = 1.0f, sharpen = 1.0f, grain = 0.5f; };
+struct PostLook { float aa = 1.0f, ao = 1.0f, bloom = 1.0f, grade = 0.6f, vignette = 0.5f, sharpen = 0.6f, grain = 0.3f; };
 PostLook g_post;
 constexpr int kPostUnit = 18;   // 18 colour, 19 depth, 20 occlusion, 21 bloom (ours from 6 up; the game uses the first)
 constexpr GLenum GL_DEPTH_TEST_ = 0x0B71, GL_STENCIL_TEST_ = 0x0B90, GL_CURRENT_PROGRAM_ = 0x8B8D,
@@ -11653,7 +11940,8 @@ struct Post {
     GLint br_col = -1, br_bloom = -1, dn_src = -1, dn_res = -1, up_src = -1, up_res = -1;
     home_night::Uniforms home;
     GLint fx_sight = -1, fx_target = -1, fx_sun = -1;
-    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazev = -1,
+    GLint fx_fog[3] = {-1, -1, -1};
+    GLint fx_col = -1, fx_dep = -1, fx_ip = -1, fx_res = -1, fx_sky = -1, fx_haze = -1, fx_hazec = -1, fx_hazet = -1, fx_thin = -1, fx_hazev = -1,
           fx_hazee = -1, fx_hazei = -1, fx_air = -1, fx_airo = -1, fx_airn = -1, fx_atm = -1, fx_atm_lut = -1, fx_atm_photo = -1,
           fx_ocean = -1;
     GLint aa_col = -1, aa_res = -1, aa_aa = -1;
@@ -11674,7 +11962,6 @@ struct SkyHaze {
     unsigned long long view_frame = ~0ull;
 };
 SkyHaze g_sky;
-const float* game_fog() { return g_sky.fog_ok ? g_sky.fog : nullptr; }
 float eye_x() { return g_fx.view[3]; }
 float eye_z() { return g_fx.view[11]; }
 #include "home_ocean.inl"
@@ -11805,7 +12092,8 @@ void main() {
     p.fx_res = loc(p.p_fix, "uRes"); p.fx_sky = loc(p.p_fix, "uSky"); p.fx_haze = loc(p.p_fix, "uHaze");
     p.fx_hazee = loc(p.p_fix, "uHazeE"); p.fx_hazei = loc(p.p_fix, "uHazeI"); p.fx_ocean = loc(p.p_fix, "uOcean");
     p.fx_air = loc(p.p_fix, "uAir"); p.fx_airo = loc(p.p_fix, "uAirO"); p.fx_airn = loc(p.p_fix, "uAirN");
-    p.fx_hazec = loc(p.p_fix, "uHazeC"); p.fx_hazev = loc(p.p_fix, "uHazeV");
+    p.fx_fog[0] = loc(p.p_fix, "uFogLight"); p.fx_fog[1] = loc(p.p_fix, "uFogFar"); p.fx_fog[2] = loc(p.p_fix, "uFogOn");
+    p.fx_hazet = loc(p.p_fix, "uHazeT"); p.fx_thin = loc(p.p_fix, "uThin"); p.fx_hazec = loc(p.p_fix, "uHazeC"); p.fx_hazev = loc(p.p_fix, "uHazeV");
     p.fx_sun = loc(p.p_fix, "uAtm[1]");
     p.fx_atm = loc(p.p_fix, "uAtm[0]"); p.fx_atm_lut = loc(p.p_fix, "uAtmLut"); p.fx_atm_photo = loc(p.p_fix, "uAtmPhoto");
     p.aa_col = loc(p.p_aa, "uCol"); p.aa_res = loc(p.p_aa, "uRes"); p.aa_aa = loc(p.p_aa, "uAa");
@@ -11987,6 +12275,70 @@ void sky_capture(GLenum mode, GLsizei count, GLenum type, const void* idx) {
 struct Drawn { GLuint fb, colour, depth; int w, h; };
 Drawn drawn_on();
 
+// What flies in the air of the town and the hill (airborne.h), over the finished picture and before its edges are smoothed.
+void air_pass(GLuint into, int w, int h, GLuint depth) {
+    const unsigned long long frame = frame_id();
+    const float clear = city_pass::town_clear(frame);        // negative: she is at Home or within walls
+    auto& sky_ = home_sky::st;
+    airborne::rest = filmplay::live() || clear <= 0.f || (g_cut & 32768);
+    if (airborne::rest || !home_sky::live() || !sky_.lut) return;
+    static bool tried = false, fine = false; static std::string why;
+    if (!tried) { tried = true; fine = airborne::open(&city_pass::gl_proc, std::wstring(module_dir()) + L"\\trr_city", why); if (!fine) log("airborne: %s", why.c_str()); else log("airborne: ready"); std::string no; if (!whale::open(&city_pass::gl_proc, std::wstring(module_dir()) + L"\\trr_city\\whale.bin", no)) log("whale: %s", no.c_str()); }
+    if (whale::on()) {
+        const double corner[3] = {city::kX * 1024., 5120., city::kZ * 1024.}; const float* fu = far_uniform(); const float haze[4] = {fu[0], fu[3], 0, 0};
+        whale::air(g_fx.view, g_cam_proj, g_cam_ip, corner, haze, into, w, h, depth, true);
+    }
+    if (murk::lens.in) return;                               // under the sea nothing of the air is seen
+    if (!fine && !mist::wanted(frame)) return; // JOY mist
+    const auto to = [](float* o, const sky::V3& a) { o[0] = a.x; o[1] = a.y; o[2] = a.z; };
+    const auto& sun = home_night::light; const auto& time = home_night::frame; const auto& w_ = weather::state();
+    airborne::View q; q.rows = g_fx.view; q.proj = g_cam_proj; q.corner[0] = city::kX * 1024.; q.corner[1] = 2560; q.corner[2] = city::kZ * 1024.;
+    q.w = w; q.h = h; q.depth = depth; q.hour = sun.hour; q.night = sun.night; q.burn = sun.lamps; q.day = home_sky::today();
+    to(q.sun, sky_.now.sun); to(q.sun_c, sky_.now.sun_c); to(q.amb, sky_.now.amb); to(q.moon, sky::moon_dir(sun.hour)); to(q.moonc, sky_.now.moon_c);
+    q.open = clouds::here(); q.wind = weather::wind(); q.from[0] = w_.from_x; q.from[1] = w_.from_z;
+    q.rain = time.rain.rate; q.snow = weather::snow(); q.lying = weather::street_cover(time.cover); q.wet = time.rain.wet; q.fog = weather::fog();
+    air::law(clear, false, q.thin); q.tier = tier_now(); q.seconds = fog_seconds();
+    if (mist::wanted(frame)) { // JOY mist
+        g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, into);
+        to(q.moon, sky_.now.moon);
+        mist::paint(q);
+    }
+    if (!fine || !airborne::wanted(q)) return;
+    city::look_down(q.seconds + 1);
+    if (float at[4]; city::overhead(q.over, at)) std::copy_n(at, 4, q.over_at);
+    city::lamp_lists(q.lamps, q.lit);
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, into); g.Viewport(0, 0, w, h);
+    airborne::paint(q);
+}
+
+// The sea from within (murk.h), into the picture the pinholes were filled in.
+void murk_pass(GLuint into, GLuint picture, int w, int h, GLuint depth) {
+    ocean::lens(frame_id());
+    if (!murk::near_() || !home_sky::live()) return;
+    std::string why;
+    if (!murk::open(&city_pass::gl_proc, why)) { if (!why.empty()) log("murk: %s", why.c_str()); return; }
+    const auto to = [](float* o, const sky::V3& a) { o[0] = a.x; o[1] = a.y; o[2] = a.z; };
+    const auto& sky_ = home_sky::st; const auto& sun = home_night::light;
+    airborne::View q; q.rows = g_fx.view; q.proj = g_cam_proj; q.corner[0] = city::kX * 1024.; q.corner[1] = 5120; q.corner[2] = city::kZ * 1024.;
+    q.w = w; q.h = h; q.depth = depth; q.hour = sun.hour; q.night = sun.night; q.day = home_sky::today();
+    to(q.sun, sky_.now.sun); to(q.sun_c, sky_.now.sun_c); to(q.amb, sky_.now.amb); to(q.moon, sky::moon_dir(sun.hour)); to(q.moonc, sky_.now.moon_c);
+    q.open = clouds::here(); q.wind = weather::wind(); q.seconds = fog_seconds();
+    static float was[3] = {}; static double when = 0; static float quick = 0;
+    float her[4] = {};
+    if (const uint8_t* const item = tr1::lara_item()) {
+        int32_t place[3]; memcpy(place, item + tr1::ITEM_POS_X, sizeof place); const int32_t x = place[0], y = place[1], z = place[2];
+        her[0] = (float(x) - city::kX * 1024.f) / 434.f; her[1] = (5120.f - float(y)) / 434.f; her[2] = (float(z) - city::kZ * 1024.f) / 434.f;
+        const double dt = q.seconds - when;
+        if (dt > .001) { const float go = float(std::sqrt(double(her[0] - was[0]) * (her[0] - was[0]) + double(her[1] - was[1]) * (her[1] - was[1]) + double(her[2] - was[2]) * (her[2] - was[2])) / dt);
+            quick += ((std::min)(go, 4.f) - quick) * float((std::min)(1., dt * 4)); std::copy_n(her, 3, was); when = q.seconds; }
+        her[3] = quick;
+    }
+    float stand[4]; surf::stand(stand); const float shore[2] = {stand[0], surf::live() && city_pass::streets(frame_id()) ? 1.f : 0.f};
+    if (shore[1] > 0) surf::bind();
+    g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, into); g.Viewport(0, 0, w, h);
+    murk::paint(q, picture, ocean::storm_share(), seaglow::now(), her, shore);
+}
+
 void post_pass() {
     Post& p = g_pp;
     const unsigned long long frame = frame_id();
@@ -11995,6 +12347,8 @@ void post_pass() {
     gp_mark(GP_POST);
     card::part(card::SceneCopy);
     const GLint drawfb_was = [] { GLint f = 0; g.GetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING_, &f); return f; }();
+    unsigned fog_tex[2] = {};
+    const bool fog_on = city_pass::vapour((g_cut & 32768) != 0, fog_tex) && !(g_cut & 32768);
     // The picture as the world left it. On the sheet it is a texture already, and the first pass writes into another one; without
     // our sheet, or without a pass between it and the last one, it is copied first.
     SceneCopy lent;
@@ -12111,6 +12465,12 @@ void post_pass() {
         }
         g.ProgramUniform1iv(p.p_fix, p.fx_col, 1, &uc);
         g.ProgramUniform1iv(p.p_fix, p.fx_dep, 1, &ud);
+        if (p.fx_fog[0] >= 0) {                     // (where city_fog.inl has left them)
+            static const GLint at[2] = {87, 88};
+            const float on_ = fog_on ? 1.f : 0.f;
+            for (int i = 0; i < 2; ++i) if (p.fx_fog[i] >= 0) g.ProgramUniform1iv(p.p_fix, p.fx_fog[i], 1, &at[i]);
+            g.ProgramUniform1fv(p.p_fix, p.fx_fog[2], 1, &on_);
+        }
         g.ProgramUniformMatrix4fv(p.p_fix, p.fx_ip, 1, 0, g_cam_ip);
         g.ProgramUniform4fv(p.p_fix, p.fx_res, 1, px);
         if (p.home.snowmap >= 0 && home_night::frame.lie[0] > 0.f) {   // the lying snow reads the tracks
@@ -12148,8 +12508,15 @@ void post_pass() {
         g.ProgramUniform4fv(p.p_fix, p.fx_hazev, 4, g_fx.view);
         g.ProgramUniform1iv(p.p_fix, p.fx_sky, 1, &us);
         g.ProgramUniform4fv(p.p_fix, p.fx_haze, 1, hz);
-        g.ProgramUniform4fv(p.p_fix, p.fx_hazec, 1, g_sky.fog);
+        const float hc[4] = {g_sky.fog[0], g_sky.fog[1], g_sky.fog[2], city_pass::town_clear(frame)};
+        g.ProgramUniform4fv(p.p_fix, p.fx_hazec, 1, hc);
+        const float ht[4] = {city_pass::town_reach(frame), wide_air().wide[1], tide::now(), ocean::storm_share()};
+        if (p.fx_hazet >= 0) g.ProgramUniform4fv(p.p_fix, p.fx_hazet, 1, ht);
+        float thin[4];
+        air::law(std::fabs(hc[3]) > 1.f ? std::fabs(hc[3]) : hz[1], false, thin);
+        if (p.fx_thin >= 0) g.ProgramUniform4fv(p.p_fix, p.fx_thin, 1, thin);
         home_sky::apply(p.p_fix, p.fx_atm_lut, p.fx_atm_photo, p.fx_atm);   // (the sky by the hour)
+        clouds::bind(p.p_fix);
         // indoors (far_indoors)
         const float hi[4] = {g_fog_air ? g_far_in : 0.0f, g_far_real[0], g_far_real[1], g_far_real[2]};
         const float ao4[4] = {static_cast<float>(g_level.x0), static_cast<float>(g_level.y0), static_cast<float>(g_level.z0), 0.0f};
@@ -12161,6 +12528,13 @@ void post_pass() {
         g.ProgramUniform1iv(p.p_fix, p.fx_air, 1, &uair);
         if (g_sky.fog_ok && g_sky.level == g_level.number && !g_sky.broken && !(g_cut & 65536)) g_haze_frame = frame;
         draw();
+        murk_pass(p.fix_fb, p.fix, W, H, seen.dep);
+        air_pass(p.fix_fb, W, H, seen.dep); g.BindVertexArray(p.vao);
+        if (strip_pass::pass.late.on) {                                       // JOY strip: the aeroplane's lamps before that sky
+            g.BindFramebuffer(GL_DRAW_FRAMEBUFFER_, p.aa_fb);
+            if (strip_pass::shine(seen.dep, p.fix)) { std::swap(p.fix, p.aa); std::swap(p.fix_fb, p.aa_fb); }
+            g.BindVertexArray(p.vao);
+        }
         bind(kPostUnit, p.fix);
     }
     if (levels && bloom_late) bloom();
@@ -12205,7 +12579,7 @@ void post_pass() {
     g.ProgramUniform1iv(p.p_final, p.fi_col, 1, &uc);
     g.ProgramUniform1iv(p.p_final, p.fi_ao, 1, &ua);
     g.ProgramUniform1iv(p.p_final, p.fi_bloom, 1, &ub);
-    const float glass[4]={acting::pane().load(),0,0,0};
+    const float glass[4]={acting::pane().load(),beacon::scope_open().load()?1.f:0.f,0,0}; // JOY beacon
     g.ProgramUniform4fv(p.p_final,p.fi_glass,1,glass);
     g.ProgramUniform4fv(p.p_final, p.fi_post, 1, pv);
     g.ProgramUniform4fv(p.p_final, p.fi_post2, 1, pv2);
@@ -12255,7 +12629,9 @@ void trace_draw(GLenum mode, GLsizei count) {
 unsigned long long g_layer_frame = kNever;   // the frame a room copy with the layer drew in
 bool blob_under_layer() {
     const GlState& t = st();
-    if (!t.blend || t.src != GL_DST_COLOR_ || t.dst != 0 || g_layer_frame != frame_id()) return false;
+    if (!t.blend || t.src != GL_DST_COLOR_ || t.dst != 0) return false;
+    const bool town = town_actor::here();
+    if (!town && g_layer_frame != frame_id()) return false;
     static GLuint prog = 0;
     static GLint lm[3], lv[3];
     if (prog != g_game_prog) {
@@ -12275,6 +12651,8 @@ bool blob_under_layer() {
         g.GetUniformfv(prog, lv[i], v);
         p[i] = m[3] + v[3];
     }
+    if (town && p[2] > 499712.f && town_actor::replaces(p)) return true;
+    if (g_layer_frame != frame_id()) return false;
     return ground_kind(static_cast<int>(lroundf(p[0])), static_cast<int>(lroundf(p[1])), static_cast<int>(lroundf(p[2]))) != 0;
 }
 
@@ -12309,6 +12687,8 @@ void world_extras(unsigned long long frame) {
     specks_pass();
     eyes_pass();
     veh_gl::fx_pass().draw(frame);
+    if(home && city_pass::boatFrame==frame) boat::draw(city_pass::fogged_.v); // JOY boat
+#include "hook_pass.inl"
     if (mask) g.Enable(GL_STENCIL_TEST_);
     if (clip) g.Enable(GL_SCISSOR_TEST_);
 }
@@ -12318,7 +12698,7 @@ void world_extras(unsigned long long frame) {
 // The world of this frame stands: the country and the sea behind it, what hangs in its air, and the finish over it all.
 void world_ends(unsigned long long frame) {
     if (g_level.number == 0 && !g_level.sea_draws.empty()) {
-        card::part(card::Country); countryside::draw(frame); card::part(card::Sea); ocean::draw(frame); card::part(card::None);
+        card::part(card::Country); countryside::draw(frame); card::part(card::None); ocean::turn(frame);
     }
     world_extras(frame);
     if (!(g_cut & 1024) && g_pp.done != frame) post_pass();
@@ -12330,6 +12710,7 @@ void world_ends(unsigned long long frame) {
 unsigned long long g_drawn_in = kNever;
 int g_drawn = 0;                             // draws of the world in that frame
 void RK_API hk_clear(unsigned mask) {
+    if (g_later_waits) later_peek();
     const unsigned long long frame = frame_id();
     if ((mask & 0x100 /*GL_DEPTH_BUFFER_BIT*/) && g_fog_on && g_level.ok && g_pp.world == frame && g_cam_frame == frame && g_pp.done != frame &&
         g_drawn_in == frame && g_drawn >= 4 && !images::peeking() && !partial_scissor()) {
@@ -12351,7 +12732,7 @@ void do_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) 
     if (blob_under_layer()) return;
     const unsigned long long frame = frame_id();
     if (g_level.number == 0 && !g_level.sea_draws.empty() && st().blend) {   // the sea (home_ocean.inl)
-        if (g_pp.world == frame && !images::peeking()) { card::part(card::Country); countryside::draw(frame); card::part(card::Sea); ocean::draw(frame); card::part(card::None); }
+        if (g_pp.world == frame && !images::peeking()) { card::part(card::Country); countryside::draw(frame); card::part(card::None); ocean::turn(frame); }
         if (ocean::hides(frame, count, idx)) return;
     }
     if (g_fog_on) {
@@ -12379,6 +12760,8 @@ void do_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) 
         const float s3[4] = {have_ip ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f};
         if (g_cur->m.scene3 >= 0) g.ProgramUniform4fv(g_cur->m.q, g_cur->m.scene3, 1, s3);
     }
+    if (g_cur && g_cur->skinned && toolRoot.frame==frame) toolLight.see(g_cur->m,frame);
+    if (g_cur && g_cur->m.joints >= 0) town_actor::pose(g_cur->m);
     if (g_cur) fog_blend(g_cur->m);
     if (g_cur && g_cur->surface && g_fog_on && mode == GL_TRIANGLES) {
         world_extras(frame);
@@ -12441,7 +12824,8 @@ void do_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) 
     // the same instant as the object matrix. Existing film cues take priority.
     if(g_props.handTexture && grip::handMesh(count) && g_level.number==0 && mode==GL_TRIANGLES &&
        g_cur && g_cur->m.speech>=0 && facePalette.program==g_game_prog && facePalette.frame==frame){
-        const int gear=homeActor?0:grip::tool().load(std::memory_order_relaxed);
+        const int climbs=homeActor?0:contactpose::lent().load(std::memory_order_relaxed);
+        const int gear=homeActor || climbs?0:grip::tool().load(std::memory_order_relaxed);
         float hands[8]={-1,-1,count==8436?937.f:1245.f,-5.f,0,0,0,0};
         bool legacy=false;
         if(homeActor){
@@ -12450,7 +12834,8 @@ void do_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) 
         }
         for(int side=0;side<2 && !legacy;++side) {
             auto cue=homeActor?contactpose::channel(side).get():contactpose::Cue{};
-            if(!homeActor && cfg_testing())cue=contactpose::channel(side,true).get();
+            if(climbs==1)cue=contactpose::channel(side,contactpose::Climb).get();
+            else if(!homeActor && cfg_testing())cue=contactpose::channel(side,contactpose::Trial).get();
             if(!cue.name && !(side && gear))continue;
             const int row=g_props.handAtlas.find(count,side,cue.name,gear);
             if(row<0)continue;
@@ -12483,7 +12868,7 @@ void do_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) 
         }
     }
     // Use the skinned hand draw only. Never leave the pose on the next actor.
-    if(grip::handMesh(count) && g_level.number==0 && mode==GL_TRIANGLES && !homeActor){
+    if(grip::handMesh(count) && g_level.number==0 && mode==GL_TRIANGLES && !homeActor && !contactpose::lent().load(std::memory_order_relaxed)){
         const int toolId=grip::tool().load(std::memory_order_relaxed);
         const bool heldTool=toolId && g_cur && facePalette.program==g_game_prog && facePalette.frame==frame;
         if(heldTool)g_props.bind_tool(facePalette.pose,g_cur->m.c_view,toolId);
@@ -12611,6 +12996,7 @@ void do_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) 
     gp_done();
 }
 void RK_API hk_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) {
+    if (g_later_waits) later_peek();
     if (!shortage::spare(shortage::Picture, [&] { do_draw_elements(mode, count, type, idx); })) g.DrawElements(mode, count, type, idx);
 }
 
@@ -12790,6 +13176,11 @@ void prof_frame(double ms, double gpu) {
     if (!p.t0) p.t0 = now;
     if (now - p.cut_asked >= 2000) {
         p.cut_asked = now;
+        if (static float told = 0; std::fabs(g_far_real[0] - told) > .08f * told) {
+            told = g_far_real[0];
+            log("rock: the air: two thirds gone at %.1f blocks, shape %.1f, the edge %.0f..%.0f; under a roof %.2f; level %d, fog of the day %.3f", g_far_real[0] / 1024.f, g_far_real[3],
+                g_far_real[1] / 1024.f, g_far_real[2] / 1024.f, g_far_in, g_level.ok ? g_level.number : -1, city_pass::old_fog());
+        }
         const int cut = cfg_int(L"rock", L"debug_cut", 0);
         if (cut != g_cut) {
             g_cut = cut;
@@ -12851,6 +13242,7 @@ void prof_frame(double ms, double gpu) {
             if (g_clock.busy[c] * each > .02 && at < static_cast<int>(sizeof line) - 60)
                 at += sprintf_s(line + at, sizeof line - at, " %s %.2f,", card::kName[c], g_clock.busy[c] * each);
         log("%s", line);
+        later_tell();
         if (ocean::sight.asked) log("rock: the sea was in the picture in %u of %u", ocean::sight.seen, ocean::sight.asked);
         ocean::sight.asked = ocean::sight.seen = 0;
         g_clock.clear();
@@ -13212,6 +13604,7 @@ void compile_watch_tick(ULONGLONG now) {
         ++left;
         if (s.bg_wait || !s.cached_q || (s.pending_x && !s.cached_x) || (s.pending_g && !s.cached_g)) ++fresh;
     }
+    left += town_actor::ahead(fresh);
     CompileWatch& w = g_cw;
     if (!w.on) {
         if (left <= 0) return;
@@ -13478,7 +13871,7 @@ void pace_home(SwapWait& s, LARGE_INTEGER fq) {
 }
 
 
-void swap_before(HDC dc) {
+void swap_before(HDC dc, bool finished) {
     SwapWait& s = g_sw;
     if (!s.ready) {
         s.ready = true;
@@ -13509,10 +13902,12 @@ void swap_before(HDC dc) {
             s.pick.reset();
             s.driver = {};
         }
+        if (g_level.number == 0) town_actor::on = cfg_int(L"rock", L"city_actor", 1) != 0;
         if (cfg_testing()) {
             g_sight_fade = cfg_int(L"rock", L"sight_fade", 90);
             g_swap_mode = cfg_int(L"rock", L"swap_mode", 2);
             g_swap_full = cfg_int(L"rock", L"swap_full", 1);
+            g_overlap = cfg_int(L"rock", L"overlap", 0) != 0;
             g_swap_pick = cfg_int(L"rock", L"swap_pick", 1) != 0;
         }
     }
@@ -13563,7 +13958,7 @@ void swap_before(HDC dc) {
         s.mode = mode;
         s.deadline = 0;
     }
-    if ((mode == 1 || mode == 2 || mode == 5 || mode == 6) && g.Finish) g.Finish();
+    if (!finished && (mode == 1 || mode == 2 || mode == 5 || mode == 6) && g.Finish) g.Finish();
     if (mode == 4 || mode == 5) s.flush();
     if (mode == 6) pace_home(s, fq);
     s.measure = home && mode == 1 && g_swap_pick && g.Finish && s.set;
@@ -13615,7 +14010,7 @@ bool home_present_hold(unsigned long long frame) {
     static float previous[16] = {};
     const auto draws = g_home_draws;
     g_home_draws = {};
-    const auto iface = rock_mod.on && g_level.ok && g_level.number == 0 && g_base
+    const auto iface = rock_mod.on && g_level.ok && g_level.number == 0 && !eng::three() && g_base
         ? *reinterpret_cast<uint8_t* const*>(g_base + tr1::RVA_IFACE_PTR) : nullptr;
     const bool world = g_fog_on && g_pp.world == frame;
     const bool camera = g_cam_frame == frame;
@@ -13687,7 +14082,7 @@ struct Sheet {
 } g_sheet;
 Drawn drawn_on() { return g_sheet.live && g_sheet.plain ? Drawn{g_sheet.fb, g_sheet.colour, g_sheet.depth, g_sheet.w, g_sheet.h} : Drawn{}; }
 void(RK_API* g_game_bind_fb)(GLenum, GLuint) = nullptr;
-void RK_API hk_bind_framebuffer(GLenum target, GLuint fb) { g_game_bind_fb(target, fb == 0 && g_sheet.live ? g_sheet.fb : fb); }
+void RK_API hk_bind_framebuffer(GLenum target, GLuint fb) { if (g_later_waits) later_peek(); g_game_bind_fb(target, fb == 0 && g_sheet.live ? g_sheet.fb : fb); }
 
 // After the swap: the next picture begins, on the sheet.
 void sheet_begin(HDC dc) {
@@ -13839,7 +14234,10 @@ bool screens_settle(HDC dc) {
     return true;
 }
 
+#include "overlap.inl"
+
 BOOL swap_buffers(HDC dc, bool& shown) {
+    later_show(true);
     g_fr.hooked = true;
     stall::beat(stall::Draws);
     const bool gl = g_gl_ready;
@@ -13878,6 +14276,7 @@ BOOL swap_buffers(HDC dc, bool& shown) {
     const unsigned room_draws=g_home_draws.rooms;
     const bool hold = gl && (screens_settle(dc) || home_present_hold(frame_id()));
     const bool filmFinished = gl && finish_film(hold);
+    const bool sheet = g_sheet.live;
     if (gl) sheet_show(hold);
     if (gl) home_record::tick(dc,room_draws,hold);
     if (gl && ::trmod::veh_rt::active_in_level()) ::trmod::veh_rt::lod_stats().on_render_frame();
@@ -13895,18 +14294,18 @@ BOOL swap_buffers(HDC dc, bool& shown) {
     if (gl) frame_timer_end();
     const bool hidden=gl && testctl::offscreen().load() && testctl::background_window()
         && GetForegroundWindow()!=WindowFromDC(dc);
-    if (hidden && !hold) {
+    const bool later = gl && !hold && later_keep(dc, sheet, hidden);
+    LARGE_INTEGER over;
+    QueryPerformanceCounter(&over);
+    if (hidden && !hold && !later) {
         if (g.Finish) g.Finish();
-        static SwapWait off;
-        off.period=1000./60.;
-        off.interval=1;
-        LARGE_INTEGER freq;
-        QueryPerformanceFrequency(&freq);
-        pace_home(off,freq);
-    } else if (gl && !hold) swap_before(dc);
+        unseen_pace();
+    }
+    if (gl && !hold && !hidden && !later) swap_before(dc, false);
     shown = true;
-    const BOOL r = hold ? TRUE : g.SwapBuffers(dc);
-    if (gl && !hold && !hidden) swap_after();
+    const BOOL r = hold || later ? TRUE : g.SwapBuffers(dc);
+    if (gl && !hold && !hidden && !later) swap_after();
+    g_later.waited += ms_since(over);
     ++g_fr.n;
     ++g_fr.stat_frames;
     LARGE_INTEGER now, fq;
@@ -13916,6 +14315,7 @@ BOOL swap_buffers(HDC dc, bool& shown) {
     g_tm.last = now;
     if (gl) {
         const double gpu = frame_timer_read();
+        later_count(gpu);
         if (gpu >= 0) {
             g_fr.stat_gpu_ms += gpu;
             ++g_fr.stat_gpu_n;
@@ -14038,6 +14438,7 @@ bool init() {
     g_sight_fade = cfg_int(L"rock", L"sight_fade", 90);
     g_swap_mode = cfg_int(L"rock", L"swap_mode", 2);
     g_swap_full = cfg_int(L"rock", L"swap_full", 1);
+    g_overlap = cfg_int(L"rock", L"overlap", 0) != 0;
     g_swap_pick = cfg_int(L"rock", L"swap_pick", 1) != 0;
     if (g_quality < 0 || g_quality > Q_TIERS) g_quality = 0;
     g_govern = cfg_int(L"rock", L"governor", 1) != 0;
@@ -14047,14 +14448,26 @@ bool init() {
     g_relief = cfg_f(L"tex_relief", 1.0f, 0.0f, 2.0f, 100.0f);
     g_far.view = cfg_f(L"view_dist", kFarMaxBlocks, kFarMinBlocks, kFarMaxBlocks, 1.0f);
     g_far.fog = cfg_f(L"fog_dist", 0.0f, 0.0f, 400.0f, 1.0f);
+    tide::enabled = cfg_int(L"weather", L"tide", 1) != 0; // JOY tide
     weather::set_mode(cfg_int(L"weather", L"kind", weather::kAuto));
     weather::set_time_choice(cfg_int(L"weather", L"time", 0));
     weather::set_strength(static_cast<float>(cfg_int(L"weather", L"strength", 100)) / 100.0f);
     weather::set_speed(cfg_int(L"weather", L"changes", 1));
     weather::set_wet_scale(static_cast<float>(cfg_int(L"weather", L"wet", 100)) / 100.0f);
     weather::set_tracks(cfg_int(L"weather", L"tracks", 1) != 0);
+    litter::enabled=cfg_int(L"weather",L"leaves",1)!=0; // JOY leaves
+    mist::on = cfg_int(L"weather", L"mist", 1) != 0; // JOY mist
+    murk::on = cfg_int(L"weather", L"under", 1) != 0;
+    airborne::amount = (std::min)(200, (std::max)(0, cfg_int(L"weather", L"airborne", 100))) / 100.f;
     { const int m = cfg_int(L"city", L"minds", 0); mindplay::hooks().show = m < 0 || m >= mindplay::Shows ? 0 : m; }
     mindplay::hooks().killing = cfg_int(L"city", L"killing", 0) != 0;
+    feelsound::setting=(std::clamp)(cfg_int(L"sound",L"body",2),0,2); // JOY sound
+    hum::setting=(std::max)(0,(std::min)(3,cfg_int(L"sound",L"street_talk",3)));
+    outcry::strong_words=cfg_int(L"city",L"strong_words",0)!=0;
+    fight::blood = (std::clamp)(cfg_int(L"city", L"blood", 1),0,3); // BODY
+    city::climb::enable(cfg_int(L"city", L"climbing", 1) != 0);
+    city::climb::enable_body(cfg_int(L"climb", L"body", 1) != 0); // JOY climb
+    town_actor::on = cfg_int(L"rock", L"city_actor", 1) != 0;
     g_city_whole = cfg_int(L"city", L"one_program", 0) != 0;
     {
         const int d = cfg_int(L"weather", L"snow_depth", 90);
@@ -14111,15 +14524,17 @@ bool init() {
 // Graphics: the switch, quality, the frame rate, the picture's and the textures' values (kValues[0, kPictureValues)),
 // then the row that opens World. World: the switch, rough rock's look, per texture, the view, then the other values.
 // Lara's Home: the weather and the hour, how hard and how fast, the rain's pools, the snow lying, the AI companion.
-enum RowKind { RK_SWITCH, RK_QUALITY, RK_GOVERN, RK_FPS, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_WEATHER, RK_TIME, RK_DATE, RK_MARKED, RK_DAY, RK_FAME,
-               RK_W_STRENGTH, RK_W_SPEED, RK_W_WET, RK_W_DEPTH, RK_W_TRACKS, RK_W_CLEAR, RK_MINDS, RK_KILLING, RK_WALK_ON, RK_HOME_FIRST, RK_GREAT_WALL, RK_SHEET, RK_ROUTE, RK_NONE };
-const wchar_t* const kWeatherLabel[4] = {L"Clear", L"Rain", L"Snow", L"Auto"};
+enum RowKind { RK_SWITCH, RK_QUALITY, RK_GOVERN, RK_FPS, RK_LOOK, RK_PER_TEXTURE, RK_VIEW, RK_VALUE, RK_WEATHER, RK_TIDE, RK_TIME, RK_DATE, RK_MARKED, RK_DAY, RK_FAME,
+               RK_CLIMB_BODY, // JOY climb
+               RK_CAM_NEAR, RK_CAM_PLACE, RK_CAM_WEIGHT, RK_CAM_HEAD, RK_W_STRENGTH, RK_W_AIR, RK_W_SPEED, RK_W_WET, RK_W_DEPTH, RK_W_TRACKS, RK_W_CLEAR, RK_MINDS, RK_HUM, RK_BODY, RK_KILLING, RK_BLOOD, RK_STRONG, RK_WALK_ON, RK_HOME_FIRST, RK_GREAT_WALL, RK_SHEET, RK_ROUTE, RK_CLIMB, RK_HOOK, RK_CARRY, RK_SIGNAL, RK_NONE }; // JOY sound
+const wchar_t* const kWeatherLabel[weather::kModes] = {L"Clear", L"Rain", L"Snow", L"Auto", L"Fog"};
 const wchar_t* const kTimeLabel[5] = {L"Auto", L"Morning", L"Noon", L"Evening", L"Night"};
 const wchar_t* const kDayLabel[year::kPaces] = {L"24 minutes", L"72 minutes", L"3 hours", L"A real day"};
 const wchar_t* const kFameLabel[fame::Settings] = {L"By my progress", L"Unknown", L"World famous"};
 const wchar_t* const kSpeedLabel[weather::kSpeeds] = {L"Slow", L"Natural", L"Fast", L"At once"};
-const RowKind kHomeRows[] = {RK_WEATHER, RK_TIME, RK_DATE, RK_MARKED, RK_DAY, RK_W_STRENGTH, RK_W_SPEED, RK_W_WET, RK_W_DEPTH, RK_W_TRACKS, RK_W_CLEAR};
-const RowKind kTownRows[] = {RK_WALK_ON, RK_HOME_FIRST, RK_GREAT_WALL, RK_SHEET, RK_ROUTE, RK_FAME, RK_MINDS, RK_KILLING};
+const RowKind kHomeRows[] = {RK_WEATHER, RK_TIDE, RK_TIME, RK_DATE, RK_MARKED, RK_DAY, RK_W_STRENGTH, RK_W_AIR, RK_W_SPEED, RK_W_WET, RK_W_DEPTH, RK_W_TRACKS, RK_W_CLEAR};
+const RowKind kTownRows[] = {RK_CAM_NEAR, RK_CAM_PLACE, RK_CAM_WEIGHT, RK_CAM_HEAD, RK_WALK_ON, RK_HOME_FIRST, RK_GREAT_WALL, RK_SHEET, RK_ROUTE, RK_FAME, RK_MINDS, RK_HUM, RK_BODY, RK_KILLING, RK_BLOOD, RK_STRONG, RK_CLIMB,
+    RK_CLIMB_BODY, RK_HOOK, RK_CARRY, RK_SIGNAL}; // JOY climb
 constexpr int kTownRowsN = static_cast<int>(sizeof(kTownRows) / sizeof(kTownRows[0]));
 const wchar_t* const kSheetLabel[3] = {L"By day and night", L"Always light", L"Always dark"};
 const wchar_t* const kMindsLabel[mindplay::Shows] = {L"Off", L"A word", L"Gauges"};
@@ -14368,10 +14783,38 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->name = L"Weather";
             r->group = L"WEATHER AND TIME";
             r->desc = L"Rain wets the ground and fills pools that mirror the lamps and the sky; they dry again slowly. "
-                      L"Snow falls and settles. Auto has the weather that day of 1997 had. It changes while you watch.";
+                      L"Snow falls and settles. Fog lies in the streets of the town, and its high places look out over it. Auto has the "
+                      L"weather that day of 1997 had: fog then comes of itself, out of a cold damp still night or in from the sea.";
+            if (weather::mode() == weather::kAuto && g_level.ok && g_level.number == 0) {      // how it is out there just now
+                static wchar_t now_[640];
+                const auto& ws = weather::state();
+                const float f_ = weather::fog();
+                const int c_ = int(std::lround(ws.warm.load())), wet_ = int(std::lround(ws.damp.load() * 100.f)), m_ = int(std::lround(year::sees(f_) / 10.f)) * 10;
+                if (quest_in_korean()) {
+                    swprintf_s(now_, L"\uc9c0\uae08 %d\u00b0C, \uc2b5\ub3c4 %d%%", c_, wet_);
+                    if (f_ > .05f && m_ < 2000) swprintf_s(now_ + wcslen(now_), 640 - wcslen(now_), L", \uc548\uac1c \uc18d \uc2dc\uc57c \uc57d %d m", m_);
+                    wcscat_s(now_, L". \uc790\ub3d9\uc740 1997\ub144 \uadf8\ub0a0\uc758 \ub0a0\uc528\uc785\ub2c8\ub2e4. \ucda5\uace0 \uc2b5\ud558\uace0 \ubc14\ub78c \uc5c6\ub294 \ubc24\uc774\ub098 \ubd04\u00b7\uc5ec\ub984 \ubc14\ub2e4\uc5d0\uc11c \uc548\uac1c\uac00 \uc2a4\uc2a4\ub85c \uc0dd\uae41\ub2c8\ub2e4.");
+                } else {
+                    swprintf_s(now_, L"Now %d C, %d%% damp", c_, wet_);
+                    if (f_ > .05f && m_ < 2000) swprintf_s(now_ + wcslen(now_), 640 - wcslen(now_), L", one sees some %d m through the fog", m_);
+                    wcscat_s(now_, L". Auto has the weather that day of 1997 had; fog comes of itself, out of a cold damp still night or in from the sea.");
+                }
+                r->desc = now_;
+            }
             r->kind = 1;
             wcscpy_s(r->value, kWeatherLabel[weather::mode()]);
             return;
+        case RK_TIDE: { // JOY tide
+            const bool ko=quest_in_korean();
+            const wchar_t* names[]={L"By the table",L"High",L"Low"};
+            const wchar_t* korean[]={L"\uc870\uc11d\ud45c\uc5d0 \ub530\ub77c",L"\ub9cc\uc870",L"\uac04\uc870"};
+            r->name=ko ? L"\ubb3c\ub54c" : L"Tide";
+            r->desc=ko ? L"\ud574\ubcc0\uc758 \ubb3c\ub192\uc774\ub97c \uc870\uc11d\ud45c\uc5d0 \ub9de\ucd94\uac70\ub098 \ub9cc\uc870\ub098 \uac04\uc870\ub85c \uace0\uc815\ud569\ub2c8\ub2e4." :
+                L"Let the sea follow the Kingsmere tables, or hold it at high or low water.";
+            r->kind=1;
+            wcscpy_s(r->value,!tide::enabled ? (ko ? L"\uaebc\uc9d0" : L"Off") : (ko ? korean : names)[tide::choice()]);
+            return;
+        }
         case RK_TIME:
             r->name = L"Time of day";
             r->desc = L"Auto lets the town's clock run (a day and a night of its own). The others hold the light at "
@@ -14417,6 +14860,34 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->kind = 1;
             wcscpy_s(r->value, kFameLabel[fame::setting()]);
             return;
+        case RK_CAM_NEAR:
+            r->name = L"How close the camera stands";
+            r->group = L"CAMERA";
+            r->desc = L"Behind her shoulder, in every level: close, or farther off. In the water, on a ledge or a wall it stands back a little by itself.";
+            r->kind = 2;
+            r->frac = (1400 - gaze::near_.load()) / 950.f;
+            swprintf_s(r->value, L"%.1f m", gaze::near_.load() / 434.f);
+            return;
+        case RK_CAM_PLACE:
+            r->name = L"Lara in the picture";
+            r->desc = L"Where she stands across the picture: in the middle, or farther to the left, with the way ahead clear beside her.";
+            r->kind = 2;
+            r->frac = (50 - gaze::place_.load()) / 25.f;
+            if (gaze::place_ >= 50) wcscpy_s(r->value, L"Middle"); else swprintf_s(r->value, L"%d%%", (50 - gaze::place_.load()) * 4);
+            return;
+        case RK_CAM_WEIGHT:
+            r->name = L"Weight of the view";
+            r->desc = L"0: the view jumps with the mouse. More: it sets off softly, comes after your hand and comes to rest where you have put it, as if you turned her head and not a camera. With a gun in her hand it stays quick.";
+            r->kind = 2;
+            r->frac = gaze::weight_.load() / 100.f;
+            swprintf_s(r->value, L"%d%%", gaze::weight_.load());
+            return;
+        case RK_CAM_HEAD:
+            r->name = L"She looks where you look";
+            r->desc = L"Her head turns first, her shoulders after it, and the camera comes after them.";
+            r->kind = 0;
+            r->on = gaze::head_.load();
+            return;
         case RK_W_STRENGTH: {
             const float s = weather::strength();
             r->name = L"How hard it falls";
@@ -14427,6 +14898,14 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             swprintf_s(r->value, L"%.0f%%", s * 100.0f);
             return;
         }
+        case RK_W_AIR:
+            r->name = L"Carried by the wind";
+            r->desc = L"Kingsmere: how much flies in the air. Snowflakes and drifting snow, autumn leaves, blossom in spring, "
+                      L"down and midges in summer. The harder the wind, the more of it. 0: only rain and snow as they fall.";
+            r->kind = 2;
+            r->frac = airborne::amount / 2.f;
+            swprintf_s(r->value, L"%.0f%%", airborne::amount * 100.f);
+            return;
         case RK_W_SPEED:
             r->name = L"Changes";
             r->desc = L"How fast the weather and the hour move to what you chose: the rain setting in, the ground soaking "
@@ -14467,6 +14946,35 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->kind = 6;
             wcscpy_s(r->value, L"Clear it");
             return;
+        case RK_CLIMB_BODY: { // JOY climb
+            const bool ko = quest_in_korean();
+            r->name = ko ? L"\ub4f1\ubc18 \ub3d9\uc791" : L"Climbing motion";
+            r->desc = ko ? L"\ub6f0\uae30 \uc804\uc5d0 \ubab8\uc744 \ub0ae\ucd94\uace0, \ub9e4\ub2ec\ub9b4 \ub54c \ucda9\uaca9\uc744 \ud761\uc218\ud558\uba70, \ub2e4\uc74c\uc5d0 \uc7a1\uc744 \uacf3\uc73c\ub85c \uc190\uc744 \ubed7\uc2b5\ub2c8\ub2e4." :
+                L"Bend before a leap, soften the catch and reach toward the next hold.";
+            r->kind = 0;
+            r->on = city::climb::body_enabled();
+            return;
+        }
+        case RK_CLIMB:
+            r->name = L"Climb the town";
+            r->desc = L"Hold Action to catch a ledge, climb a pipe or ride a line. Down and Roll slides down a pipe.";
+            r->kind = 0;
+            r->on = city::climb::enabled();
+            return;
+        case RK_STRONG:
+            r->name=L"Strong language";
+            r->desc=L"Allow stronger words when people are frightened.";
+            r->kind=0;
+            r->on=outcry::strong_words.load();
+            return;
+        case RK_BLOOD: {
+            static const wchar_t* const levels[] = {L"Off",L"Some",L"Full",L"Full and severing"};
+            r->name = L"Blood and wounds";
+            r->desc = L"Show a little blood, all wounds and stains, or also torn limbs after the heaviest blows.";
+            r->kind = 1;
+            wcscpy_s(r->value,levels[fight::blood.load()]);
+            return;
+        }
         case RK_KILLING:
             r->name = L"Citizens can be killed";
             r->desc = L"Kingsmere: on, a shot or a fast car can kill a grown man or woman, for good, and the town does not forget it. "
@@ -14474,6 +14982,22 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->kind = 0;
             r->on = mindplay::hooks().killing.load();
             return;
+        case RK_BODY: { // JOY sound
+            static const wchar_t* const levels[]={L"Off",L"Quiet",L"Full"};
+            r->name=L"Movement sounds";
+            r->desc=L"How loudly you hear a step, a landing or a ride.";
+            r->kind=1;
+            wcscpy_s(r->value,levels[feelsound::setting.load()]);
+            return;
+        }
+        case RK_HUM: {
+            static const wchar_t* const levels[]={L"Off",L"Few",L"Normal",L"Full"};
+            r->name=L"Street talk";
+            r->desc=L"Conversations and passing voices in the street.";
+            r->kind=1;
+            wcscpy_s(r->value,levels[hum::setting.load()]);
+            return;
+        }
         case RK_MINDS:
             r->name = L"Show minds";
             r->desc = L"Kingsmere: how the people round you are, over their heads. A word: how they feel, and why for the one "
@@ -14491,10 +15015,10 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             return;
         case RK_HOME_FIRST:
             r->name = L"Home between the games";
-            r->desc = L"After the Tomb of Qualopec and the Tomb of Tihocan she comes home to Kingsmere first, and sails on from its quays. "
+            r->desc = L"After the Tomb of Qualopec she comes home down the hill, after the Tomb of Tihocan by ship, and sails on from Kingsmere's quays. "
                       L"Off: straight on, as in the game.";
             r->kind = 0;
-            r->on = cfg_int(L"stages", L"home_first", 0) != 0;
+            r->on = cfg_int(L"stages", L"home_first", 1) != 0;
             return;
         case RK_GREAT_WALL:
             r->name = L"The gate to the Great Wall";
@@ -14502,7 +15026,7 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
                       L"TRR's camera, map and weapon wheel go along. "
                       L"Off: the game changes over to Tomb Raider II.";
             r->kind = 0;
-            r->on = cfg_int(L"stages", L"great_wall", 0) != 0;
+            r->on = cfg_int(L"stages", L"great_wall", 1) != 0;
             return;
         case RK_SHEET:
             r->name = L"The town plan";
@@ -14516,6 +15040,28 @@ void rock_panel_row(int panel, int i, RockRowInfo* r) {
             r->desc = L"The way to the mark, on the map and the minimap, along the streets.";
             r->kind = 0;
             r->on = map_route();
+            return;
+        case RK_HOOK:
+            r->group = L"LIFEBOAT No. 7";
+            r->name = L"Use the line thrower";
+            r->desc = L"Once found in the museum, the thrower can travel with Lara into the original levels.";
+            r->kind = 1;
+            wcscpy_s(r->value, hook_kept::everywhere() ? L"Everywhere" : L"Home and Kingsmere");
+            return;
+        case RK_SIGNAL: {
+            const bool ko=quest_in_korean();
+            r->group=ko?L"\ud0a4 \uc124\uc815":L"KEYS";
+            r->name=ko?L"\uc2e0\ud638\ud0c4 \ub358\uc9c0\uae30":L"Throw a signal charge";
+            r->desc=ko?L"\ud3d0\uc120\uc5d0\uc11c\ub9cc \uc0ac\uc6a9\ud569\ub2c8\ub2e4. \ud328\ub4dc\uc5d0\uc11c\ub294 Back + \u2190":L"On the closed line. Tap to throw or hold to aim. On a pad, hold Back and press left on the cross.";
+            r->kind=1;
+            wcscpy_s(r->value,keys::cap_of_vk(cfg_vk(L"signal",L"key",L"Y")).text);
+            return;
+        }
+        case RK_CARRY:
+            r->name = L"Take it along";
+            r->desc = L"Leave it packed away without losing it or any improvements.";
+            r->kind = 0;
+            r->on = hook_kept::carry();
             return;
         case RK_LOOK:
             r->name = L"Look";
@@ -14578,8 +15124,18 @@ void rock_panel_step(int panel, int i, int dir) {
             log("rock: quality %ls (%s)", kQualityLabel[g_quality], kTier[t].name);
             return;
         }
+        case RK_TIDE: { // JOY tide
+            constexpr float heights[]={tide::byTable,.5f,-1.95f};
+            tide::manual=heights[(tide::choice()+(dir<0 ? 2 : 1))%3];
+            return;
+        }
         case RK_WEATHER:
-            weather::set_mode((weather::mode() + (dir < 0 ? 3 : 1)) % 4);
+            {
+                static const int order[] = {weather::Clear, weather::Rain, weather::Snow, weather::Fog, weather::kAuto};
+                int i = 0;
+                while (i < 4 && order[i] != weather::mode()) ++i;
+                weather::set_mode(order[(i + (dir < 0 ? 4 : 1)) % 5]);
+            }
             log("weather: %ls", kWeatherLabel[weather::mode()]);
             return;
         case RK_TIME:
@@ -14602,6 +15158,9 @@ void rock_panel_step(int panel, int i, int dir) {
             return;
         case RK_FAME:
             fame::set_setting(fame::setting() + (dir < 0 ? -1 : 1));
+            return;
+        case RK_W_AIR:
+            if (dir) airborne::amount = (std::min)(2.f, (std::max)(0.f, static_cast<float>(static_cast<int>(airborne::amount * 10.f + .5f) + dir) / 10.f));
             return;
         case RK_W_STRENGTH:
             if (dir) weather::set_strength(static_cast<float>(static_cast<int>(weather::strength() * 10.0f + 0.5f) + dir) / 10.0f);
@@ -14630,10 +15189,32 @@ void rock_panel_step(int panel, int i, int dir) {
             }
             return;
         case RK_WALK_ON: cfg_set_int(L"stages", L"enabled", cfg_int(L"stages", L"enabled", 1) ? 0 : 1); return;
-        case RK_HOME_FIRST: cfg_set_int(L"stages", L"home_first", cfg_int(L"stages", L"home_first", 0) ? 0 : 1); return;
-        case RK_GREAT_WALL: cfg_set_int(L"stages", L"great_wall", cfg_int(L"stages", L"great_wall", 0) ? 0 : 1); return;
+        case RK_HOME_FIRST: cfg_set_int(L"stages", L"home_first", cfg_int(L"stages", L"home_first", 1) ? 0 : 1); return;
+        case RK_GREAT_WALL: cfg_set_int(L"stages", L"great_wall", cfg_int(L"stages", L"great_wall", 1) ? 0 : 1); return;
         case RK_SHEET: map_sheet_set((map_sheet() + (dir < 0 ? 2 : 1)) % 3); return;
+        case RK_HOOK: hook_kept::everywhere(!hook_kept::everywhere()); return;
+        case RK_SIGNAL: {
+            const wchar_t letters[]=L"YUIBPVZX";
+            const wchar_t current=wchar_t(cfg_vk(L"signal",L"key",L"Y"));
+            const auto* p=wcschr(letters,current);
+            const int index=p?int(p-letters):0;
+            const wchar_t chosen[]={letters[(index+(dir<0?7:1))%8],0};
+            keys::bind(keys::Signal,unsigned(chosen[0]));
+            cfg_set_str(L"signal",L"key",chosen);
+            return;
+        }
+        case RK_CARRY: hook_kept::carry(!hook_kept::carry()); return;
         case RK_ROUTE: map_route_set(!map_route()); return;
+        case RK_CLIMB: city::climb::enable(!city::climb::enabled()); return;
+        case RK_CLIMB_BODY: city::climb::enable_body(!city::climb::body_enabled()); return; // JOY climb
+        case RK_BODY: feelsound::setting=(feelsound::setting.load()+(dir<0?2:1))%3; return; // JOY sound
+        case RK_HUM: hum::setting=(hum::setting.load()+(dir<0?3:1))%4; return;
+        case RK_STRONG: outcry::strong_words=!outcry::strong_words.load(); return;
+        case RK_CAM_NEAR: gaze::near_ = (std::clamp)(gaze::near_.load() - (dir < 0 ? -25 : 25), 450, 1400); return;
+        case RK_CAM_PLACE: gaze::place_ = (std::clamp)(gaze::place_.load() - (dir < 0 ? -1 : 1), 25, 50); return;
+        case RK_CAM_WEIGHT: gaze::weight_ = (std::clamp)(gaze::weight_.load() + (dir < 0 ? -5 : 5), 0, 100); return;
+        case RK_CAM_HEAD: gaze::head_ = !gaze::head_.load(); return;
+        case RK_BLOOD: fight::blood = (fight::blood.load()+(dir<0 ? 3 : 1))%4; return;
         case RK_KILLING:
             mindplay::hooks().killing = !mindplay::hooks().killing.load();
             log("minds: citizens can be killed: %s", mindplay::hooks().killing.load() ? "on" : "off");
@@ -14693,6 +15274,10 @@ void rock_panel_set(int panel, int i, float frac) {
     frac = frac < 0.0f ? 0.0f : (frac > 1.0f ? 1.0f : frac);
     int k;
     switch (row_kind(panel, i, &k)) {
+        case RK_CAM_NEAR: gaze::near_ = 1400 - int(frac * 38.f + .5f) * 25; return;
+        case RK_CAM_PLACE: gaze::place_ = 50 - int(frac * 25.f + .5f); return;
+        case RK_CAM_WEIGHT: gaze::weight_ = int(frac * 20.f + .5f) * 5; return;
+        case RK_W_AIR: airborne::amount = static_cast<float>(static_cast<int>(frac * 20.0f + 0.5f)) / 10.0f; return;
         case RK_W_STRENGTH: weather::set_strength(static_cast<float>(static_cast<int>(frac * 10.0f + 0.5f)) / 10.0f); return;
         case RK_W_WET: weather::set_wet_scale(static_cast<float>(static_cast<int>(frac * 15.0f + 0.5f)) / 10.0f); return;
         case RK_W_DEPTH: g_wsnow_full = static_cast<float>(static_cast<int>(frac * 30.0f + 0.5f)) * 10.0f; return;
@@ -14738,8 +15323,16 @@ void rock_panel_closed() {
     cfg_set_int(L"weather", L"wet", static_cast<int>(weather::wet_scale() * 100 + 0.5f));
     cfg_set_int(L"weather", L"snow_depth", static_cast<int>(g_wsnow_full + 0.5f));
     cfg_set_int(L"weather", L"tracks", weather::tracks() ? 1 : 0);
+    cfg_set_int(L"weather", L"airborne", static_cast<int>(airborne::amount * 100 + .5f));
     cfg_set_int(L"city", L"minds", mindplay::hooks().show.load());
     cfg_set_int(L"city", L"killing", mindplay::hooks().killing.load() ? 1 : 0);
+    cfg_set_int(L"sound", L"body",feelsound::setting.load()); // JOY sound
+    cfg_set_int(L"sound", L"street_talk",hum::setting.load());
+    cfg_set_int(L"city", L"strong_words", outcry::strong_words.load()?1:0);
+    gaze::save();
+    cfg_set_int(L"city", L"blood", fight::blood.load()); // BODY
+    cfg_set_int(L"city", L"climbing", city::climb::enabled() ? 1 : 0);
+    cfg_set_int(L"climb", L"body", city::climb::body_enabled() ? 1 : 0); // JOY climb
     cfg_set_int(L"rock", L"fps", g_hud_on ? 1 : 0);
     cfg_set_int(L"rock", L"tex_sharpen", static_cast<int>(g_sharpen * 100 + 0.5f));
     cfg_set_int(L"rock", L"tex_detail", static_cast<int>(g_fine * 100 + 0.5f));

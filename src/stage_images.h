@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "trek_gate.h"
+#include <functional>
 
 namespace trmod {
 namespace images {
@@ -39,6 +41,8 @@ void unpeek();
 bool peeking();
 // stage_two.inl: a stage of Tomb Raider II in the middle of a tick, and back. The live stage is the same to the byte afterwards.
 struct Visit {
+    trek::Trip* trip = nullptr;    // null for the single-level test
+    std::function<void()> checkpoint;
     int level = 1;
     std::vector<uint8_t> block;   // that stage as she left it (TR2's own save block), empty: from its beginning
     uint8_t kit[0x30] = {};       // what she has, a start record of the first game: there and back
@@ -47,15 +51,30 @@ struct Visit {
     int seconds = 0;              // a test: she comes back after so long, a picture every three seconds
     bool finish = false;          // ... by finishing the stage
     std::string shots;
+    uint32_t ticks = 0, kills = 0, secrets = 0;          // finished: what that game has written of it (secrets: bits)
     enum End { NotThere, Back, Finished, Out } end = NotThere;
 };
 #ifdef STAGE_BOX
 inline bool two_own_way = false;  // the next visit plays the game's own sequence, to compare with
 #endif
+trek::Access check_two(const regions::Region& r, bool refresh);
+#ifdef STAGE_BOX
+trek::Access test_files(const wchar_t* dll, const wchar_t* root, const regions::Region& r);
+#endif
 bool two_there();                 // tomb2.dll is the known one
 bool visit_two(Visit& v);
 void film_of_two(const char* name);   // one of TR2's old films, while a stage of the first game is live
-bool save_refused();              // she is in TR2 from Home and wants to save: it is not written, and the prompt says so
+// One row per supported visitor. Unknown games never fall through to another engine.
+struct Visitor {
+    int game;
+    trek::Access (*check)(const regions::Region&, bool refresh);
+    bool (*open)();
+    bool (*run)(Visit&);
+    void (*film)(const char*);
+    bool (*refuse)();
+};
+const Visitor* visitor(int game);
+bool save_refused();              // she is away from Home and wants to save: it is not written, and the prompt says so
 void drop(int level);
 void drop_all();
 const uint8_t* data(int level);  // its .data as laid aside: data(n) + (rva - DATA_LO)

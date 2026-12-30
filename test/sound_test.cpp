@@ -349,3 +349,9 @@ int main() {
     printf(failures ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", failures);
     return failures ? 1 : 0;
 }
+
+namespace trmod {
+namespace door { void mix(short*, int) {} }
+namespace seavoice { void render(short*, int) {} }
+namespace city { void gun_mix(short*, size_t, bool) {} }
+}

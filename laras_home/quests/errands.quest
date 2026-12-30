@@ -76,7 +76,7 @@ do = note Who was Frenchy? He spent his last evening somewhere warm, among his o
 on = talk ingrid
 when = seen ninth_0
 once = yes
-prompt = Ask about the thirteenth of January 1978
+prompt = Ask about 13 January 1978
 say = lara: I'm looking for a man who spent the thirteenth of January 1978 somewhere warm. He was called Frenchy.
 say = ingrid (laugh): Nobody from France has ever come here twice. It is the brown cheese.
 say = ingrid (think): Nineteen seventy-eight, that was before me. But we keep the books. A church that throws away names is only a room.
@@ -1042,9 +1042,6 @@ area = 134 648 156 667
 [zone hope_street]
 area = 79.5 581 89 593
 
-[zone fish_market]
-area = 148 636 160 647.5
-
 [chat hamid]
 hello = seen float_4 | Here she is, the milk lady!
 hello = float_race | You've still got the clock running, you know.
@@ -1951,7 +1948,7 @@ title = The piano tuner
 cast = olive 18.61 574.12 91 stand
 days = tue fri
 hours = 10..17
-when = seen olive_4, hired
+when = seen olive_4, gate_open
 
 [zone olive_bonnet]
 area = 83.34 302.49 85.04 304.19

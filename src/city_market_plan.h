@@ -32,21 +32,42 @@ inline bool paper(Trade t) { return t == Cloth || t == Books || t == Records; }
 // Wednesday, Friday and Saturday; on the others a third of the pitches are taken.
 inline bool market_day(int day) { const int w = almanac::date(day).weekday; return w == 2 || w == 4 || w == 5; }
 
+// Whether the n-th pitch is taken today, and when its trader comes and starts to pack; Nobody: not today.
+inline Trade booked(unsigned n, int day, bool holiday, float& come, float& go, uint32_t& today) {
+    const int w = almanac::date(day).weekday;
+    const Trade t = Trade(kPlan[n % (sizeof kPlan)]);
+    const uint32_t own = mix(n * 7919u + 3);
+    today = mix(own ^ uint32_t(day + 1) * 104729u);
+    come = go = 0;
+    if (holiday || day == kQuiet || w > 5 || !(kDays[t] >> w & 1)) return Nobody;
+    if (!market_day(day) && roll(own) > .62f) return Nobody;    // too far to come for a Tuesday
+    if (roll(today) < (w == 5 ? .02f : .07f) + (day < 60 ? .05f : 0)) return Nobody;      // ill, or the van
+    // Those with the most to unpack come first; everyone is dressed by 08:30.
+    come = 5.6f + 1.25f * roll(today + 1) + (market_day(day) ? 0.f : .55f);
+    go = 16.0f + .8f * roll(today + 3) - (dark(day) ? .9f : 0.f) - (market_day(day) ? 0.f : 1.f);
+    if (t == Fish) go -= 1.2f + .6f * roll(today + 4);     // it does not get better
+    if (t == Bread) go -= .8f;
+    return t;
+}
+// The bare frame: the market men put it up half an hour before its trader comes and have it down promptly after he has
+// gone, its tubes in the barrow. A pitch nobody has taken today, a Sunday, a holiday and the night have none.
+inline bool standing(unsigned n, int day, float hour, bool holiday) {
+    float come, go;
+    uint32_t today;
+    return booked(n, day, holiday, come, go, today) != Nobody && hour > come - .45f && hour < go + .85f;
+}
+// The order of the pitches along the rows, whatever order the city file has the frames in (city units).
+inline float along_rows(float x, float z) { return x * .83f + z * 2.9f; }
+
 // The n-th stall at that hour. holiday: nobody comes. rain: 0..1
 inline Pitch pitch(unsigned n, int day, float hour, float rain, bool holiday) {
     Pitch p;
-    const int w = almanac::date(day).weekday;
-    const Trade t = Trade(kPlan[n % (sizeof kPlan)]);
-    const uint32_t own = mix(n * 7919u + 3), today = mix(own ^ uint32_t(day + 1) * 104729u);
-    if (holiday || day == kQuiet || w > 5 || !(kDays[t] >> w & 1)) return p;
-    if (!market_day(day) && roll(own) > .62f) return p;    // too far to come for a Tuesday
-    if (roll(today) < (w == 5 ? .02f : .07f) + (day < 60 ? .05f : 0)) return p;           // ill, or the van
+    float come, go;
+    uint32_t today;
+    const Trade t = booked(n, day, holiday, come, go, today);
+    if (t == Nobody) return p;
     p.trade = t;
-    // Those with the most to unpack come first.
-    const float come = 5.7f + 1.5f * roll(today + 1) + (market_day(day) ? 0.f : .9f), sold = 13.2f + 1.7f * roll(today + 2);
-    float go = 16.1f + .9f * roll(today + 3) - (dark(day) ? .6f : 0.f) - (market_day(day) ? 0.f : 1.f);
-    if (t == Fish) go -= 1.2f + .6f * roll(today + 4);     // it does not get better
-    if (t == Bread) go -= .8f;
+    const float sold = 13.2f + 1.7f * roll(today + 2);
     if (hour < come || hour > go + .75f) { return p; }
     p.keeper = p.packed = true;
     p.halfway = (hour > come + .12f && hour < come + .2f) || (hour > go + .5f && hour < go + .6f);

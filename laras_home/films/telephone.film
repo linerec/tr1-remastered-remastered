@@ -1,7 +1,7 @@
 # The telephone: the study of Lara's Home, out of white light. It stands where the first game had its cafe.
 # Live in her study, in the hour and weather of the game. Metres: 0 0 0 is the floor under the middle of the desk, x east, y up, z north.
 # The desk: x -.82 .. .82, z -.43 .. .43, top .99. Telephone -.21 .99 .14, lamp .50 -.15, blotter .25 .20. She stands north of it, at .05 .62.
-# The window seat: x -7.1 .. -4.7, z 3.3 .. 8.1, top .59, three arched windows behind it. The chimney breast: x 2.4 .. 7, its face at z 1.
+# The window seat: x -7.1 .. -4.7, z 3.3 .. 8.1, top .59, two arched windows behind it. The chimney breast: x 2.4 .. 7, its face at z 1.
 film telephone
 title The Telephone | 전화
 shown When she first wakes in the study. | 서재에서 처음 깨어날 때 나옵니다.
@@ -27,23 +27,30 @@ grade exposure .92 contrast 1.10 saturation .62 shadows b4c2dc lights fbf6ee vig
 shot 90 2000
   when again
   fade white in 700
-  cam 0 world 2.6 -5.70 1.98 6.72 -7.05 2.30 6.86 > -5.62 1.97 6.70 -7.05 2.30 6.86
+  cam 0 world 2.6 -5.70 1.98 6.72 -7.05 2.13 6.65 > -5.62 1.97 6.70 -7.05 2.13 6.65
   hide lara
-  pane .7
+  if rain
+    pane .7
+  end
   sound rain_glass 0 .9
   sound phone_far 900 .5
 shot 91 2600
   when again
+  if rain
+    pane .7
+  end
   cam 0 world 1.35 -2.05 .62 3.05 -5.10 .95 5.25 > -2.20 .72 3.20 -5.05 .98 5.15
   path lara 0 -5.05 .59 5.05 0
   act lara t_seat_aim at 0 from 3.2
-  hold lara right two_fingers at 300
   path book 0 -5.07 .862 4.385 180
   act book on_face at 0
   shine book .20
   sound phone_ring 0 1
 shot 92 3000
   when again
+  if rain
+    pane .7
+  end
   cam 0 world 2.0 .42 1.12 -1.02 -.30 1.14 .60 > .34 1.13 -1.00 -.26 1.16 .60
   focus .95 > .95 .5
   path lara 0 -1.30 3.10 156 > .50 .05 .62 180 > 1 .05 .62 180
@@ -53,6 +60,9 @@ shot 92 3000
   sound phone_lift 2150 1
 shot 93 5000
   when again
+  if rain
+    pane .7
+  end
   cam 0 world 1.9 -1.32 1.60 1.79 .02 1.54 .62 > -1.22 1.60 1.69 .02 1.55 .62
   focus 1.75 > 1.65 .5
   path lara 0 .05 .62 -62
@@ -66,9 +76,9 @@ shot 93 5000
 shot 1 4000
   when first
   fade white in 1500
-  cam 0 world 2.6 -5.62 1.97 6.70 -7.05 2.30 6.86 > -5.10 1.93 6.52 -7.05 2.16 6.84
+  cam 0 world 2.6 -5.62 1.97 6.70 -7.05 2.13 6.65 > -5.10 1.93 6.52 -7.05 2.13 6.65
   ease out
-  focus .5 > 1.5 .8
+  focus 1.48 > 1.98 .45
   hide lara
   if rain
     pane .7
@@ -89,6 +99,9 @@ shot 1 4000
 # ---------------------------------------------------------------------------------------------- 2  the desk without her
 shot 2 2900
   when first
+  if rain
+    pane .7
+  end
   hide lara
   path cup 0 -.70 .988 .30 20
   path flask 0 -.50 .988 .20 -13
@@ -103,14 +116,16 @@ shot 2 2900
   music still_room 0
 
 # ---------------------------------------------------------------------------------------------- 3  somebody is at home
-# The rucksack is still buckled. The book settles on her face. The hand goes under the cushion where the pistols have always been, and there are none.
+# The rucksack is still buckled. The book settles on her face.
 shot 3 4700
   when first
+  if rain
+    pane .7
+  end
   path bag 0 -4.42 0 6.92 115
   path boots 0 -3.05 0 4.02 205
   path lara 0 -5.05 .59 5.05 0
   act lara t_seat_aim at 0
-  hold lara right two_fingers at 3700
   path book 0 -5.07 .862 4.385 180
   act book on_face at 0
   shine book .20
@@ -123,9 +138,12 @@ shot 3 4700
   sound cloth_soft 2100 .7
   sound phone_ring 2250 .7
 
-# ---------------------------------------------------------------------------------------------- 4  she takes aim all the same
+# ---------------------------------------------------------------------------------------------- 4  she sleeps through another ring
 shot 4 2900
   when first
+  if rain
+    pane .7
+  end
   path cup 0 -.70 .988 .30 20
   path flask 0 -.50 .988 .20 -13
   path book 0 -5.07 .862 4.385 180
@@ -133,10 +151,8 @@ shot 4 2900
   shine book .20
   path lara 0 -5.05 .59 5.05 0
   act lara t_seat_aim at 0 from 4.7
-  hold lara right two_fingers
-  hold lara right none at 2300
-  cam 0 world 1.7 -4.04 .88 3.93 -4.74 .82 4.44 > -4.07 .88 3.95 -4.74 .82 4.44
-  focus .74 > .74 .5
+  cam 0 world 1.48 -3.86 1.29 4.10 -4.98 .77 4.79 > -3.94 1.27 4.14 -4.99 .77 4.79
+  focus 1.30 > 1.22 .36
   if rain
     sound rain_glass 0 .5
   end
@@ -145,6 +161,9 @@ shot 4 2900
 # ---------------------------------------------------------------------------------------------- 5  hands
 shot 5 3300
   when first
+  if rain
+    pane .7
+  end
   path cup 0 -.70 .988 .30 20
   path flask 0 -.50 .988 .20 -13
   cam 0 world 2.0 .42 1.12 -1.02 -.26 1.14 .40 > .34 1.13 -1.00 -.20 1.17 .40
@@ -162,6 +181,9 @@ shot 5 3300
 # ---------------------------------------------------------------------------------------------- 6  a face
 shot 6 9800
   when first
+  if rain
+    pane .7
+  end
   path lara 0 .05 .62 -62
   act lara t_window at 0
   hold lara right telephone
@@ -186,6 +208,9 @@ shot 6 9800
 # The left hand has found the flask on the desk; it goes up before her eyes (motion second 2.25).
 shot 7 4300
   when first
+  if rain
+    pane .7
+  end
   path cup 0 -.70 .988 .30 20
   path flask 0 -.50 .988 .20 -13
   hide flask at 950
@@ -210,6 +235,9 @@ shot 7 4300
 # A round hole in the dark, and in it her eye.
 shot 8 3600
   when first
+  if rain
+    pane .7
+  end
   hide flask
   hold lara left flask_l
   path lara 0 -.28 .62 -130
@@ -235,6 +263,9 @@ shot 8 3600
 # ---------------------------------------------------------------------------------------------- 9  what she wants
 shot 9 10000
   when first
+  if rain
+    pane .7
+  end
   path cup 0 -.70 .988 .30 20
   path flask 0 -.50 .988 .20 -13
   path bag 0 -4.42 0 6.92 115
@@ -264,6 +295,9 @@ shot 9 10000
 # She draws on the blotter with one finger while she is told: three sides of a square. At the word it stops, and the square stays open.
 shot 10 10700
   when first
+  if rain
+    pane .7
+  end
   path lara 0 .05 .60 180
   act lara t_trace at 0 speed .93
   hold lara right telephone
@@ -291,6 +325,9 @@ shot 10 10700
 # ---------------------------------------------------------------------------------------------- 11  the question
 shot 11 7300
   when first
+  if rain
+    pane .7
+  end
   path lara 0 .05 .62 -150
   act lara t_alert at 0
   hold lara right telephone
@@ -313,6 +350,9 @@ shot 11 7300
 # The room is back: clock, rain, the line.
 shot 12 4600
   when first
+  if rain
+    pane .7
+  end
   path lara 0 .05 .62 -62
   act lara t_caught at 0
   hold lara right telephone
@@ -335,6 +375,9 @@ shot 12 4600
 # ---------------------------------------------------------------------------------------------- 13  the coast, and in it somewhere a tea shop
 shot 13 4000
   when first
+  if rain
+    pane .7
+  end
   path lara 0 .05 .62 -62
   act lara t_window at 0 from 4.2
   hold lara right telephone
@@ -351,6 +394,9 @@ shot 13 4000
 # She takes the receiver from her ear and looks at it, as if it had said that by itself.
 shot 14 7400
   when first
+  if rain
+    pane .7
+  end
   path lara 0 .05 .62 180
   act lara t_quiet at 0 from 4
   act lara t_disbelief at 4300 blend 400
@@ -371,6 +417,9 @@ shot 14 7400
 # ---------------------------------------------------------------------------------------------- 15  the flask has heard that before
 shot 15 5800
   when first
+  if rain
+    pane .7
+  end
   path cup 0 -.70 .988 .30 20
   path flask 0 -.50 .988 .20 -13
   path lara 0 .05 .62 -120
@@ -398,6 +447,9 @@ shot 15 5800
 # ---------------------------------------------------------------------------------------------- 16  into play
 shot 16 3000
   when first
+  if rain
+    pane .7
+  end
   path cup 0 -.70 .988 .30 20
   path flask 0 -.50 .988 .20 -13
   path lara 0 .05 .62 180
@@ -418,6 +470,9 @@ shot 16 3000
 # Out there it still rains, or not. She has seen it, and goes to change.
 shot 17 5000
   when first
+  if rain
+    pane .7
+  end
   path book 0 -5.02 .60 4.66 30
   path lara 0 .05 .62 -62 > .46 .05 .62 -62 > .58 .05 .62 72 > 1 2.65 1.70 72
   cam 0 world 1.7 -1.70 1.50 1.60 .06 1.48 .64 > -1.62 1.50 1.56 .07 1.48 .64

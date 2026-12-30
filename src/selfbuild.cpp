@@ -122,6 +122,10 @@ bool beside(const string& name) {
     for (char c : name) { if (c=='/') part.emplace_back(); else part.back()+=c; }
     for (const auto& s : part)
         if (s.empty() || s.size()>=40 || s[0]=='.' || s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-.")!=string::npos) return false;
+    // JOY voice: only the six sounds read by sea_voice.cpp may live below trr_city.
+    if (part.size()==3 && part[0]=="trr_city" && part[1]=="sea")
+        return part[2]=="visit.ogg" || part[2]=="coin.ogg" || part[2]=="knock.ogg" ||
+               part[2]=="answer.ogg" || part[2]=="call.ogg" || part[2]=="whale.ogg";
     return (part[0]=="trr_city" && part.size()==2) ||
            (part[0]=="trr_films" && ((part.size()==3 && part[1]=="models") || (part.size()==4 && part[1]=="sets")));
 }

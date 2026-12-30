@@ -32,9 +32,9 @@ int bad = 0;
 int main() {
     auto b = std::make_unique<Block>();
     std::memset(b.get(), 0, sizeof(Block));
-    static_assert(offsetof(Block, on) == 26492 && offsetof(Block, give) == 26876 && offsetof(Block, ready) == 26892 && offsetof(Block, shown) == 32772 &&
-                  offsetof(Block, breath) == 32828 && offsetof(Block, more) == 32892 && offsetof(Block, moved) == 34460 &&
-                  offsetof(Block, waits) == 34908 && offsetof(Block, budget) == 35228, "as in thoughtwire.py");
+    static_assert(offsetof(Block, on) == 26492 && offsetof(Block, frame) == 26876 && offsetof(Block, give) == 28836 && offsetof(Block, ready) == 28852 && offsetof(Block, shown) == 34732 &&
+                  offsetof(Block, breath) == 34788 && offsetof(Block, more) == 34852 && offsetof(Block, moved) == 36420 &&
+                  offsetof(Block, waits) == 36868 && offsetof(Block, budget) == 37188, "as in thoughtwire.py");
 
     Now now;
     now.minute = 840; now.tick = 5; now.with = 7; now.flags = Rain;
@@ -85,3 +85,5 @@ int main() {
     std::printf("%s: %d failed\n", bad ? "FAIL" : "ALL PASS", bad);
     return bad != 0;
 }
+
+#include "stubs_fight.h"

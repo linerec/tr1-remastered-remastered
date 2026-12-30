@@ -24,18 +24,22 @@ struct Her {
     bool riding = false;
 };
 void before(const Her& her, const walkers::Scene& scene);              // ahead of the walkers' step
+const wchar_t* street_caption(bool ko,bool free,bool& reply);
 void after(const Her& her);                                            // after it: what she has done to them
 // How one of them stands, walks and looks. act: what his doing asks for if the mind wants nothing.
 void dress(int slot, const walkers::Walker& w, city::Act own, city::PersonState& s);
 void lay(std::vector<city::Person>& out);                              // whoever lies in the street
-// How far a bullet gets before it meets somebody, reach if nobody: what it does to him is episode::shoot()'s. City units.
+// How far a bullet gets before it meets somebody, reach if nobody: legacy vehicle probe outside fight::shoot. City units.
 float person_ahead(const float from[3], const float way[3], float reach);
 bool chased();                                                         // a constable is on his way to her, speaks to her or runs after her; not when she is only looked for
 bool stage();                                                          // she is on her way to the station, or in it: nobody else speaks to her
 void spoken(uint32_t citizen);                                         // she is talking to him: called as long as she does
 // Somebody who has recognised her opens his mouth. says: he has something to say just now, and it waits a few seconds to be shown;
 // said: it is up, for so long (city_aside.inl).
-struct Said { uint32_t who = ~0u; std::wstring text; bool loud = false, first = false; };         // loud: from further off; first: others have to wait for it
+struct Said { uint32_t who = ~0u; std::wstring text; bool loud = false, first = false;
+    const wchar_t *description = nullptr, *english = nullptr;
+    const char* voice = nullptr;
+};         // loud: from further off; first: others have to wait for it
 bool says(Said& out);
 void said(float seconds);
 // Saves of Lara's Home take it along in a file beside their own.

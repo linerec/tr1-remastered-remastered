@@ -194,7 +194,7 @@ void colours(Canvas& c, int which) {                       // flags: 0 the city'
         c.shape({W * .34f, H * .46f, W * .37f, H * .18f, W * .44f, H * .34f, W * .5f, H * .13f, W * .56f, H * .34f, W * .63f, H * .18f, W * .66f, H * .46f}, 0xFFD8AE4A);
         return;
     }
-    if (which == 1) { for (int i = 0; i < 8; ++i) c.box(W * float(i) / 8, 0, W / 8 + 1, H, i % 2 ? 0xFFF2EEDC : 0xFF1C6A72); fitted(c, L"UP THE ROVERS", L"Impact", H * .32f, 0xFFB02A24, W * .06f, H * .32f, W * .88f, false); return; }
+    if (which == 1) { for (int i = 0; i < 8; ++i) c.box(W * float(i) / 8, 0, W / 8 + 1, H, i % 2 ? 0xFFF2EEDC : 0xFF1C6A72); fitted(c, L"UP THE ROVERS", L"Impact", H * .30f, 0xFFB02A24, W * .12f, H * .33f, W * .76f, false); return; }
     static const uint32_t k[5] = {0xFFD8BE2A, 0xFFB8302A, 0xFF23448A, 0xFFF0EEE4, 0xFF1C1E22};
     const uint32_t a = k[which % 5], b = k[(which * 2 + (which % 5 == 4 ? 2 : 1)) % 5];
     c.box(0, 0, W, H, a);
@@ -277,7 +277,7 @@ void luggage(Canvas& c, const wchar_t* text) {             // a brown label, wri
     c.text(text, L"Segoe Print", H * .098f, 0xFF2A2A44, W * .08f, H * .22f, W * .86f, Canvas::LEFT, true, false, true, .92f);
     c.speckle(uint32_t(text[0]), .08f);
 }
-// 0 hearts, 1 eggs, 2 paper boats, 3 leaves, 4 bats and turnip faces, 5 snow and stars, 6 daffodils, 7 strawberries, 8 the sun and the sea,
+// 0 hearts, 1 eggs, 2 paper boats, 3 leaves, 4 bats and turnip faces, 5 fir and stars, 6 daffodils, 7 strawberries, 8 the sun and the sea,
 // 9 rockets, 10 small flags. Cut out of paper by somebody with other things to do.
 void window(Canvas& c, int which) {
     const float W = float(c.w), H = float(c.h);
@@ -313,11 +313,23 @@ void window(Canvas& c, int which) {
         else { c.shape({x, y, x - z * .5f, y - z * .5f, x - z * 1.3f, y - z * .2f, x - z * .9f, y + z * .05f, x - z * .5f, y + z * .02f, x, y + z * .5f, x + z * .5f, y + z * .02f, x + z * .9f, y + z * .05f, x + z * 1.3f, y - z * .2f, x + z * .5f, y - z * .5f}, 0xFF241C28); c.disc(x, y - z * .06f, z * .2f, z * .24f, 0xFF241C28); }
     }
     else if (which == 5) {
-        std::vector<float> l{0, 0};
-        for (int i = 0; i <= 64; ++i) { l.push_back(W * float(i) / 64); l.push_back(H * (.16f + .16f * r(i) + .30f * std::pow(std::fabs(float(i) - 32) / 32, 6.f))); }
-        l.push_back(W); l.push_back(0);
-        c.shape(l, 0xFFF4F8FC);
-        for (int i = 0; i < 9; ++i) { const float x = W * (float(i) + .5f) / 9, y = H * (.52f + .18f * float(i & 1)), z = H * .15f; c.line(x, 0, x, y, 0xFFD8D8D0, 2); for (int k = 0; k < 5; ++k) { const float a = 1.2566f * float(k) - 1.5708f; c.shape({x + z * std::cos(a), y + z * std::sin(a), x + z * .42f * std::cos(a + .628f), y + z * .42f * std::sin(a + .628f), x, y, x + z * .42f * std::cos(a - .628f), y + z * .42f * std::sin(a - .628f)}, i % 3 ? 0xFFF4D050 : 0xFFE04030); } }
+        const auto low = [&](float t) { const float u = std::fmod(t * 4, 1.f); return H * (.12f + 1.1f * u * (1 - u)); };       // it hangs in four bows
+        for (int i = 0; i < 9; ++i) {                          // stars of straw and red card on threads, behind the green
+            const float t = (float(i) + .5f) / 9, x = W * t, y = H * (.66f + .13f * float(i & 1)), z = H * .11f; c.line(x, low(t), x, y, 0xFFB8B0A0, 1.5f);
+            std::vector<float> l;
+            for (int k = 0; k < 10; ++k) { const float a = .62832f * float(k) - 1.5708f, q = k & 1 ? z * .42f : z; l.push_back(x + q * std::cos(a)); l.push_back(y + q * std::sin(a)); }
+            c.shape(l, i % 3 == 1 ? 0xFFB02A28 : 0xFFD8B458);
+        }
+        static const uint32_t fir[] = {0xFF12301C, 0xFF1C4426, 0xFF285A32, 0xFF3A7040};
+        for (int i = 0; i < 2600; ++i) {                      // needles: the dark ones first, the light ones on top
+            const float t = r(i * 3 + 1), x = W * t, y = low(t) + H * .085f * (r(i * 3 + 2) + r(i * 5 + 7) - 1), a = 6.2832f * r(i * 3 + 3), z = H * (.05f + .05f * r(i + 77));
+            c.line(x, y, x + z * std::cos(a), y + z * std::sin(a) * .8f + z * .25f, fir[(std::min)(3, i * 4 / 2600)], 2);
+        }
+        for (int i = 0; i < 26; ++i) {
+            const float t = (float(i) + .2f + .6f * r(i + 400)) / 26, x = W * t, y = low(t) + H * .05f * (r(i + 500) - .3f);
+            if (i % 3 == 0) { const float z = H * .055f; const uint32_t k = i % 2 ? 0xFFB4262A : 0xFFC89A34; c.disc(x, y + z, z, z, k); c.disc(x - z * .3f, y + z * .65f, z * .28f, z * .28f, 0xFFFFF2DC); }
+            else { c.disc(x, y, H * .05f, H * .05f, 0x50FFC860); c.disc(x, y, H * .024f, H * .024f, 0xFFFFF0C0); }
+        }
     }
     else if (which == 6) for (int i = 0; i < 16; ++i) {
         const float x = W * (float(i) + .5f) / 16, y = H * (.38f + .18f * r(i)), z = H * .17f; c.line(x, y, x + 9 * (r(i + 9) - .5f), H, 0xFF3C8A3A, 7);

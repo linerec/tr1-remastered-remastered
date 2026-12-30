@@ -707,8 +707,12 @@ class Small:
         t, k = self.tags(p, minute, lang, weather, tags), p['k']
         d, _, real = self.city.when(minute)
         num = {'a': self.folk.age(p), 'd': real % 365, 'h': int(minute) % DAY//60, 'md': 0}
+        if not t.intersection({'at_stop', 'at_bench', 'in_queue', 'at_counter', 'in_pub', 'shelter', 'in_lift', 'on_train'}):
+            return None
         now, some = self.p.going(k, minute)['ids'], {}
         for i, (key, cond, en, ko) in enumerate(ASKS):
+            if key not in {'bus', 'train', 'fine_day', 'rainy', 'sky_why', 'hot', 'town_like', 'famous_for', 'where_go', 'where_eat'}:
+                continue
             child = any(c == 'a<16' or c == 'a<14' or c == 'a<13' or c == 'a<18' for c in cond)
             if 't:'+key in now or not holds(cond, t, num) or lang == 'ko' and num['a'] < 16 and not child and any(q[0] == key and 'a<16' in q[1] for q in ASKS) or num['a'] < 16 and not child and lang == 'ko':
                 continue

@@ -1,6 +1,7 @@
 // Inside quest.cpp, simulation thread only. The companion owns the mapping and the
 // opt-in lifetime. No background process, file, HTTP client or key is started by TRR.
 namespace cityTalk { void exchange(residents::Packet&); }     // city_talk.inl
+namespace townEdit { bool neighbour(int item); }              // town_editor.inl: an open talk with him, if a model can hold one
 namespace life {
 using namespace residents;
 struct Resident {
@@ -400,6 +401,7 @@ void offer(uint8_t* lara, bool act, std::wstring& prompt) {
     live.focus = i;
     auto& r = live.actors[i];
     prompt = talk_prompt(g_script,widen(r.plan.name));
+    if (act && townEdit::neighbour(i)) {prompt.clear();return;}
     if (act && (r.event != Greeting || live.ticks >= r.nextSpeech)) event(i,Greeting);
 }
 void speak(uint8_t* lara) {

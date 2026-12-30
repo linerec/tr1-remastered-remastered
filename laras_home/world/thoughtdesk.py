@@ -41,6 +41,7 @@ class Desk(citizens.Desk):
         self.large = large
         self.night, self.pairs = Night(self.mind), overheard.Overheard(self.mind)
         self.mind.prepared.scene_heard = lambda p, minute, lang: overheard.hearsay(self.mind, p, minute, lang)
+        self.frame = None
         self.wire = wire
         if wire is not None:                                # two seconds, beside the first talk
             threading.Thread(target=self.mind.ties.load, daemon=True).start()
@@ -62,10 +63,11 @@ class Desk(citizens.Desk):
     def send(self, kind, k, scene, what, big=False):
         """Hand a request to the one worker. what is given back with the answer."""
         scene['thought'] = True
+        provider = self.large if big and self.large else self.provider()
         self.director.calls += 1
         self.gov.begin(k)
-        self.gov.counts[kind] = self.gov.counts.get(kind, 0)+(kind in ('night', 'overheard', 'prefetch'))
-        self.pending = self.director.executor.submit(self.large if big and self.large else self.provider(), scene), kind, k, scene, what
+        self.gov.counts[kind] = self.gov.counts.get(kind, 0)+(kind in ('night', 'overheard', 'prefetch', 'scene'))
+        self.pending = self.director.executor.submit(provider, scene), kind, k, scene, what
 
     @staticmethod
     def raw(future):
@@ -91,7 +93,9 @@ class Desk(citizens.Desk):
             return self.said(r, job.lang, reply)
         sent, kept, written = used or (budget.tokens(scene['system'])+budget.tokens(scene['user']) if raw else 0, 0, budget.tokens(raw) if raw else 0)
         self.gov.end(k, bool(raw), sent, written, kept)
-        if kind == 'overheard':
+        if kind == 'scene':
+            what(raw)
+        elif kind == 'overheard':
             if self.pairs.finish(what, raw) and self.pairs.more and self.wire:
                 self.wire.more(self.done, *self.pairs.more)
         elif kind == 'night':
@@ -131,6 +135,8 @@ class Desk(citizens.Desk):
         job, since = self.pending[4][1], now-self.asked_at
         p = self.city.folk[r.citizen]
         if since >= PATIENCE[2]:
+            if 'frame' in job.scene:
+                return self.said(r, lang, Reply(job.scene['frame']['line']))
             here = job.place if job.place is not None and 0 <= job.place < len(self.city.folk.places) else None
             self.gov.counts['waited'] = self.gov.counts.get('waited', 0)+1
             return self.said(r, lang, self.mind.done(p, job.minute, lang, job.text, self.mind.alone(p, job.minute, lang, job.text, job.weather, here), job.weather))
@@ -155,7 +161,10 @@ class Desk(citizens.Desk):
         blocked = self.busy()
         if blocked:
             self.gov.flying.setdefault(k, self.gov.clock())
-        got = self.mind.plan(k, r.minute, lang, text, r.weather, place)
+        if self.frame and (self.frame['serial'], self.frame['citizen']) == (r.serial, k):
+            got = Reply(self.frame['line']) if blocked else self.mind.panel(r, lang, self.frame)
+        else:
+            got = self.mind.plan(k, r.minute, lang, text, r.weather, place)
         if blocked and (self.pending is None or self.pending[2] != k):
             self.gov.flying.pop(k, None)
         if isinstance(got, Job):
@@ -175,10 +184,15 @@ class Desk(citizens.Desk):
         p = self.city.folk[r.citizen]
         self.shape = self.mind.shape(p, r.minute, reply, r.weather)
         self.gave = reply
-        self.mind.prepared.suggest(p, r.minute, lang, r.weather)
+        framed = self.frame and self.frame['serial'] == r.serial
+        if not framed:
+            self.mind.prepared.suggest(p, r.minute, lang, r.weather)
         if self.wire:
             self.wire.shown(r.serial, r.citizen, self.shape, reply)
-            self.offer(lang, first=r.citizen)
+            if framed:
+                self.wire.ready([(r.citizen, lang, reply.line, [text for _, text in self.frame['rows']])])
+            else:
+                self.offer(lang, first=r.citizen)
         self.item = r.citizen
         self.done = r.serial
         self.answer = citizens.Answer(r.serial, r.citizen, 2 if reply.source in ('small', 'large') else 1, self.mind.minds.trust(p, r.minute), self.city.folk.full(r.citizen, lang), ((r.citizen, reply.line),))
@@ -242,6 +256,7 @@ class Desk(citizens.Desk):
         s = self.wire.sample()
         if s is None:
             return
+        self.frame = s.frame
         self.minute, self.flags = s.minute, s.flags
         self.mind.finished = s.finished
         self.mind.her.update(s.fame)

@@ -6,19 +6,19 @@
 
 namespace trmod { namespace objectives {
 enum class Goal {
-    Phone, StudyExit, Town, Inn, Callum, Geoffrey, Key, Outfit, Guns, Gate, Cave, Wall,
+    Bell, Gallery, Case, Rest, Phone, StudyExit, Town, Inn, Callum, Geoffrey, Key, Outfit, Guns, Gate, Cave, Wall, Greece, Egypt, Island,
     Car, Neighbour, Auditions, Report, Site, Errand
 };
 inline bool side(Goal g) { return g >= Goal::Neighbour; }
 constexpr const char* cast[] = {"businesswoman", "monk", "mayor", "loafer", "exterminator",
                                "butler", "hunter", "masked", "pilgrim"};
 constexpr int castCount = int(sizeof(cast)/sizeof(*cast));
-constexpr int capacity = 3 + castCount + 3 + 18;
+constexpr int capacity = 6 + castCount + 3 + 18;
 
 // Each entry represents one destination. The journal groups the interviews
 // into a single row, but each of the remaining actors can be located.
 struct Pin {
-    Goal goal = Goal::Phone;
+    Goal goal = Goal::Bell;
     int x = 0, y = 0, z = 0;         // world point just above the object / head
     wchar_t name[40] = {};
     bool visible = false;             // nearby, available and outside dialogue
@@ -33,6 +33,8 @@ struct Page {
     int absent = 0;                   // of those the journal still counts on: not in town now, so without a pin
     int comings = 0;                  // the first of them to come: who, and when
     wchar_t coming[3][64] = {};
+    int seas = 0;                     // what the people by the water say is in the fog: a title and what she has been told
+    wchar_t sea[12][96] = {};
 };
 struct Channel {
     std::mutex lock;
@@ -57,17 +59,24 @@ struct Nobody_later { void operator()(Goal, const char*) const {} };
 template<class World, class Place, class Away, class Later = Nobody_later>
 void collect(Page& page, const World& w, bool key, bool guns, Place place, Away away, Later later = Later()) {
     if (!w.flag("campaign")) return;
+    if (w.flag("relic_due")) place(Goal::Gallery, "gallery");             // she still carries what belongs on a stand
     const bool open = w.flag("gate_open");
     const bool wall = w.flag("tr1_complete");
     if (wall) place(Goal::Wall, "china");
+    else if (open && w.flag("journeys") && w.finished(2)) place(Goal::Island, "supply_board");       // the next country, once the one before it is done
+    else if (open && w.flag("journeys") && w.finished(1)) place(Goal::Egypt, "customs_bench");
+    else if (open && w.flag("journeys") && w.finished(0)) place(Goal::Greece, "ferry_office");
     else if (open) place(Goal::Cave, "peru_door");
-    else if (!w.flag("called")) place(Goal::Phone, "desk");
+    else if (!w.flag("called")) {
+        // St Bride's first: at its gate, inside it at the lever. Then the gallery, then five minutes at the desk.
+        if (!w.flag("museum_seen") && w.flag("museum_open")) place(Goal::Gallery, "gallery");
+        else if (!w.flag("museum_seen")) place(Goal::Bell, w.flag("line_inside") ? "line_landing" : "line_gate");
+        else if (!w.flag("line_owned")) place(Goal::Case, "line_case");
+        else place(w.flag("telephone_film") ? Goal::Rest : Goal::Phone, "desk");
+    }
     else if (!w.flag("town_clothes")) place(Goal::Town, "wardrobe");
     else if (!w.flag("briefed")) place(Goal::Inn, "kettle_door");
-    else if (!w.flag("hired")) {
-        place(Goal::Callum, "punk");
-        place(Goal::Geoffrey, "porter");
-    } else {
+    else {
         const bool dressed = w.flag("dressed");
         if (!dressed) {
             if (key) place(Goal::Outfit, "wardrobe");
@@ -75,6 +84,10 @@ void collect(Page& page, const World& w, bool key, bool guns, Place place, Away 
         }
         if (!guns) place(Goal::Guns, "pistols");
         if (dressed && guns) place(Goal::Gate, "winston");
+        else if (!w.flag("hired")) {        // who might come along: Winston's wish, no condition
+            place(Goal::Callum, "punk");
+            place(Goal::Geoffrey, "porter");
+        }
     }
 
     if (!w.flag("door_open")) return;

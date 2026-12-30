@@ -12,7 +12,8 @@ struct Walker { float x = 0, y = 0, z = 0, vx = 0, vz = 0, ex = 0, ey = 0, ez = 
 using Blocked = bool (*)(const float from[3], const float to[3]);              // city units, y up: is a wall between them
 
 void nods_air(const Air& air);                                      // any thread: as the sky has it now
-void nods_step(const Walker& w, Blocked blocked);                   // control thread, 30 Hz; level coordinates, y down
+using SetOut = void (*)(int thing, bool out);                       // the shopkeeper brings in the body with its picture
+void nods_step(const Walker& w, Blocked blocked, SetOut set_out = nullptr); // control thread, 30 Hz; level coordinates, y down
 void nods_draw(std::vector<Moving>& out, float share);              // render thread; share of the way from the last tick to this one
 void nods_shut();                                                   // with the city file
 struct NodStats { int rows = 0, shown = 0, moving = 0, crows = 0; bool follows = false; };

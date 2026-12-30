@@ -90,6 +90,7 @@ void begin(uint8_t* lara){
     day.ticks+=year::leap();
     year::tick(day.ticks);
     daylight::publish(year::show(day.ticks));
+    tide::tick(year::today(),year::hour()); // JOY tide
     journal::world.minute=town::minutes(day.ticks);
     if(day.ticks>=journal::flushAt){journal::save();journal::flushAt=day.ticks+150;}
     for(int j=0;j<3;++j)if(g_ui.heard[j].serial && day.ticks>=day.expiry[j]){

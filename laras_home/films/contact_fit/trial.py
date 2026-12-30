@@ -152,8 +152,10 @@ def make():
         if text.count(token)!=1:
             raise ValueError('Expected the original telephone scene: '+token)
     text=text[:text.index('shot 5 3300')]+f'shot 5 {ms}\n  when first\n'+shot+'\n'+text[text.index('# ----',text.index('shot 5 3300')):]
-    text=text.replace('shot 91 2600','shot 91 4400').replace('  hold lara right two_fingers at 300\n','  hold lara right two_fingers at 300\n  hold lara right none at 3800\n')
+    text=text.replace('shot 91 2600','shot 91 4400')
     text=text[:text.index('shot 92 3000')]+f'shot 92 {ms}\n  when again\n'+shot+text[text.index('shot 93 5000'):]
     text=text.replace('path book 0 -5.02 .60 4.66 30','path book 0 %.6f %.6f %.6f 0\n  act book bound at 0'%tuple(landing))
-    (out/'telephone.film').write_text(text,encoding='utf8',newline='')
+    sys.path.insert(0,str(src/'laras_home/films'))
+    from fit_film import study
+    (out/'telephone.film').write_text(study(text),encoding='utf8',newline='')
     print('length',ms,'pickup',pickup_ms)

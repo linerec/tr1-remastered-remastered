@@ -1,5 +1,8 @@
 // What Lara can do in Mere Records (a listening post), Marlowe Books (books to leaf through) and at Oxley the tobacconist's
 // (the Kingsmere Courier of the day, which also lies about in the pub and the library). See city_rooms_play.h.
+#include "account.h" // JOY tide
+#include "own_things.h" // JOY tide
+#include "tide_tables.h" // JOY tide
 #include "city_rooms_play.h"
 
 #include <algorithm>
@@ -13,8 +16,10 @@
 
 #include "city_citizens.h"
 #include "city_fame.h"
+#include "city_last_train.h"
 #include "city_mind.h"
 #include "city_press.h"
+#include "dagger_shen_news.h" // DAGGER shen
 #include "almanac.h"
 #include "common.h"
 #include "game_tr1.h"

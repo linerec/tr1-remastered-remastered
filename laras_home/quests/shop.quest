@@ -1,0 +1,66 @@
+; Dora Nett at Tide Tables. The old brass clue and the free splice have first call here.
+[quest]
+level = 0
+
+[occasion shop_tide]
+title = Tide Tables
+cast = line_sails 18.63 758.16 87 work
+when = line_near_rope
+
+[zone shop_air]
+area = 19.06 757.64 19.82 758.01
+height = 2240 2610
+pin = 2435
+
+[zone shop_light]
+area = 19.06 758.01 19.82 758.31
+height = 2240 2610
+pin = 2435
+
+[zone shop_line]
+area = 19.06 758.31 19.82 758.68
+height = 2240 2610
+pin = 2435
+
+[talk shop_air]
+on = use shop_air
+when = !owns bottle
+camera = none
+prompt = Inspect spare air bottle
+say = line_sails: I went down for my wedding ring. With that bottle I had time to look for his as well.
+do = buy bottle
+
+[talk shop_light]
+on = use shop_light
+when = !owns torch
+camera = none
+prompt = Inspect halogen torch
+say = line_sails: From the end of the jetty, in that fog, I could see he'd left the last H off Hannah.
+do = buy torch
+
+[talk shop_line]
+on = use shop_line
+when = line_owned, line_rope, !owns reel
+camera = none
+prompt = Inspect deep-water reel
+say = line_sails: Forty-two metres. I put Dad's lump at thirty. You'll feel it go through your glove.
+do = buy reel
+
+; Called only by the counter. Dora has reach zero.
+[talk shop_short]
+on = talk line_sails
+camera = none
+say = line_sails: I can put it by, love. Nobody ever looks in the box marked screws.
+
+[zone shop_tables]
+area = 19.06 758.69 19.82 758.91
+height = 2240 2610
+pin = 2435
+
+[talk shop_tables]
+on = use shop_tables
+when = !owns tables
+camera = none
+prompt = Inspect the Kingsmere tide tables
+say = line_sails: Go an hour before low water. You'll see the prawns in the pools under the piles.
+do = buy tables

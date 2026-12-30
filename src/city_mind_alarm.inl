@@ -36,13 +36,13 @@ bool lies(const Alarm& q) { return q.dead != ~0u; }         // there is somebody
 bool dangerous(const Alarm& q) { return q.hers && (g.now.seconds - q.last < 14 || (g.now.armed && g.now.seconds - q.last < 90)); }
 bool with_child(int i) {
     const auto& w = body(i);
-    if (person(slot[size_t(i)].who).age < 13) return true;
-    for (int k = 0; k < int(slot.size()); ++k) if (slot[size_t(k)].who != ~0u && (body(k).with == i || w.with == k || (w.with >= 0 && body(k).with == w.with)) && person(slot[size_t(k)].who).age < 13) return true;
+    if (person(slot[size_t(i)].who).age < 18) return true;
+    for (int k = 0; k < int(slot.size()); ++k) if (slot[size_t(k)].who != ~0u && (body(k).with == i || w.with == k || (w.with >= 0 && body(k).with == w.with)) && person(slot[size_t(k)].who).age < 18) return true;
     return false;
 }
 float inner(const Alarm& q) {                               // nobody passes nearer than this
-    const float t = float(g.now.seconds - q.at);
-    return !lies(q) ? 0.f : t < 90 ? 9.5f : (std::max)(5.5f, 9.5f - (t - 90) * .03f);
+    const float t = float(g.now.seconds - q.at); // FEEL: space for the ambulance and a closer ring when safe
+    return !lies(q) ? 0.f : q.alive && !dangerous(q) ? 3.2f : t < 90 ? 9.5f : (std::max)(5.5f, 9.5f - (t - 90) * .03f);
 }
 // The first of those who saw it brings the scene with him. A shot and the one it hit are one thing; so is the next shot.
 Alarm* alarm_for(uint32_t number, const Deed& d) {
@@ -60,6 +60,7 @@ Alarm* alarm_for(uint32_t number, const Deed& d) {
     for (Alarm& k : alarm_) if (!q && !k.deed) q = &k;
     if (!q) { q = alarm_; for (Alarm& k : alarm_) if (k.at < q->at) q = &k; }
     const uint32_t was = q->deed;
+    const double lastShot = old == q ? old->last : -1e9; // FEEL: preserve a shot preceding the injury
     if (was) for (Slot& a : slot) if (a.al == was) a.al = old == q ? number : 0;
     *q = Alarm();
     q->deed = number;
@@ -67,6 +68,7 @@ Alarm* alarm_for(uint32_t number, const Deed& d) {
     q->at = q->last = now;
     q->ends = now + (body_ ? 1500 : kShotLasts);
     q->alive = d.kind == KnockedDown;
+    if (q->alive && !g.now.armed && !g.now.riding) q->last = lastShot; // FEEL: no moving gun cordon for an unarmed fall
     q->dead = body_ && d.to != kLara && d.to != kNobody ? as_citizen(d.to) : ~0u;
     q->hers = d.who == kLara;
     return q;
@@ -127,12 +129,14 @@ int telephone(const Alarm& q, int i, float& way, float most = 1e9f) {
 // Who does what. All who were there at once, for it is one who goes to the telephone and not eleven.
 void cast(Alarm& q) {
     q.cast = true;
+    bool managed = false;
+    for (const auto& c : focus::town().groups) if (c.type && c.event.deed == q.deed) managed = true;
     struct Best { int i = -1; float v = 0; } help, keep, call;
     int all = 0, run = 0, there_ = 0;
     for (const Slot& a : slot) there_ += a.al == q.deed;
     const int many = int(slot.size());
     std::fill(kids.begin(), kids.end(), uint8_t(0));
-    for (int i = 0; i < many; ++i) if (slot[size_t(i)].who != ~0u && person(slot[size_t(i)].who).age < 13) { kids[size_t(i)] = 1; if (there(body(i).with)) kids[size_t(body(i).with)] = 1; }
+    for (int i = 0; i < many; ++i) if (slot[size_t(i)].who != ~0u && person(slot[size_t(i)].who).age < 18) { kids[size_t(i)] = 1; if (there(body(i).with)) kids[size_t(body(i).with)] = 1; }
     for (int i = 0; i < many; ++i) if (there(i) && there(body(i).with) && kids[size_t(body(i).with)]) kids[size_t(i)] = 1;
     for (int i = 0; i < many; ++i) {                        // nobody goes away and leaves the one he came with
         Slot& a = slot[size_t(i)];
@@ -158,20 +162,21 @@ void cast(Alarm& q) {
         a.lot = LRing;
         ++all;
         if (kids[size_t(i)]) { a.lot = LChild; a.keep = 32 + 8 * r; a.haste = 1; if (a.due > g.now.seconds) a.due -= .45 * (a.due - g.now.seconds); continue; }
-        if (follows) continue;                              // he goes where the other goes
+        if (follows) continue;
+        if (managed) { a.lot = d < 16 ? LRun : LOff; a.haste = 1; continue; }                              // he goes where the other goes
         // Panic is rare: one who is afraid by nature, and near it, and has nobody beside him.
         const float nerve = .55f * p.cou + .25f * p.courtesy - .22f * fear + 26 * r + .5f * (std::min)(d, 20.f);
-        if (alone && p.age > 12 && p.age < 72 && nerve < (there_ < 9 ? 22 : 33) && run <= all / 28) { a.lot = LRun; ++run; continue; }
+        if (alone && p.age >= 18 && p.age < 72 && !(p.flags & Medic) && nerve < (there_ < 9 ? 22 : 33) && run <= all / 28) { a.lot = LRun; ++run; continue; } // FEEL
         if (r < .40f + .004f * (50 - float(p.cou)) + (w.purpose == walkers::ToWork || w.purpose == walkers::ToSchool ? .16f : 0.f) + (lies(q) ? 0.f : .2f)) { a.lot = LOff; a.keep = 26 + 12 * share(a.who, q.deed ^ 0x53); }
         a.haste = d < 9 || share(a.who, q.deed ^ 0x54) < .18f + .004f * fear;
-        const bool can = a.saw && p.age > 17 && p.age < 68 && !(p.limits & (citizens::Knees | citizens::Back)) && d > 1.5f && d < 24;
+        const bool can = a.saw && p.age > 17 && p.age < 68 && !(p.limits & (citizens::Knees | citizens::Back)) && d < 24; // FEEL: the nurse may already be beside him
         if (!can || !lies(q)) continue;
         const bool police = p.flags & Police, medic = (p.flags & Medic) != 0;
         const float brave = .8f * p.cou + .5f * p.war + (police ? 40.f : 0.f) + (medic ? 70.f : 0.f) - .9f * d - .15f * fear + 14 * r, firm = p.cou + (police ? 90.f : 0.f) + (medic ? 10.f : 0.f) + .2f * p.agg - 1.1f * d + 16 * r;
         const Tie* t = nullptr;
         const int n = ties(a.who, &t);
         bool own = false;
-        for (int k = 0; k < n; ++k) own = own || (t[k].who == q.dead && (t[k].kind == TMate || t[k].kind == TChild || t[k].kind == TParent || t[k].kind == TSibling || t[k].kind == TLove) && t[k].close > 28);
+        for (int k = 0; k < n; ++k) own = own || (t[k].who == q.dead && (t[k].kind == TMate || t[k].kind == TChild || t[k].kind == TParent || t[k].kind == TSibling || t[k].kind == TLove || t[k].kind == TFriend || t[k].kind == TKin) && t[k].close > 28);
         if (own) { a.lot = LHelp; a.own = true; continue; }              // it is his own: nobody holds him
         if (brave > help.v && brave > 58) { if (help.v > keep.v) keep = help; help = {i, brave}; }
         else if (firm > keep.v && firm > 56) keep = {i, firm};
@@ -192,7 +197,7 @@ void cast(Alarm& q) {
             if (a.al != q.deed || (a.lot != LRing && a.lot != LOff) || !a.saw || body(i).with >= 0) continue;
             const float off_ = metres(px[size_t(i)], pz[size_t(i)], q.x, q.z);
             const Person p = person(a.who);
-            if (off_ > 26 || p.age < 16 || p.age > 66 || p.cou < 40) continue;
+            if (off_ > 26 || p.age < 18 || p.age > 66 || p.cou < 40) continue;
             float way = 0;
             const int at = telephone(q, i, way, least - (off_ < 4 ? 8.f : 0.f));
             if (at >= 0 && way + (off_ < 4 ? 8.f : 0.f) < least) { least = way + (off_ < 4 ? 8.f : 0.f); to = at; call.i = i; }
@@ -213,7 +218,7 @@ Move stands_there(int i, const Alarm& q, double until) {
     if (m.seconds < .3f) m.seconds = .3f;
     m.up = w.doing != walkers::Sit && !a.stays;
     if (a.lot == LKeep) { m.act = uint8_t(r < .34f ? ActCalm : r < .6f ? ActLookRound : ActStand); if (r > .3f && r < .75f) { m.look = LookAround; m.at = kNoWhere; } return m; }
-    if (person(a.who).age < 13) { m.act = ActHearNervous; return m; }
+    if (person(a.who).age < 18) { m.act = ActHearNervous; return m; }
     if (r < .17f) m.act = ActAghast;
     else if (r < .36f) m.act = ActFrozen;
     else if (r < .50f) m.act = ActHearNervous;
@@ -265,6 +270,11 @@ bool alarmed(int i, Move& m) {
     Alarm* q = alarm_of(a.al);
     if (!q) { a.al = 0; a.lot = LNone; return false; }
     if (!q->cast) cast(*q);
+    // FEEL: no second pair of hands at the old point of impact.
+    if (a.lot==LHelp && q->alive) for (auto& c : focus::town().groups)
+        if (c.type && c.down && c.event.subject==q->dead && c.find(focus::Helper)>=0) {
+            a.al=0; a.lot=LNone; return false;
+        }
     const auto& w = body(i);
     const double now = g.now.seconds;
     const int32_t it = kDeedAt | int32_t(q->deed & 0xFFFFFF);
@@ -333,7 +343,7 @@ bool alarmed(int i, Move& m) {
             return true;
         case LHelp: {
             // Not while she stands over him with a pistol in her hand, unless it is his own.
-            const bool clear = a.own || (metres(g.now.x, g.now.z, q->x, q->z) > 4.2f || !q->hers) || now - q->last > (g.now.armed ? 26 : 12);
+            const bool clear = !g.now.armed && (a.own || !dangerous(*q) || now - q->last > 6);
             if (!clear) { if (d < 6.2f && !gets) { m = away(a, *q, 6.8f); return true; } m = stands_there(i, *q, now + 1.5); m.seconds = (std::min)(m.seconds, 1.5f); return true; }
             a.phase = PUp;
             a.since = now;
@@ -399,6 +409,8 @@ bool alarmed(int i, Move& m) {
         }
         m = {uint8_t(a.phase == PDown ? ActKneelDown : a.phase == PKneel ? ActKneel : a.phase == PRise ? ActKneelUp : ActCover), a.manner, LookAt, it, float(a.due - now) + .02f, 0};
         m.into = true;
+        if (!q->alive && a.phase==PKneel) fight::grieve(a.who,q->x,q->z);
+        if (q->alive || a.phase==PRise) fight::tending(a.who,m); // FEEL
         return true;
     }
     case PRang:
@@ -411,7 +423,7 @@ bool alarmed(int i, Move& m) {
         a.phase = PGone;
         return false;
     default:                                                // his day goes on; round it
-        if (!w.barred || !lies(*q) || person(a.who).age < 13) return false;
+        if (!w.barred || !lies(*q) || person(a.who).age < 18) return false;
         a.lot = LPass;                                      // no way through: he stands with the others for a while
         a.phase = PRing;
         a.since = now;
@@ -444,9 +456,10 @@ void alarm_step(const Now& n) {
         const auto& w = body(i);
         if (w.doing == walkers::Run || w.doing == walkers::Board) continue;
         const bool sees = g.world.net->sees(w.now.x, w.now.z, q->x, q->z);
+        if (sees && !minds::covered(q->dead)) fight::feels(a.who,q->alive ? fight::WoundSeen : fight::BodySeen,1.f-metres(w.now.x,w.now.z,q->x,q->z)*.032f,q->x,q->z); // FEEL
         if (n.seconds - q->at < 9) {                        // he had his back to it, but now everybody turns round
             if (a.play >= 0) end_play(a.play);
-            a.al = q->deed; a.lot = LNone; a.phase = PStart; a.saw = false; a.haste = 0;
+            a.al = q->deed; a.lot = LNone; a.phase = PStart; a.saw = sees; a.haste = 0; // FEEL
             a.due = n.seconds + .4 + 2.2 * share(a.who, q->deed ^ 0x83);
             q->cast = false;
             if (sees) sees_late(a.who, q->deed);

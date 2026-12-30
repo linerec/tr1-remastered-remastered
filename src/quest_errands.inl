@@ -66,13 +66,39 @@ float away(const Talk& t, uint8_t* lara) {
     }
     return best;
 }
+// What two say in passing needs both of them: metres to the one of the house who speaks in it, none if nobody does.
+float speaker_off(const Talk& t, uint8_t* lara) {
+    const auto a = street_pose(lara);
+    float far_ = -1;
+    for (const Line& l : t.lines) {
+        const int k = g_script.npc_index(l.speaker);
+        if (k < 0 || size_t(k) >= g_npc.size() || g_npc[size_t(k)].item < 0) continue;
+        const auto p = street_pose(item_at(g_npc[size_t(k)].item));
+        far_ = (std::max)(far_, std::hypot(p.x - a.x, p.z - a.z) / errand::kMetre);
+    }
+    return far_;
+}
 void tick(uint8_t* lara, int level, const World& w) {
     ++now;
     spoken::tick();
+    // The stories told in passing are all of the open air. Under the ground, and when she has been set down somewhere else, they
+    // are broken off; they were not heard to the end, so they come again when she is back.
+    const auto stands = street_pose(lara);
+    static float ox = 0, oz = 0;
+    const bool leapt = std::hypot(stands.x - ox, stands.z - oz) > 20 * errand::kMetre;
+    ox = stands.x; oz = stands.z;
+    const bool below = level == 0 && (city::rooms_below() || city::wild::here());
+    if (leapt) camera_look_cancel();
+    if (leapt || below) {
+        if (on() && !g_script.talks[s.talk].at_once) stop(60);
+        s.rest = (std::max)(s.rest, now + 60);
+        if (!on()) return;
+    }
     if (on()) {
         const Talk& t = g_script.talks[s.talk];
         if (g_scene.on || (g_run.on && !t.at_once) || at<int16_t>(lara, tr1::ITEM_HITPOINTS) <= 0) { stop(45); return; }
         if (t.on == Trigger::kHear && away(t, lara) > float(t.ear) + 4.5f) { stop(90); return; }          // she has gone on; she can come back and hear it again
+        if (t.actions.empty() && speaker_off(t, lara) > 24) { stop(90); return; }
         if (s.sound) {
             const int ms = sound::cursor(t.dub[s.line].c_str(), s.serial);
             if (ms >= 0 && now - s.from < 30 * 30) s.until = (std::max)(s.until, now + 8);
@@ -98,7 +124,7 @@ void tick(uint8_t* lara, int level, const World& w) {
         if (t >= 0 && g_script.talks[t].captions) { g_zone_armed[i] = 0; begin(t); return; }
     }
     const int a = pick(g_script, level, Trigger::kAuto, std::string(), w);
-    if (a >= 0 && g_script.talks[a].captions) { begin(a); return; }
+    if (a >= 0 && g_script.talks[a].captions && (!g_script.talks[a].actions.empty() || speaker_off(g_script.talks[a], lara) < 14)) { begin(a); return; }
     for (const Talk& t : g_script.talks) {
         if (t.on != Trigger::kHear || (t.level >= 0 && t.level != level)) continue;
         const int k = g_script.npc_index(t.target);
@@ -258,7 +284,7 @@ void tick(const World& w) {
         m.seed = uint32_t(i) + 7;
         m.scale = float(c.scale);
         next.push_back(m);
-        if (c.light > 0) lamps.push_back({{x, (c.has_y ? float(c.y) : 2560.f - city::height(x, z)) - 130, z}, float(c.light) * errand::kMetre, {1.f, .66f, .30f}, -float(c.power), false, {}});
+        if (c.light > 0) lamps.push_back({{x, (c.has_y ? float(c.y) : 2560.f - city::height(x, z)) - float(c.lift), z}, float(c.light) * errand::kMetre, {1.f, .66f, .30f}, -float(c.power), false, {}});
     }
     const std::lock_guard<std::mutex> hold(gate);
     std::swap(next, shown);
@@ -277,8 +303,27 @@ bool seen(const Strain& q, uint8_t* lara) {
     street::Pose p;
     if (k < 0 || !folk::pose(size_t(k), p) || !cityphys::ready()) return false;
     const auto a = street_pose(lara);
-    if (!errand::in_view({p.x, p.y, p.z}, p.yaw, {a.x, a.y, a.z}, float(q.metres))) return false;
     const auto from = folk::to_city(p.x, p.y - float(folk::eyes(size_t(k))), p.z), to = folk::to_city(a.x, a.y - 420, a.z);
+    float range = float(q.metres);
+    if (q.lit) {
+        const auto inside = [&](const std::vector<std::string>& zones) {
+            for (const auto& id : zones) {
+                const int i = g_script.zone_index(id);
+                if (i >= 0 && in_zone(g_script.zones[i], lara)) return true;
+            }
+            return false;
+        };
+        size_t n = 0;
+        const auto* file = city::file();
+        const auto* list = file ? file->get<city::Lamp>("LAMP", n) : nullptr;
+        range *= errand::sight_scale(to, list, n, year::light(daylight::clock_ticks().load(std::memory_order_relaxed)).lamps, inside(q.windows), inside(q.shade));
+    }
+    bool glass = false;
+    if (folk::here(size_t(k))) {
+        const auto& actor = folk::cast[k];
+        glass = actor.mode == folk::Player::Leads && actor.guide.paused > 0 && g_script.walks[actor.walk].glass;
+    }
+    if (!errand::in_view({p.x, p.y, p.z}, p.yaw, {a.x, a.y, a.z}, range, glass)) return false;
     const float f[3] = {from.x, from.y, from.z}, t[3] = {to.x, to.y, to.z};
     return !cityphys::ray(f, t, cityphys::SEE_FIXED).hit;
 }
@@ -360,7 +405,8 @@ bool GameWorld::is(const std::string& what) const {
     case State::Dates: { const int d = year::today(); return q.from <= q.to ? d >= q.from && d <= q.to : d >= q.from || d <= q.to; }
     case State::Days: { const int d = year::today(); return (q.days >> year::weekday(d) & 1u) || ((q.days >> 7 & 1u) && year::holiday(d)); }
     case State::Driving: return stock::driven(q.who);
-    case State::Lamps: return stock::driven("") && veh_rt::lamps_lit();
+    case State::Riding: return veh_rt::is_riding() || bike_riding() || city::bus_aboard();
+    case State::Lamps: return stock::driven("") ? veh_rt::lamps_lit() : year::light(daylight::clock_ticks().load(std::memory_order_relaxed)).lamps > .3f;
     case State::Still: {
         static street::Pose was{};
         static int since = 0, at_tick = -1;

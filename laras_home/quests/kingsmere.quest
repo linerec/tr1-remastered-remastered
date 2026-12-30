@@ -41,21 +41,21 @@ name = Man in Black
 look = 3
 idle = 5
 
-; He waits in the cafe from the telephone call on, and is gone once somebody has been hired.
+; He waits in the cafe from the telephone call on, and is gone once somebody has been hired, or she has gone up without anybody.
 [occasion commission_larson]
 title = The appointment
 cast = larson 15.42 560.30 16.5
-when = prologue, called, !hired
+when = prologue, called, !hired, !gate_open
 
 [occasion commission_callum]
 title = Somebody to carry the cases
 cast = punk 18.61 574.12 91
-when = prologue, briefed, !hired
+when = prologue, briefed, !hired, !gate_open
 
 [occasion commission_geoffrey]
 title = Somebody who keeps accounts
 cast = porter 18.64 569.19 89
-when = prologue, briefed, !hired
+when = prologue, briefed, !hired, !gate_open
 
 ; Once, when the mines lie behind her: he stands where she hired him. (The film before that stage has told her whose brother the man there is.
 ; Nobody else in town brings it up, and he does not do so again.)
@@ -933,7 +933,7 @@ name = Mountaineer
 look = 3
 idle = 0
 
-; Only between the hiring and the climb.
+; Only between the hiring and the climb (before it the street has guests enough).
 [occasion climber]
 title = Advice for the hill
 cast = mountaineer 18.65 572.35 90

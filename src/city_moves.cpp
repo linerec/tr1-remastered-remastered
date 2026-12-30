@@ -1,4 +1,11 @@
 #include "city_moves.h"
+#include "boat_near.h" // JOY boat
+#include "wonders.h" // JOY wonder
+#include "nights.h" // JOY night
+#include "lures.h" // JOY lure
+#include "city_rides.h"
+#include "toys.h" // JOY toys
+#include "city_pier.h"
 #include "city_bus.h"
 
 #include <algorithm>
@@ -248,8 +255,12 @@ void boats(std::vector<Moving>& out, const Moves& m) {
         const float roll = (std::sin(day * w + b.phase) + .35f * std::sin(day * w * 1.73f + 2 * b.phase)) * b.roll * h * .74f;
         const float pitch = (std::sin(day * w * .81f + 1.7f * b.phase) + .3f * std::sin(day * w * 1.37f)) * b.pitch * h * .77f;
         const float rise = (std::sin(day * w * .9f + b.phase + 1.1f) + .4f * std::sin(day * w * .47f + 3 * b.phase)) * b.heave * k * .71f;
-        const float p[3] = {a.p[0], a.p[1] + rise, a.p[2]};
-        add(out, r, p, mul(mul(lie(a), about(0, roll)), about(2, pitch)));
+        float wash=0;
+#ifdef WITH_RIDES
+        wash=boat::nearBoat.wave(a.p[0],a.p[2]); // JOY boat
+#endif
+        const float p[3] = {a.p[0], a.p[1] + rise + wash*kM, a.p[2]};
+        add(out, r, p, mul(mul(lie(a), about(0, roll+wash*(b.roll>5?1.6f:.38f))), about(2, pitch)), t.dark ? 64u : 0u);
         if (far_ < 60 * kM + b.length && !out.empty()) lain.push_back({r, out.back()});
     }
 }
@@ -260,12 +271,19 @@ void moves_draw(std::vector<Moving>& out, const Moves& m) {
     double step = t.then < 0 ? 0 : m.seconds - t.then;
     if (!(step > 0) || step > 1) step = step > 1 ? 1 : 0;
     t.then = m.seconds;
-    t.dark = m.lamps > .2f || m.rain > .5f;
+    t.dark = m.lamps > .15f || m.rain > .35f || m.hour < 7.5f || m.hour > 16.5f;
     made.clear(); lain.clear();
     boats(out, m);
-    wheel(out, step, m.hour);
+    if (!rides::draw(out, m.hour, m.seconds, m.ex, m.ez)) wheel(out, step, m.hour);
+#ifdef WITH_RIDES
+    wonders::draw(out); // JOY wonder
+    nights::draw(out); // JOY night
+    lures::draw(out); // JOY lure
+    toys::draw(out,m.hour,m.seconds,m.ex,m.ez); // JOY toys
+#endif
     trains(out, step, m.hour);
     docks(out, step, m.hour);
+    pier::draw(out, m);
     const std::lock_guard<std::mutex> hold(gate);
     published = t.clock;
     has_tracks = t.tracks != 0;

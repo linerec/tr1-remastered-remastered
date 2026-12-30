@@ -8,25 +8,9 @@ std::wstring book(const char* key) {
 }
 
 // ------------------------------------------------------------------------------------------------ the tides of 1997
-// Two waves, the moon's and the sun's, that fall together a day and a half after new and full moon. Hours since New Year,
-// Greenwich; metres over the brass bolt in the harbour wall.
 namespace tides {
-struct Water { double at; float high; bool flood; };
-float height(double t) { return float(2.42 + 1.36 * std::cos(6.283185307 / 12.4206012 * (t - 227.75)) + .47 * std::cos(6.283185307 / 12. * (t - 227.75))); }
-// High and low waters of a day, at most five.
-std::vector<Water> of_day(int day) {
-    std::vector<Water> out;
-    const double from = day * 24.;
-    const float step = 1 / 20.f;
-    for (int i = 0; i < 480; ++i) {
-        const double t = from + i * step;
-        const float a = height(t - step), b = height(t), c = height(t + step);
-        if ((b >= a && b > c) || (b <= a && b < c)) out.push_back({t, b, b > c});
-    }
-    return out;
-}
 std::wstring clock(double hours) {
-    const int m = int(std::floor(hours * 60 + .5)) % 1440;
+    const int m = tide::minute(hours) % 1440;
     wchar_t s[16];
     swprintf_s(s, L"%d.%02d", (m + 1440) % 1440 / 60, m % 60);
     return s;
@@ -136,6 +120,10 @@ protected:
     virtual const char* rustle() const { return "page_turn"; }
     virtual const char* down() const { return "book_shut"; }      // what E does, of rooms_words_keys.txt
     virtual void opened(Play&) {}
+    void replace_sheet(int page,Later&& ready) { // JOY tide. Keep the old ink until the new page is ready.
+        kept_[page]=std::move(ready);
+        ++opened_;
+    }
     void prepare() {
         for (auto i = kept_.begin(); i != kept_.end();) if (std::abs(i->first - now_) > 1 && i->first != last_) i = kept_.erase(i); else ++i;
         for (int k : {now_, now_ + 1, now_ - 1}) if (k >= 0 && k < count() && !kept_[k].asked()) { kept_[k].ask(painter(k)); return; }        // one a step
@@ -250,70 +238,7 @@ public:
     }
 };
 
-class TideBook final : public Book {
-    int count() const override { return 1; }
-    Painter painter(int) const override { return painted(1560, 1060, [day = day_](paint::Canvas& c) { draw(c, day); }); }
-    static void draw(paint::Canvas& c, int day_) {
-        spread(c, 0, 0xFF2C4A66, 0xFFEFE4C8);
-        pen::Flow l{c, L, TOP + 6, W};
-        l.para(book("tide.title"), 62, .05f, pen::INK, paint::Canvas::CENTRE, true);
-        l.para(book("tide.for"), 34, .35f, pen::INK, paint::Canvas::CENTRE);
-        l.rule(pen::INK, 2, .5f);
-        l.para(book("tide.by"), 21, .9f, pen::SEPIA, paint::Canvas::CENTRE, false, true);
-        for (const char* k : {"tide.1", "tide.2", "tide.3"}) l.para(book(k), 29, .55f);
-        l.para(book("tide.4"), 29, .3f, pen::RED, paint::Canvas::LEFT, false, true);
-        // the seven days
-        const auto date = [](int day) { const auto d = almanac::date(day); wchar_t s[32];
-            static const wchar_t* const en[7] = {L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat", L"Sun"};
-            static const wchar_t* const k[7] = {L"\uc6d4", L"\ud654", L"\uc218", L"\ubaa9", L"\uae08", L"\ud1a0", L"\uc77c"};
-            swprintf_s(s, L"%d.%d  %ls", d.day, d.month, ko() ? k[d.weekday] : en[d.weekday]); return std::wstring(s); };
-        c.text(book("tide.week") + L"  " + date(day_), pen::serif(), pen::size(24), pen::INK, R, TOP, W, paint::Canvas::CENTRE, true);
-        const float col[5] = {R + 6, R + 150, R + 292, R + 420, R + 560};
-        float y = TOP + 50;
-        c.line(R, y - 6, R + W, y - 6, pen::INK, 2);
-        c.text(book("tide.high"), pen::serif(), pen::size(19), pen::SEPIA, col[1], y, 260, paint::Canvas::LEFT, false, true);
-        c.text(book("tide.low"), pen::serif(), pen::size(19), pen::SEPIA, col[3], y, 260, paint::Canvas::LEFT, false, true);
-        y += 34;
-        float least = 9, least_y = 0;
-        for (int i = 0; i < 7; ++i) {
-            const auto w = tides::of_day((day_ + i) % 365);
-            c.text(date(day_ + i), pen::serif(), pen::size(22), pen::INK, col[0], y + 12, 150, paint::Canvas::LEFT, i == 0);
-            int hi = 0, lo = 0;
-            for (const auto& q : w) {
-                int& n = q.flood ? hi : lo;
-                if (n > 1) continue;
-                const float yy = y + n++ * 26;
-                wchar_t s[16];
-                swprintf_s(s, L"%.1f", q.high);
-                c.text(tides::clock(q.at), L"Georgia", 22, pen::INK, col[q.flood ? 1 : 3], yy, 80, paint::Canvas::RIGHT);
-                c.text(s, L"Georgia", 22, pen::SEPIA, col[q.flood ? 1 : 3] + 96, yy, 60);
-                if (!q.flood && q.high < least) { least = q.high; least_y = yy; }
-            }
-            y += 60;
-            c.line(R, y - 5, R + W, y - 5, 0x60604830, 1);
-        }
-        // the water of the first two days as a line
-        const float top = y + 34, tall = 150;
-        std::vector<float> xy;
-        for (int i = 0; i <= 192; ++i) { xy.push_back(R + W * i / 192.f); xy.push_back(top + tall * (1 - tides::height(day_ * 24. + i * .25) / 4.6f)); }
-        auto fill = xy;
-        fill.push_back(R + W); fill.push_back(top + tall); fill.push_back(R); fill.push_back(top + tall);
-        c.shape(fill, 0x503C6C8C);
-        c.lines(xy, 0xFF2C4A66, 3);
-        for (int i = 0; i <= 8; ++i) { const float x = R + W * i / 8.f; c.line(x, top + tall, x, top + tall + (i % 4 ? 8.f : 14.f), pen::INK, 1.5f); }
-        c.line(R, top + tall, R + W, top + tall, pen::INK, 1.5f);
-        // and what somebody thought of it
-        c.oval(col[3] + 82, least_y + 14, 90, 15, pen::PENCIL, 2.5f);
-        c.line(col[3] + 30, least_y + 34, col[3] - 60, y + 6, pen::PENCIL, 2.f);
-        c.turn(-3, R + 150, y);
-        c.text(book("tide.note"), pen::hand(), pen::size(21), pen::PENCIL, R + 30, y + 4, 600);
-        c.turn(4, L + 300, 900);
-        c.text(book("tide.note2"), pen::hand(), pen::size(20), pen::PENCIL, L + 210, 890, 420);
-        c.turn(0, 0, 0);
-    }
-public:
-    using Book::Book;
-};
+#include "tide_book.inl" // JOY tide
 
 class Guide final : public Book {
     int count() const override { return 3; }

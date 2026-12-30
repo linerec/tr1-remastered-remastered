@@ -1,8 +1,12 @@
 // city_physics.h on Jolt Physics 5.7.0. Two pictures of the same city: walls::Plan holds every upright outline and
 // answers walkers, cars and rays exactly and at once; Jolt gets the ground and walls round the focus, built by a worker
 // eight blocks square at a time, and moves whatever was knocked loose. A prop costs nothing until something comes near.
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #define WIN32_LEAN_AND_MEAN
+#include "tide_floats.h" // JOY tide
+#include "tide_bay.h" // JOY tide
 #include <windows.h>
 #ifndef NDEBUG                          // jolt.lib is a release library, whoever links it
 #define NDEBUG
@@ -35,9 +39,17 @@
 #include <mutex>
 #include <thread>
 #include "city_data.h"
+#include "flat_grid.h" // JOY flats
+#include "tide.h"
 #include "city_physics.h"
+#include "dive_bed.h" // JOY dive
+#include "stride.h" // JOY stride
+#include "city_rides.h"
+#include "toys.h" // JOY toys
 #include "city_fittings.h"
 #include "city_walls.h"
+#include "city_physics_steps.h"
+#include "city_pier.h"
 #include "shortage.h"
 
 namespace trmod { namespace cityphys {
@@ -48,7 +60,7 @@ using walls::Hit;
 using walls::Piece;
 
 // kWater, kBed and kDeck are city_gl.h's: low water, the river's floor, how thick a bridge is.
-constexpr float kBlock = 1024.f, kWater = -2560.f, kBed = -2560.f - 1700.f, kDeck = 420.f, kKerb = 48.f,
+constexpr float kBlock = 1024.f, kBed = -2560.f - 1700.f, kDeck = 420.f, kKerb = 48.f,
     kDt = 1.f / 30.f;
 constexpr float kGravity = 6.f * 900.f / kUnits;                // the game's own: six units per step per step
 // blocks; a chunk of the ring may be kReach + 1.5 kChunk away
@@ -132,7 +144,7 @@ float ms(int64_t ticks) {
 }
 
 // ---------------------------------------------------------------------------------------------- what Jolt asks
-enum : J::ObjectLayer { STILL, FREE, DRIVEN };      // the city; loose things; cars and walkers, moved by the game
+enum : J::ObjectLayer { STILL, FREE, DRIVEN, FALLEN }; // BODY: don't collide with the walker we just replaced
 struct Layers final : J::BroadPhaseLayerInterface {
     J::uint GetNumBroadPhaseLayers() const override { return 2; }
     J::BroadPhaseLayer GetBroadPhaseLayer(J::ObjectLayer l) const override {
@@ -141,11 +153,13 @@ struct Layers final : J::BroadPhaseLayerInterface {
 };
 struct Broad final : J::ObjectVsBroadPhaseLayerFilter {
     bool ShouldCollide(J::ObjectLayer a, J::BroadPhaseLayer b) const override {
-        return a == FREE || (a == DRIVEN && b == J::BroadPhaseLayer(1));
+        return a == FREE || a == FALLEN || (a == DRIVEN && b == J::BroadPhaseLayer(1));
     }
 };
 struct Pairs final : J::ObjectLayerPairFilter {
-    bool ShouldCollide(J::ObjectLayer a, J::ObjectLayer b) const override { return a == FREE || b == FREE; }
+    bool ShouldCollide(J::ObjectLayer a, J::ObjectLayer b) const override {
+        return a == FREE || b == FREE || ((a == FALLEN || b == FALLEN) && a != DRIVEN && b != DRIVEN);
+    }
 };
 
 enum : uint8_t { OFF, ASKED, BUILT, LIVE, GOING };
@@ -163,6 +177,7 @@ struct Slot {                           // a prop that is awake, near something 
     J::Body* body = nullptr;            // null: out of Jolt's world, kept for the picture
     bool moved = false, broken = false, awake = false, taken = false;
     int quiet = 0, idle = 0;            // steps nobody needed it; steps awake without getting anywhere
+    float lastSea = -2560;              // JOY tide. Let sleeping flotsam follow the water.
     int about = 0;                      // steps awake within a hand's breadth of `stay`
     float stay[3] = {};
     float p[3] = {}, q[4] = {}, p0[3] = {}, q0[4] = {};     // p0, q0: what the renderer saw last
@@ -190,7 +205,9 @@ struct Listener final : J::ContactListener {
 };
 
 struct World {
+    Hill hill; // JOY grid
     // the city file
+    sand::Shore beach; // JOY flats
     const int16_t* high = nullptr;
     const uint8_t* surf = nullptr;
     const city::Thing* thing = nullptr;
@@ -206,6 +223,19 @@ struct World {
     std::vector<std::pair<int, int>> salvage;
     std::vector<Outline> flat;          // PART rows in a prop's own axes, z mirrored
     walls::Plan plan;
+    struct FloatPiece { size_t piece; int id; float low, high; };
+    std::vector<FloatPiece> floats;
+    void follow() {
+        for (const auto& f:floats) {
+            auto& p=plan.piece[f.piece];
+            const float h=tide::rise(f.id);
+            p.low=f.low+h; p.high=f.high+h;
+        }
+    }
+    steps::Grid tread;
+    int original_walls = 0;
+    std::vector<Outline> machinery;
+    float buried_low = 0, buried_high = 0, buried_x = 0, buried_z = 0;
     std::vector<float> top;             // the highest ground in each of the plan's cells
     std::vector<uint32_t> plat_start;   // PLAT rows by chunk
     std::vector<uint16_t> plat_item;
@@ -251,6 +281,7 @@ struct World {
     ~World() { if (bell) CloseHandle(bell); }
 };
 World* g = nullptr;
+void (*drop_fallen)(J::PhysicsSystem*) = nullptr;
 std::mutex g_gate;
 
 // The renderer's copy: three snapshots, one being written, one read, one waiting.
@@ -299,6 +330,7 @@ int surface(const World& w, int i, int j) {     // SURF by quarter blocks
 int surface(const World& w, float x, float z) { return surface(w, int(floorf(x / 256)), int(floorf(z / 256))); }
 bool wet(int s) { return (s & 7) == WATER; }
 float land(const World& w, float u, float v) {  // HGHT by half blocks
+    if (w.hill.inside(u,v)) return w.hill.at(u*512,v*512);
     const int n = w.size * 2 + 1;
     u = (std::min)((std::max)(u, 0.f), n - 1.001f);
     v = (std::min)((std::max)(v, 0.f), n - 1.001f);
@@ -313,18 +345,20 @@ int chunk_at(const World& w, float x, float z) {
     return x < 0 || z < 0 || a >= w.side || b >= w.side ? -1 : a * w.side + b;
 }
 float bed(const World& w, float x, float z) {
-    for (int i = 0; i < w.deeps; ++i) {
-        const DeepRow& d = w.deep[i];
-        if (!d.dry && x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) return d.y;
-    }
-    return kBed;
+    return dive::bed(w.deep,w.deeps,x,z,w.beach.at(x,z)); // JOY dive
 }
 struct Floor { float y; int surface, plat; bool water; };
 // The floor under a point as city::ground of city_gl.cpp has it: the river's bed in water, stairs over the rest.
-Floor floor_at(const World& w, float x, float y, float z) {
+Floor floor_at(const World& w, float x, float y, float z, float climb = 0) {
     const int s = surface(w, x, z);
-    const bool water = wet(s) || ((s & 32) && y < -kDeck);
+    const bool water = wet(s) || (s==SAND && w.beach.covers(x,z)) || ((s & 32) && y < -kDeck);
     Floor f = {water ? bed(w, x, z) : deck(w, x, z, s), water ? int(WATER) : s & 7, -1, water};
+    if (water && f.y >= tide::sea(x,z) && w.beach.covers(x,z)) { f.surface = SAND; f.water = false; }
+    // A gap under a lift or a broken board may have no tread at all.
+    // Never substitute the street overhead for the bottom of that gap.
+    if (y>w.buried_low && y<w.buried_high && fabsf(x-w.buried_x)<20500 && fabsf(z-w.buried_z)<20500)
+        f={w.buried_low,STONE,-1,false};
+    bool closed = false, let = false;
     const int c = chunk_at(w, x, z);
     if (c >= 0) for (uint32_t k = w.plat_start[size_t(c)]; k < w.plat_start[size_t(c) + 1]; ++k) {
         const PlatRow& q = w.plat[w.plat_item[k]];
@@ -332,9 +366,22 @@ Floor floor_at(const World& w, float x, float y, float z) {
             rz = z - q.a[2];
         const float t = (rx * dx + rz * dz) / l2, off = rx * dz - rz * dx;
         if (!(t >= 0 && t <= 1) || off * off > q.half * q.half * l2) continue;
-        const float top = q.a[1] + (q.b[1] - q.a[1]) * t;
-        if (y < top - q.thick || top < f.y) continue;
+        const float top = q.a[1] + (q.b[1] - q.a[1]) * t + (tide::deck(q) ? tide::rise(0) : 0.f);
+        if (q.surface & 1024) {             // a kerb let down (kerb_drop.py): only the land over it gives way
+            if (closed || (f.plat >= 0 && !let) || y < top - q.thick || y > top + q.pad[0] || (let && top < f.y)) continue;
+            let = true;
+        } else if (q.surface & 512) {
+            if (y < top - q.thick || y > (std::min)(q.a[1],q.b[1]) + q.pad[0] || (closed && top < f.y)) continue;
+            closed = true;
+        } else if (closed || y < top - q.thick || ((q.surface & 256) ? y > top + 3000.f : top < f.y)) continue;
         f = {top, int(q.surface & 7), w.plat_item[k], false};
+    }
+    if (!closed && w.tread.side) {
+        // A coarse platform may run across a flight. Do not keep the
+        // height of the platform above a visible tread within the step.
+        const float low = f.plat<0 || f.y>y+climb ? f.y-420 : f.y;
+        const float top = w.tread.floor(x,z,low,y+climb);
+        if (top > -1e8f) { f.y=top; f.water=false; }
     }
     return f;
 }
@@ -347,11 +394,14 @@ J::Ref<J::Shape> ground_shape(const World& w, int a, int b) {
     const int i0 = a * N, j0 = b * N;
     J::VertexList v;
     J::IndexedTriangleList t;
-    std::vector<int> id(size_t(V) * V * LAYERS, -1);
+    // Retain the half-row along the beach. It carries the step across
+    // each groyne and the lips of the pools in the walking surface.
+    const bool beach = w.beach.y && i0 >= 328*4 && i0 < (w.beach.outer.y ? 424 : 376)*4 && j0 < 128*4; // JOY flats
+    std::vector<int> id(size_t(V) * V * (LAYERS + int(beach)), -1);
     const auto kind = [&](int i, int j) {
         const int s = surface(w, (std::min)((std::max)(i, 0), w.size * 4 - 1),
             (std::min)((std::max)(j, 0), w.size * 4 - 1));
-        return wet(s) ? int(BED) : (s & 8 ? ROAD : LAND) | (s & 32 ? HOLLOW : 0);
+        return (wet(s) || (beach && s==SAND)) ? int(BED) : (s & 8 ? ROAD : LAND) | (s & 32 ? HOLLOW : 0);
     };
     const auto vert = [&](int layer, int i, int j) {
         int& n = id[(size_t(i) * V + j) * LAYERS + layer];
@@ -369,7 +419,22 @@ J::Ref<J::Shape> ground_shape(const World& w, int a, int b) {
     const auto sheet = [&](int layer, int i, int j, int n, bool down = false) {
         const J::uint32 c[4] = {vert(layer, i, j), vert(layer, i, j + n), vert(layer, i + n, j + n),
             vert(layer, i + n, j)};
-        if (down) { tri(c[0], c[2], c[1]); tri(c[0], c[3], c[2]); }
+        if (beach && layer == BED && n == 1 && !down) {
+            const auto mid = [&](int u) {
+                int& ix = id[(size_t(LAYERS)*V + u)*V + j];
+                if (ix < 0) {
+                    ix = int(v.size());
+                    const float x = (i0 + u)*256.f, z = (j0 + j)*256.f + 128.f;
+                    const J::Vec3 p = metres(w, x, bed(w, x, z), z);
+                    v.push_back(J::Float3(p.GetX(), p.GetY(), p.GetZ()));
+                }
+                return J::uint32(ix);
+            };
+            const J::uint32 l = mid(i), r = mid(i + 1);
+            tri(c[0], l, r); tri(c[0], r, c[3]);
+            tri(l, c[1], c[2]); tri(l, c[2], r);
+        }
+        else if (down) { tri(c[0], c[2], c[1]); tri(c[0], c[3], c[2]); }
         else { tri(c[0], c[1], c[2]); tri(c[0], c[2], c[3]); }
     };
     const auto cell = [&](int k, int i, int j, int n) {
@@ -381,12 +446,12 @@ J::Ref<J::Shape> ground_shape(const World& w, int a, int b) {
     for (int i = 0; i < w.deeps && one; ++i)
         one = w.deep[i].x0 > (i0 + N) * 256.f || w.deep[i].x1 < i0 * 256.f
             || w.deep[i].z0 > (j0 + N) * 256.f || w.deep[i].z1 < j0 * 256.f;
-    if (one) sheet(BED, 0, 0, N);
+    if (one && !beach) sheet(BED, 0, 0, N);
     else {
         bool mixed[N / 2 + 2][N / 2 + 2] = {};
         for (int i = 0; i < N; i += 2) for (int j = 0; j < N; j += 2) {
             const int k = kind(i0 + i, j0 + j);
-            mixed[i / 2 + 1][j / 2 + 1] = k != kind(i0 + i + 1, j0 + j) || k != kind(i0 + i, j0 + j + 1)
+            mixed[i / 2 + 1][j / 2 + 1] = w.hill.inside((i0+i+1)*.5f,(j0+j+1)*.5f) || (beach && k == BED) || k != kind(i0 + i + 1, j0 + j) || k != kind(i0 + i, j0 + j + 1)
                 || k != kind(i0 + i + 1, j0 + j + 1);
         }
         for (int i = 0; i < N / 2; ++i) for (int j = 0; j < N / 2; ++j) {
@@ -485,6 +550,7 @@ void build(World& w, int c) {
     for (uint32_t i = w.plat_start[size_t(c)]; i < w.plat_start[size_t(c) + 1]; ++i) {
         const PlatRow& q = w.plat[w.plat_item[i]];
         if (chunk_at(w, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2) != c) continue;
+        if ((q.surface & 1024) || tide::deck(q)) continue;     // floating decks move
         if (const J::Ref<J::Shape> s = plat_shape(w, q, at)) all.AddShape(at, J::Quat::sIdentity(), s.GetPtr());
     }
     if (!all.mSubShapes.empty()) {
@@ -667,8 +733,30 @@ int lying(const World& w, const Slot& s, float ox, float oz, Outline* out, int r
 // Everything upright near a stretch of ground, seen from (ox, oz). A cand is soft when a walker brushes it aside.
 void gather(World& w, float x0, float z0, float x1, float z1, float low, float high, float ox, float oz) {
     w.cands = 0;
+#if defined(WITH_RIDES) || defined(TOYS_OFFLINE)
+    toys::visit(x0,z0,x1,z1,low,high,[&](const Outline& o) { // JOY toys
+        if (w.cands>=kNear) return;
+        World::Cand& c=w.cand[w.cands++];
+        c.soft=c.off=false; c.slot=-1; c.o=o;
+        for (int j=0;j<o.n;++j) { c.o.x[j]-=ox; c.o.z[j]-=oz; }
+    });
+#endif
+    rides::visit(x0,z0,x1,z1,low,high,[&](const Outline& o) {
+        if (w.cands >= kNear) return;
+        World::Cand& c = w.cand[w.cands++];
+        c.soft = c.off = false; c.slot = -1; c.o = o;
+        for (int j = 0; j < o.n; ++j) { c.o.x[j] -= ox; c.o.z[j] -= oz; }
+    });
+    pier::gather(w, kNear, ox, oz, low, high);
+    for (const auto& o : w.machinery) {
+        if (o.low >= high || o.high <= low || w.cands >= kNear) continue;
+        World::Cand& c = w.cand[w.cands++];
+        c.soft = c.off = false; c.slot = -1; c.o = o;
+        for (int j = 0; j < o.n; ++j) { c.o.x[j] -= ox; c.o.z[j] -= oz; }
+    }
     w.plan.look(x0, z0, x1, z1, low, high, [&](uint32_t i) {
         const Piece& p = w.plan.piece[i];
+        if (p.kind==GROUND && unsigned(p.index)<unsigned(w.plats) && quay::onBrace(w.plat[p.index],ox,oz,low)) return;
         if (w.cands >= kNear) return;
         World::Cand& c = w.cand[w.cands];
         c.soft = c.off = false;
@@ -933,6 +1021,18 @@ void read_back(World& w) {
         if (!s.body) continue;
         const bool was = s.awake;
         s.awake = s.body->IsActive();
+        if (!was && !s.awake && s.moved && s.body->IsDynamic() && s.box[1]<-2100) {
+            const float sea=tide::sea(s.p[0],s.p[2]);
+            if (fabsf(sea-s.lastSea)>12) {
+                const bool floating=s.box[1]<(std::max)(sea,s.lastSea) && s.box[4]>(std::min)(sea,s.lastSea);
+                s.lastSea=sea;
+                if (floating) {
+                    bi.ActivateBody(s.body->GetID());
+                    s.awake=true;
+                    s.idle=0;
+                }
+            }
+        }
         if (was || s.awake) {
             const J::Quat q = s.body->GetRotation();
             const float last[3] = {s.p[0], s.p[1], s.p[2]}, same = fabsf(q.Dot(quat(s.q)));
@@ -963,10 +1063,12 @@ void read_back(World& w) {
                 s.body->SetLinearVelocity(v * slow);
                 s.body->SetAngularVelocity(a * slow);
             }
-            if (f.water && s.box[1] < kWater && s.awake) {
+            const float sea=tide::sea(x,z);
+            s.lastSea=sea;
+            if (f.water && s.box[1] < sea && s.awake) {
                 const float lift = 1000.f * s.body->GetShape()->GetVolume()
                     * s.body->GetMotionProperties()->GetInverseMass();
-                s.body->ApplyBuoyancyImpulse(J::Vec3(0, kWater / kUnits, 0), J::Vec3::sAxisY(), (std::min)(lift, 1.6f),
+                s.body->ApplyBuoyancyImpulse(J::Vec3(0, sea / kUnits, 0), J::Vec3::sAxisY(), (std::min)(lift, 1.6f),
                                              .7f, .4f, J::Vec3::sZero(), w.sys.GetGravity(), kDt);
             } else if (s.box[4] < f.y - 20) {                       // a car pressed it through the ground
                 const float up[3] = {s.p[0], s.p[1] + f.y + 5 - s.box[1], s.p[2]};
@@ -1017,7 +1119,8 @@ struct Clock {                          // the caller's bill
 
 // Copies the city's outlines and sorts them. Everything it is given has been checked.
 void lay_out(World& w, const float* ring, const PrismRow* prism, size_t nq, const WallRow* wall, size_t nw, size_t np,
-    size_t nb) {
+    size_t nb, const steps::Solid* solid, size_t solids, const std::vector<bool>& replaced,
+    const std::vector<float>& eaves) {
     for (size_t i = 0; i < np; ++i) {
         const PartRow& p = w.part[i];
         Outline o = {};
@@ -1040,7 +1143,7 @@ void lay_out(World& w, const float* ring, const PrismRow* prism, size_t nq, cons
     walls::Plan& plan = w.plan;
     for (size_t i = 0; i < nq; ++i) {
         Outline o = {};
-        o.low = prism[i].low; o.high = prism[i].high; o.kind = BUILDING; o.matter = STONE; o.index = int(i);
+        o.low = prism[i].low; o.high = eaves[i]; o.kind = BUILDING; o.matter = STONE; o.index = int(i);
         plan.ring(ring + 2 * size_t(prism[i].first), int(prism[i].count), o);
     }
     // A strip from a to b, corners to the right of a, of b, to the left of b, of a.
@@ -1057,8 +1160,19 @@ void lay_out(World& w, const float* ring, const PrismRow* prism, size_t nq, cons
     };
     for (size_t i = 0; i < nw; ++i) {
         const WallRow& p = wall[i];
+        // A thin strip high on a building is trim or wire. Retain the
+        // ordinary street fences, rails beside a floor (256, fit_j_rails.py) and the plan of an unfitted town.
+        if (w.tread.side && p.half < 54.25f && !(p.matter & 256) &&
+            p.low > land(w,(p.a[0]+p.b[0])/1024,(p.a[1]+p.b[1])/1024)+1100) continue;
         const float dx = p.b[0] - p.a[0], dz = p.b[1] - p.a[1], l = hypotf(dx, dz);
-        if (l < 1e-3f) continue;
+        if (l < 1e-3f) {                                        // 512: a tree's trunk, round
+            if (!(p.matter & 512)) continue;
+            Outline o = {};
+            o.n = 1; o.x[0] = p.a[0]; o.z[0] = p.a[1]; o.r = p.half; o.cover[0] = -walls::kHidden;
+            o.low = p.low; o.high = p.high; o.kind = WALL; o.matter = uint8_t(p.matter); o.index = int(i);
+            plan.add(o, 0);
+            continue;
+        }
         const int cut = (std::max)(1, int(ceilf(l / (2 * walls::kCell))));
         for (int k = 0; k < cut; ++k) {
             const float a = float(k) / cut, b = float(k + 1) / cut;
@@ -1069,9 +1183,22 @@ void lay_out(World& w, const float* ring, const PrismRow* prism, size_t nq, cons
             plan.add(o, 0);
         }
     }
+    // Keep the new solids out of the house numbering, used by routes and the liner.
+    for (size_t i=0;i<solids;++i) {
+        const auto& s=solid[i];
+        Outline o={};
+        o.kind=WALL; o.matter=STONE; o.index=int(nw+i);
+        o.low=s.low; o.high=s.high; o.n=int(s.count);
+        for (int k=0;k<o.n;++k) {
+            o.x[k]=s.xz[2*k]; o.z[k]=s.xz[2*k+1]; o.cover[k]=-walls::kHidden;
+        }
+        walls::normals(o);
+        plan.add(o,0);
+    }
     // Stairs: treads of a hand's height, so whoever goes up them the engine's way never meets one as a wall.
     for (int i = 0; i < w.plats; ++i) {
         const PlatRow& p = w.plat[i];
+        if (p.surface & 1024) continue;     // lies in the land
         const float rise = p.b[1] - p.a[1];
         const int cut = (std::max)(1, int(ceilf(fabsf(rise) / 70)));
         const auto under = [&](int k) {
@@ -1095,6 +1222,7 @@ void lay_out(World& w, const float* ring, const PrismRow* prism, size_t nq, cons
         }
     }
     for (int i = 0; i < w.things; ++i) {
+        if (replaced[size_t(i)]) continue;
         const city::Thing& t = w.thing[i];
         const BodyRow& r = row_of(w, i);
         const float a = -angle(t), c = cosf(a), s = sinf(a), m = t.scale / 4096.f;
@@ -1112,12 +1240,23 @@ void lay_out(World& w, const float* ring, const PrismRow* prism, size_t nq, cons
         }
     }
     plan.finish(w.size * kBlock, BUILDING);
+    for (size_t i=0;i<plan.piece.size();++i) {
+        const Piece& p=plan.piece[i];
+        int id=-1;
+        if (p.kind==GROUND && unsigned(p.index)<unsigned(w.plats) && tide::deck(w.plat[p.index])) id=0;
+        if (p.kind==PROP) {
+            const auto* at=w.thing[p.index].p;
+            id=tide::mooring(at[0],at[1],at[2]);
+        }
+        if (id>=0) w.floats.push_back({i,id,p.low,p.high});
+    }
+    w.follow();
     const int side = plan.side, per = int(walls::kCell / 512), n = 2 * w.size + 1;
     w.top.assign(size_t(side) * side, -1e30f);
     for (int i = 0; i < side; ++i) for (int j = 0; j < side; ++j)
         for (int p = i * per; p <= (std::min)((i + 1) * per, n - 1); ++p)
             for (int q = j * per; q <= (std::min)((j + 1) * per, n - 1); ++q)
-            w.top[size_t(i) * side + j] = (std::max)(w.top[size_t(i) * side + j], float(w.high[size_t(p) * n + q]));
+            w.top[size_t(i) * side + j] = (std::max)(w.top[size_t(i) * side + j], w.hill.inside(float(p),float(q)) ? w.hill.at(p*512.f,q*512.f) : float(w.high[size_t(p) * n + q]));
 
     // By chunks: what never moves, and the stairs.
     const auto chunk_of = [&](float x, float z) {
@@ -1127,6 +1266,10 @@ void lay_out(World& w, const float* ring, const PrismRow* prism, size_t nq, cons
     };
     const auto stays = [&](const Piece& p) {
         if (p.kind == GROUND || (p.kind == PROP && can_move(row_of(w, p.index)))) return false;
+        if (p.kind==PROP) {
+            const float* a=w.thing[p.index].p;
+            if (tide::mooring(a[0],a[1],a[2])>=0) return false;
+        }
         return p.low < land(w, (p.x0 + p.x1) / 1024, (p.z0 + p.z1) / 1024) + 12000;             // nothing flies higher
     };
     const size_t chunks = size_t(w.side) * w.side;
@@ -1239,6 +1382,10 @@ bool load(Section get, std::string& why) {
         why = "no ground";
         return false;
     }
+    Hill hill;
+    size_t bytesHill=0;
+    const void* patch=get("HILL",bytesHill);
+    if (!hill.load(patch,bytesHill,size)) { why="bad HILL"; return false; }
     if (!nb || !np || nm < nc + nb) nb = np = nt = 0;           // a file without bodies: houses and ground only
     const size_t first_prop = nm - nc - nb;
     const char* bad = nl > 60000 || nt > 1u << 24 ? "size" : nullptr;
@@ -1252,6 +1399,17 @@ bool load(Section get, std::string& why) {
     for (size_t i = 0; i < nw; ++i) if (!near_(wall[i].a, 7)) bad = "WALL";               // to its foot and its top
     for (size_t i = 0; i < nl; ++i) if (!near_(plat[i].a, 7)) bad = "PLAT";               // to its width
     for (size_t i = 0; i < np; ++i) if (!near_(part[i].half, 6)) bad = "PART";
+    const steps::Face* tread;
+    const steps::Solid* solid;
+    const steps::Cut* cut;
+    const uint32_t* skip;
+    size_t nf, no, ncut, nskip;
+    rows("STEP",tread,nf); rows("CLMB",solid,no); rows("CEAV",cut,ncut); rows("CFIT",skip,nskip);
+    for (size_t i=0;i<nf;++i) if (!near_(tread[i].p,9)) bad="STEP";
+    for (size_t i=0;i<no;++i) {
+        const auto& s=solid[i];
+        if (s.count<3 || s.count>8 || !near_(s.xz,16) || !near_(&s.low,2) || s.high<=s.low) bad="CLMB";
+    }
     if (bad) { why = bad; return false; }
 
     J::Allocate = jolt_alloc; J::Reallocate = jolt_realloc; J::Free = jolt_free;
@@ -1266,11 +1424,19 @@ bool load(Section get, std::string& why) {
         w = new World;
         w->sys.Init(2048, 0, 4096, 3072, w->layers, w->broad, w->pairs);
         w->whole = true;
+        w->hill = hill;
         w->high = high; w->surf = surf; w->thing = thing; w->mesh = mesh; w->row = row; w->part = part; w->plat = plat;
+        const int16_t* sands;
+        size_t samples;
+        rows("SAND", sands, samples);
+        w->beach.set(sands, samples);
+        rows("FLAT", sands, samples); w->beach.extend(sands, samples); // JOY flats
+        if (w->beach.y) tide::sound(w->beach);
         w->deep = deep; w->deeps = int(nd);
         w->size = size; w->side = size / kChunk; w->things = int(nt); w->plats = int(nl);
         w->first_prop = uint32_t(first_prop);
         w->slot_of.assign(nt, -1);
+        uint32_t postMesh=~0u; // JOY stride
         size_t nameBytes=0;
         const auto* names=static_cast<const char*>(get("PNAM",nameBytes));
         if(names && nb && np) {
@@ -1279,6 +1445,7 @@ bool load(Section get, std::string& why) {
             for (size_t i = 0; i < nb; ++i) {
                 const auto* zero = static_cast<const char*>(std::memchr(cursor, 0, size_t(names + nameBytes - cursor)));
                 if (!zero || zero == cursor) break;
+                if (stride::link().posts && !std::strcmp(cursor,"bollard")) postMesh=uint32_t(first_prop+i); // JOY stride
                 tool[i] = !std::strcmp(cursor, "bin_street") || !std::strcmp(cursor, "wheelie") ? 1 :
                     !std::strcmp(cursor, "crate") || !std::strcmp(cursor, "pallet") ? 2 :
                     !std::strcmp(cursor, "city_bricks") ? 3 : 0;
@@ -1296,7 +1463,17 @@ bool load(Section get, std::string& why) {
                 np=w->fitParts.size();
             }
         }
-        lay_out(*w, ring, prism, nq, wall, nw, np, nb);
+        std::vector<bool> replaced(nt);
+        for (size_t i=0;i<nskip;++i) if (skip[i]<nt && thing[skip[i]].mesh!=postMesh && !can_move(row_of(*w,int(skip[i])))) replaced[skip[i]]=true; // JOY stride
+        std::vector<float> eaves(nq);
+        for (size_t i=0;i<nq;++i) eaves[i]=prism[i].high;
+        for (size_t k=0;k<ncut;++k) {
+            const auto i=cut[k].index;
+            if (i<nq && cut[k].high>prism[i].low && cut[k].high<eaves[i]) eaves[i]=cut[k].high;
+        }
+        w->tread.load(tread,nf,size);
+        w->original_walls=int(nw);
+        lay_out(*w, ring, prism, nq, wall, nw, np, nb, solid, no, replaced, eaves);
         const int r = kReach / kChunk + 1;
         for (int i = -r; i <= r; ++i) for (int j = -r; j <= r; ++j) {
             const float near_i = float((std::max)(abs(i) - 1, 0)), near_j = float((std::max)(abs(j) - 1, 0));
@@ -1311,6 +1488,9 @@ bool load(Section get, std::string& why) {
         J::PhysicsSettings set = w->sys.GetPhysicsSettings();
         set.mMaxInFlightBodyPairs = 2048;
         w->sys.SetPhysicsSettings(set);
+#if defined(WITH_RIDES) || defined(TOYS_OFFLINE)
+        toys::load(get); // JOY toys
+#endif
         g = w;
         w->worker = std::thread(work, w);
     } catch (...) {
@@ -1334,6 +1514,7 @@ static void end_world(bool midway) {
     w->stop = true;
     ReleaseSemaphore(w->bell, 1, nullptr);
     if (w->worker.joinable()) w->worker.join();
+    if (drop_fallen) drop_fallen(midway ? nullptr : &w->sys);
     if (!midway) {
         while (!w->used.empty()) forget(*w, w->used.back());
         J::BodyInterface& bi = w->sys.GetBodyInterfaceNoLock();
@@ -1353,12 +1534,72 @@ static void end_world(bool midway) {
     J::Factory::sInstance = nullptr;
     publish(nullptr);
 }
-void close() { end_world(false); }
+void close() {
+#if defined(WITH_RIDES) || defined(TOYS_OFFLINE)
+    toys::load(nullptr); // JOY toys
+#endif
+    end_world(false);
+}
+
+// BODY: one world, one control thread, one solver step.
+JPH::PhysicsSystem* fallen(std::unique_lock<std::mutex>& lock, float& centre, void (*clear)(JPH::PhysicsSystem*)) {
+    lock = std::unique_lock<std::mutex>(g_gate);
+    drop_fallen = clear;
+    if (!g) return nullptr;
+    centre = g->size*kBlock/2;
+    return &g->sys;
+}
 
 bool ready() { const std::lock_guard<std::mutex> hold(g_gate); return g != nullptr; }
+void machinery(const walls::Outline* boxes, size_t count, float low, float high, float x, float z) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g) return;
+    g->buried_low = low; g->buried_high = high;
+    g->buried_x = x; g->buried_z = z;
+    g->machinery.clear();
+    if (count) g->machinery.assign(boxes, boxes + count);
+}
+#include "hook_outlines.inl"
+#include "boat_outlines.inl" // JOY boat
+bool under_slope(float x,float y,float z,float& top) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g || !g->hill.inside(x/512,z/512)) return false;
+    Hill::Grade grade;
+    top=g->hill.at(x,z,&grade);
+    return y<top && y>top-900;
+}
+bool incline(float x,float y,float z,Hill::Grade& grade) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g || !g->hill.inside(x/512,z/512)) return false;
+    const int s=surface(*g,x,z);
+    if (wet(s) || fabsf(y-deck(*g,x,z,s))>36) return false;
+    grade=g->hill.slope(x,z);
+    return true;
+}
 float ground(float x, float y, float z) {
     const std::lock_guard<std::mutex> hold(g_gate);
     return g ? floor_at(*g, x, y, z).y : 0;
+}
+// JOY try: a roof can be over grass, cobbles or water. Check the actual tread.
+bool roof_pitch(float x,float y,float z) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g || !g->tread.side) return false;
+    const auto& t=g->tread;
+    const size_t c=size_t(t.cell(x))*t.side+t.cell(z);
+    for (uint32_t i=t.first[c];i<t.first[c+1];++i) {
+        const auto n=t.item[i];
+        const auto& slope=t.gradient[n];
+        if (t.faces[n].layer==steps::Roof && slope.dx*slope.dx+slope.dz*slope.dz>.01f &&
+            std::fabs(t.height(n,x,z)-y)<12 && t.faces[n].inside(x,z)) return true;
+    }
+    return false;
+}
+void treads(float x,float y,float z,float climb,float& best) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g || !g->tread.side) return;
+    const float below = best>y+climb ? 420.f : 100.f;
+    const float top=g->tread.floor(x,z,(std::max)(y-700,best-below),y+climb);
+    if (top > -1e8f) best=top;
 }
 Stats stats() {
     const std::lock_guard<std::mutex> hold(g_gate);
@@ -1406,6 +1647,7 @@ static void one_step(const float focus[3]) {
     World& w = *g;
     g_control = GetCurrentThreadId();
     const int64_t t0 = now();
+    w.follow(); // JOY tide
     stream(w, focus);
     const int64_t t1 = now();
     gather_round(w);
@@ -1496,6 +1738,15 @@ Stand slide(const Walk& a) {
         if (c.soft || c.off) continue;
         float nx, nz;
         const float deep = walls::sunk(c.o, 0, 0, R, walls::kHidden, nx, nz);       // also a house shut in by its neighbours
+        // JOY mend: if the last tick of a fall crosses a roof, land on
+        // the roof. The side solver would start buried by the whole block.
+        if (a.from[1] >= c.o.high && low < c.o.high && deep > R &&
+            (c.o.kind == BUILDING || c.o.kind == GROUND || (c.o.kind == WALL && c.o.index < w.original_walls)) &&
+            walls::sunk(c.o, wx, wz, 0, walls::kHidden, nx, nz) > 0) {
+            c.off = true;
+            out.on = (std::max)(out.on, c.o.high);
+            continue;
+        }
         if (deep > skin + 1.6f && c.o.low >= low) { c.off = true; out.over = (std::min)(out.over, c.o.low); }
         else if (deep > R + 40 && c.o.high <= a.to[1] + 420 && (c.o.kind == BUILDING || c.o.kind == GROUND)) {
             c.off = true;
@@ -1555,7 +1806,7 @@ Stand slide(const Walk& a) {
                 const float in = (std::min)(wx * mx[i] + wz * mz[i], 0.f), ex = (wx - mx[i] * in) * left,
                     ez = (wz - mz[i] * in) * left;
                 bool free = ex * wx + ez * wz > most;
-                for (int j = 0; j < walls_n && free; ++j) free = j == i || ex * mx[j] + ez * mz[j] > -1e-3f;
+                for (int j = 0; j < walls_n && free; ++j) free = j == i || ex * mx[j] + ez * mz[j] > -.02f;   // one rail of many short pieces turns by a hair at each
                 if (free) { most = ex * wx + ez * wz; dx = ex; dz = ez; }
             }
         }
@@ -1601,6 +1852,21 @@ Stand slide(const Walk& a) {
             out.pushed = out.index;
         }
     }
+    // JOY grid. Cross a crag downhill in free fall. Uphill it is a
+    // face, even if this particular step would only rise by a few units.
+    if (w.hill.inside((ox+px)/512,(oz+pz)/512)) {
+        const auto slope=w.hill.slope(ox+px,oz+pz);
+        const float into=slope.x*px+slope.z*pz;
+        if (into>0 && Hill::footing(slope)==Hill::Wall) {
+            const auto floor=floor_at(w,ox+px,a.from[1],oz+pz);
+            if (!floor.water && floor.plat<0 && floor.y>a.from[1]+.5f) {
+                const float length=hypotf(slope.x,slope.z);
+                out.normal[0]=-slope.x/length; out.normal[2]=-slope.z/length;
+                px+=out.normal[0]*into/length; pz+=out.normal[2]*into/length;
+                out.kind=GROUND; out.matter=STONE; out.top=floor.y;
+            }
+        }
+    }
     const float ww = wx * wx + wz * wz;
     // Pressed into a corner he stands: the last half centimetre, there and back in whole units, would be a tremor.
     if (out.stuck || (clear_ && out.kind != NOTHING && ww > 400 && px * px + pz * pz < 9)) px = pz = 0;
@@ -1621,7 +1887,7 @@ Under under(float x, float y, float z, float climb, float radius) {
     if (!g) return out;
     World& w = *g;
     const Clock clock{w};
-    const Floor f = floor_at(w, x, y, z);
+    const Floor f = floor_at(w, x, y, z, climb);
     out.y = f.y;
     out.kind = GROUND;
     out.matter = uint8_t(f.surface);
@@ -1630,7 +1896,7 @@ Under under(float x, float y, float z, float climb, float radius) {
     for (int i = 0; i < w.cands; ++i) {
         const Outline& o = w.cand[i].o;
         float nx, nz;
-        if (o.kind == GROUND || o.high > y + climb || o.high <= out.y
+        if (o.kind == GROUND || (o.kind == WALL && o.index >= w.original_walls) || o.high > y + climb || o.high <= out.y
             || walls::sunk(o, 0, 0, radius, walls::kHidden, nx, nz) <= 0) continue;     // whatever stands beside it
         out.y = o.high; out.kind = Kind(o.kind); out.matter = o.matter; out.index = o.index;
     }
@@ -1651,6 +1917,70 @@ static float narrow(const Outline& o) {
     }
     return least + 2 * o.r;
 }
+int rims(float x, float y, float z, Rim* out, int room) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g) return 0;
+    World& w = *g;
+    const Clock clock{w};
+    gather(w, x - 580, z - 580, x + 580, z + 580, y + 110, y + 1550, x, z);
+    int n = 0;
+    for (int i = 0; i < w.cands && n < room; ++i) {
+        const Outline& o = w.cand[i].o;
+        if (w.cand[i].soft || o.kind == GROUND || o.high > y + 1550 || narrow(o) < kFoothold) continue;
+        if (o.n == 1) {
+            const float d = hypotf(o.x[0], o.z[0]);
+            if (d < o.r || d > o.r + 480) continue;
+            const float nx = -o.x[0] / d, nz = -o.z[0] / d, r = (std::min)(o.r * .5f, 160.f);
+            const float ax = x + o.x[0] + nx * o.r, az = z + o.z[0] + nz * o.r;
+            out[n++] = {ax + nz * r, az - nx * r, ax - nz * r, az + nx * r, nx, nz, o.high, Kind(o.kind), o.index};
+        } else for (int k = 0; k < o.n && n < room; ++k) {
+            const int j = (k + 1) % o.n;
+            if (!o.seen(k, o.high - 1) || fabsf(o.x[k] * o.nx[k] + o.z[k] * o.nz[k]) > 580) continue;
+            out[n++] = {x + o.x[k], z + o.z[k], x + o.x[j], z + o.z[j], o.nx[k], o.nz[k], o.high, Kind(o.kind), o.index};
+        }
+    }
+    return n;
+}
+void channel(float x, float y, float z, float radius, float& bed_, float& roof) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g) return;
+    World& w=*g;
+    const Clock clock{w};
+    const int c=chunk_at(w,x,z);
+    if (c>=0) for (uint32_t k=w.plat_start[c];k<w.plat_start[c+1];++k) {
+        const auto& q=w.plat[w.plat_item[k]];
+        if (!(q.surface&512)) continue;
+        const float dx=q.b[0]-q.a[0], dz=q.b[2]-q.a[2], l2=dx*dx+dz*dz;
+        if (l2<1) continue;
+        const float u=x-q.a[0], v=z-q.a[2], t=(u*dx+v*dz)/l2, off=u*dz-v*dx;
+        if (t<0 || t>1 || off*off>q.half*q.half*l2) continue;
+        const float top=q.a[1]+t*(q.b[1]-q.a[1]);
+        if (top<=y+2) bed_=(std::max)(bed_,top);
+        else roof=(std::min)(roof,top-q.thick);
+    }
+    gather(w,x-radius,z-radius,x+radius,z+radius,bed_,roof,x,z);
+    for (int i=0;i<w.cands;++i) {
+        const auto& o=w.cand[i].o;
+        float nx,nz;
+        if (w.cand[i].soft || walls::sunk(o,0,0,radius,walls::kHidden,nx,nz)<=0) continue;
+        if (o.high<=y+2) bed_=(std::max)(bed_,o.high);
+        else if (o.low>=y-2) roof=(std::min)(roof,o.low);
+    }
+}
+bool space(float x, float y, float z, float height, float radius) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g) return false;
+    World& w = *g;
+    const Clock clock{w};
+    if (floor_at(w, x, y, z).y > y + 1) return false;
+    gather(w, x - radius, z - radius, x + radius, z + radius, y + 2, y + height, x, z);
+    for (int i = 0; i < w.cands; ++i) {
+        const Outline& o = w.cand[i].o;
+        float nx, nz;
+        if (!w.cand[i].soft && walls::sunk(o, 0, 0, radius, walls::kHidden, nx, nz) > 0) return false;
+    }
+    return true;
+}
 Under over(float x, float y, float z, float climb, float radius, const int* pass, int passes) {
     Under out;
     const std::lock_guard<std::mutex> hold(g_gate);
@@ -1661,7 +1991,11 @@ Under over(float x, float y, float z, float climb, float radius, const int* pass
     for (int i = 0; i < w.cands; ++i) {
         const Outline& o = w.cand[i].o;
         float nx, nz;
-        if (o.kind == GROUND || w.cand[i].soft || o.high > y + climb || (out.kind != NOTHING && o.high <= out.y)
+        // JOY try: a light drum gives way at the hip but its upright lid takes a boot.
+        // A tipped drum has a polygonal outline. Never turn that into a flat deck.
+        if (w.cand[i].soft && !(o.kind == PROP && o.n == 1 && o.r >= 100 && o.high - o.low >= 200 &&
+            (row_of(w,o.index).flags & ROLLS) && o.x[0]*o.x[0] + o.z[0]*o.z[0] <= o.r*o.r)) continue;
+        if (o.kind == GROUND || (o.kind == WALL && o.index >= w.original_walls) || o.high > y + climb || (out.kind != NOTHING && o.high <= out.y)
             || (o.kind == PROP && std::find(pass, pass + passes, o.index) != pass + passes)
             || walls::sunk(o, 0, 0, radius, walls::kHidden, nx, nz) <= 0 || (o.kind == PROP && narrow(o) < kFoothold)) continue;     // whatever stands beside it
         out.y = o.high; out.kind = Kind(o.kind); out.matter = o.matter; out.index = o.index;
@@ -1813,10 +2147,14 @@ Push push_box(const Box& b) {
 Ray ray(const float a[3], const float b[3], unsigned see) {
     Ray out;
     memcpy(out.at, b, sizeof out.at);
+#ifdef INSIDE_STATIC_RAYS // JOY inside: offline only, after load, no step or writes while the readers run
+    const World& w = *g;
+#else
     const std::lock_guard<std::mutex> hold(g_gate);
     if (!g) return out;
     World& w = *g;
     const Clock clock{w};
+#endif
     const float d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, zero[3] = {0, a[1], 0};
     float best = 1, n[3] = {};
     const auto take = [&](Kind kind, int matter, int index) {
@@ -1847,15 +2185,23 @@ Ray ray(const float a[3], const float b[3], unsigned see) {
         const float y0 = a[1] + d[1] * t, y1 = a[1] + d[1] * e, h0 = deck(w, x0, z0, s), h1 = deck(w, x1, z1, s);
         const float roof0 = h0 - kDeck + (s & 8 ? kKerb : 0), roof1 = h1 - kDeck + (s & 8 ? kKerb : 0);
         const auto across = [&](float g0, float g1) { best = t + (e - t) * g0 / (g0 - g1); };
-        if (wet(s) || ((s & 32) && y0 < roof0)) {
-            const float f = y0 >= kWater ? kWater : bed(w, x0, z0);     // from under water one sees the bed
-            const bool down = y0 >= f && y1 < f;
-            if (!down && (wet(s) || y1 <= roof1)) return true;
-            if (down) across(y0 - f, y1 - f); else across(y0 - roof0, y1 - roof1);
-            n[0] = n[2] = 0; n[1] = down ? 1.f : -1.f;
-            take(GROUND, !down ? int(STONE) : y0 >= kWater ? int(WATER) : int(GRAVEL), -1);
+        const bool shore=(wet(s) || s==SAND) && w.beach.covers(x0,z0);
+        if (shore || wet(s) || ((s & 32) && y0 < roof0)) { // JOY tide
+            const float sea0=tide::sea(x0,z0), sea1=tide::sea(x1,z1);
+            const float floor0=bed(w,x0,z0), floor1=bed(w,x1,z1);
+            // Test both planes. At the edge a ray may meet sand before the sea.
+            const bool splash=y0>=sea0 && y1<sea1;
+            const bool land=y0>=floor0 && y1<floor1;
+            if (!land && !splash && (shore || wet(s) || y1<=roof1)) return true;
+            const bool water=splash && (!land || (y0-sea0)*(floor1-y1)<(y0-floor0)*(sea1-y1));
+            if (water) across(y0-sea0,y1-sea1);
+            else if (land) across(y0-floor0,y1-floor1);
+            else across(y0-roof0,y1-roof1);
+            n[0]=n[2]=0; n[1]=land || splash ? 1.f : -1.f;
+            take(GROUND,water ? WATER : land ? (shore ? SAND : GRAVEL) : STONE,-1);
             return false;
         }
+        if (y0 < h0-2000 && y1 < h1-2000) { const int k = floor_at(w, x0, y0, z0).plat; if (k >= 0 && (w.plat[k].surface & 256)) return true; }  // buried floor
         // the side of a kerb, a quay, a bridge; from inside nothing
         if (y0 < h0 - .5f) {
             if (side < 0) return true;
@@ -1864,8 +2210,22 @@ Ray ray(const float a[3], const float b[3], unsigned see) {
             take(GROUND, y0 < h0 - kKerb - 2 ? int(STONE) : s & 7, -1);
             return false;
         }
-        if (y1 >= h1) return true;
-        across((std::max)(y0 - h0, 0.f), (std::min)(y1 - h1, -1e-6f));
+        // JOY grid. Along a line within a quarter block the height
+        // difference is quadratic. Even two clear ends can hide a crest.
+        if (w.hill.inside((i+.5f)/2,(j+.5f)/2)) {
+            const double dt=double(e)-t;
+            const auto h=w.hill.along(i,j,a[0]+d[0]*double(t),a[2]+d[2]*double(t),d[0]*dt,d[2]*dt);
+            const double c=(std::max)(0.,a[1]+d[1]*double(t)-h.start+(s&8 ? kKerb : 0));
+            const double a2=-h.square, b2=d[1]*dt-h.linear, last=c+b2+a2;
+            const double disc=b2*b2-4*a2*c;
+            if (last>=0 && !(a2>0 && b2<0 && -b2<2*a2 && disc>0)) return true;
+            const double root=sqrt((std::max)(0.,disc));
+            const double fraction=b2<0 ? 2*c/(root-b2) : (-b2-root)/(2*a2);
+            best=t+(e-t)*float(std::clamp(fraction,0.,1.));
+        } else {
+            if (y1 >= h1) return true;
+            across((std::max)(y0 - h0, 0.f), (std::min)(y1 - h1, -1e-6f));
+        }
         const float gx = (a[0] + d[0] * best) / 512, gz = (a[2] + d[2] * best) / 512;
         n[0] = -(land(w, gx + .1f, gz) - land(w, gx - .1f, gz)) / 102.4f;
         n[2] = -(land(w, gx, gz + .1f) - land(w, gx, gz - .1f)) / 102.4f;
@@ -1874,6 +2234,22 @@ Ray ray(const float a[3], const float b[3], unsigned see) {
         take(GROUND, s & 7, -1);
         return false;
     };
+#if defined(WITH_RIDES) || defined(TOYS_OFFLINE)
+    if (see >> BUILDING & 1) toys::visit(fminf(a[0],b[0]),fminf(a[2],b[2]),fmaxf(a[0],b[0]),fmaxf(a[2],b[2]), // JOY toys
+        fminf(a[1],b[1]),fmaxf(a[1],b[1]),[&](const Outline& o) {
+            if (o.kind==WALL) return;                               // JOY rope: a cabin's glass
+            if (walls::pierce(o,a,d,best,n)) take(BUILDING,o.matter,o.index);
+        });
+#endif
+    if (see >> BUILDING & 1) rides::visit((std::min)(a[0],b[0]),(std::min)(a[2],b[2]),(std::max)(a[0],b[0]),(std::max)(a[2],b[2]),
+        (std::min)(a[1],b[1]),(std::max)(a[1],b[1]),[&](const Outline& o) {
+            if (walls::pierce(o,a,d,best,n)) take(BUILDING,o.matter,o.index);
+        });
+    if (see >> BUILDING & 1) pier::ray(a, d, best, n, [&](int matter, int index) { take(BUILDING, matter, index); });
+    if (see >> BUILDING & 1) for (const auto& o : w.machinery)
+        if (walls::pierce(o, a, d, best, n)) take(BUILDING, o.matter, o.index);
+    const bool buried = a[1] > w.buried_low && a[1] < w.buried_high &&
+        fabsf(a[0]-w.buried_x)<20500 && fabsf(a[2]-w.buried_z)<20500;
     const int side = w.plan.side;
     const float whole = side * walls::kCell - .5f;
     float t0 = 0, t1 = 1;
@@ -1883,10 +2259,36 @@ Ray ray(const float a[3], const float b[3], unsigned see) {
         t0 = (std::max)(t0, (std::min)(p, q));
         t1 = (std::min)(t1, (std::max)(p, q));
     }
+    // Inside the hall the terrain is far overhead. Intersect the actual tread
+    // planes instead, including sloping ones, from either side.
+    if (buried && (see >> GROUND & 1) && t0 <= t1) walk(kChunk*kBlock,t0,t1,[&](int i,int j,float t,float e,int) {
+        if (t>=best) return false;
+        if (i<0 || j<0 || i>=w.side || j>=w.side) return true;
+        const size_t c=size_t(i)*w.side+j;
+        for (uint32_t k=w.plat_start[c]; k<w.plat_start[c+1]; ++k) {
+            const auto& q=w.plat[w.plat_item[k]];
+            if (!(q.surface&512)) continue;
+            const float x=q.b[0]-q.a[0], z=q.b[2]-q.a[2], l2=x*x+z*z;
+            if (l2<1) continue;
+            const float slope=(q.b[1]-q.a[1])/l2;
+            const float u=a[0]-q.a[0], v=a[2]-q.a[2], rate=d[1]-slope*(x*d[0]+z*d[2]);
+            if (fabsf(rate)<1e-5f) continue;
+            const float at=(q.a[1]-a[1]+slope*(x*u+z*v))/rate;
+            if (at<=0 || at<t || at>e || at>=best) continue;
+            const float dx=u+at*d[0], dz=v+at*d[2], along=x*dx+z*dz, across=x*dz-z*dx;
+            if (along<0 || along>l2 || across*across>q.half*q.half*l2) continue;
+            best=at;
+            n[1]=(rate>0 ? -1.f : 1.f)/sqrtf(1+slope*slope*l2);
+            n[0]=-slope*x*n[1]; n[2]=-slope*z*n[1];
+            take(GROUND,STONE,w.plat_item[k]);
+        }
+        return true;
+    });
     if (t0 <= t1) walk(walls::kCell, t0, t1, [&](int i, int j, float t, float e, int) {
         if (t >= best) return false;
         if (i < 0 || j < 0 || i >= side || j >= side) return true;
         const size_t c = size_t(i) * side + j;
+        if ((see >> GROUND & 1) && w.tread.ray(c,a,d,t,e,best,n)) take(GROUND,STONE,-1);
         for (uint32_t k = w.plan.start[c]; k < w.plan.start[c + 1]; ++k) {
             const Piece& p = w.plan.piece[w.plan.item[k]];
             if (!(see >> p.kind & 1)) continue;
@@ -1897,10 +2299,11 @@ Ray ray(const float a[3], const float b[3], unsigned see) {
             }
             Outline o;
             w.plan.read(p, a[0], a[2], o);
+            if (o.n == 1 && p.kind == WALL && !(see & SEE_STEMS)) continue;
             if (walls::pierce(o, zero, d, best, n)) take(Kind(p.kind), p.matter, p.index);
         }
         const float lowest = (std::min)(a[1] + d[1] * t, a[1] + d[1] * e);
-        if ((see >> GROUND & 1) && lowest < (std::max)(w.top[c], kWater) + 1) walk(256, t, (std::min)(e, best), soil);
+        if (!buried && (see >> GROUND & 1) && lowest < (std::max)(w.top[c], tide::sea(0,0)>-2560 ? tide::sea(0,0) : -2560.f) + 1) walk(256, t, (std::min)(e, best), soil);
         return true;
     });
     if ((see >> PROP & 1) && (see & kLooseBit)) for (int k : w.used) {

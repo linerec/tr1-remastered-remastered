@@ -36,12 +36,12 @@ any | Is that for sale? || 그거, 파는 거예요?
 any | My lawyers answer that sort of question. They charge by the word. || 그런 질문은 변호사들이 대답해요. 글자 수로 돈을 받죠.
 
 == mayor formal
-name | The county chairman, miss. There's a name plate on the armour, but I can't bend down to read it. || 주의회 의장입니다. 갑옷에 이름표가 있는데, 숙일 수가 없어서 저도 못 읽습니다.
+name | The county chairman, miss. There's a name plate on the armour, but I can't bend down to read it. || 카운티 의회 의장입니다. 갑옷에 이름표가 있는데, 숙일 수가 없어서 저도 못 읽습니다.
 doing | Visiting. There was to be a handshake. We're still agreeing whose hand. || 방문 중입니다. 악수를 하기로 했는데, 누가 먼저 내밀지 아직 협의 중이지요.
 life | My wife calls the armour a phase. It's been eleven years. || 집사람은 이 갑옷을 한때라고 합니다. 십일 년째입니다만.
-lara | Everyone in the county knows the house, miss. It has its own item under "noise". || 저희 주에서 그 저택을 모르는 사람은 없습니다. '소음' 항목에 따로 올라 있지요.
+lara | Everyone in the county knows the house, miss. It has its own item under "noise". || 저희 카운티에서 그 저택을 모르는 사람은 없습니다. '소음' 항목에 따로 올라 있지요.
 any | I'll set up a committee. || 위원회를 하나 꾸리겠습니다.
-any | That's a matter for the city. We in the county only have opinions. || 그건 시 소관입니다. 저희 주의회는 의견만 있습니다.
+any | That's a matter for the city. We in the county only have opinions. || 그건 시 소관입니다. 저희 카운티 의회는 의견만 있습니다.
 any | Could you speak up? It's the helmet. || 크게 말씀해 주십시오. 투구 때문에 잘 안 들립니다.
 
 == clerk formal

@@ -7,6 +7,7 @@
 //   hold <keys> <polls>    keys held for that many polls, from now on: names joined by '+' (fwd back left right jump
 //                          draw action walk look stepl stepr roll inv enter esc) or a hex mask
 //                          optional trailing axis pair X Y (-256..256), defaults to 0 0
+//                          under water Modern Controls turn her towards the view only with an axis: hold fwd 90 0 256
 //                          shift, rshift or vkey also exercise Dash, never injected into the OS
 //   sweep <polls> <period> <yaw> <low> <high>   Home: pan +/- yaw degrees about the current heading,
 //                          pitch low..high degrees (positive up). Runs alongside hold. sweep 0 cancels.
@@ -20,6 +21,7 @@
 //   follow <item> <polls> [dx dy dz]  Home test camera. Optional world offset from feet.
 //                                    -1 selects the player, 0 polls stops the camera.
 //   beside <item> <side>   position beside a Home road vehicle (84..129, right 1 or left -1)
+//   rope in|roof <second>  into or onto the cable car's cabin that is nearest to that second of its round
 //   alarm                 nearby disturbance for the Home crowd (no inventory or quest changes)
 //   town props              log loose props, ground probes and cable samples (Home only)
 //   town frame <shot> <ms>  hold a shot inside an active timed talk (town resume restarts the line, town wrap ends it)
@@ -99,6 +101,10 @@ struct ViewSweep {
         --left;
     }
 };
+
+// sea FILE | sea own : the sea's colour is compiled again from the words of FILE (home_ocean_glsl.h kFs) while the game runs; "sea dump FILE" writes them there.
+inline std::string& sea_file() { static std::string f; return f; }
+inline std::atomic<int>& sea_turn() { static std::atomic<int> n{0}; return n; }     // 1 read, 2 write, 3 back to its own
 
 // burst N PATH: next N presented frames in one file. Each record is
 // uint32 width, height, uint64 uptime_ms, then bottom-up RGBA8 pixels.
@@ -258,7 +264,7 @@ inline bool parse_cam_command(const char* args, CamCmd& out) {
     if (sub != "orbit") return false;
     double yaw = 0.0, pitch = 0.0, dist = 0.0;
     if (!(in >> yaw >> pitch >> dist)) return false;
-    if (!std::isfinite(yaw) || !std::isfinite(pitch) || !std::isfinite(dist) || dist < 120.0 || dist > 32768.0) {
+    if (!std::isfinite(yaw) || !std::isfinite(pitch) || !std::isfinite(dist) || dist < 120.0 || dist > 600000.0) {
         return false;
     }
     if (pitch < -85.0) pitch = -85.0;

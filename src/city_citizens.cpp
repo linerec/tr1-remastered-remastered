@@ -1,6 +1,7 @@
 // See city_citizens.h.
 #define CITY_RELATIONS_TABLES
 #include "city_citizens.h"
+#include "city_front.h"
 
 #include <algorithm>
 #include <cmath>
@@ -258,6 +259,7 @@ static bool gives_up(uint32_t k, uint32_t half) {
     return ((x ^ x >> 13) >> 8 & 255) < 218;
 }
 int Citizens::day(uint32_t c, int plan, walkers::Line* out, int room) const {
+    if (const int count = front::outing(this,c,plan,out,room); count >= 0) return count;
     uint32_t at = 0;
     int n = 0;
     if (!span(c, plan, at, n)) return 0;
@@ -715,10 +717,10 @@ std::wstring Citizens::pick(uint32_t at, bool ko) const {
 }
 std::wstring Citizens::name(uint32_t c, bool ko) const { const Who* w = who(c); return w ? pick(w->name, ko) : std::wstring(); }
 std::wstring Citizens::place(int i, bool ko, bool bare) const {
+    if (i >= places_ && this == front::diary.book) return front::where(i,ko);
     return i >= 0 && i < places_ ? pick(place_[i * 2 + (bare ? 1 : 0)], ko) : std::wstring();
 }
-bool Citizens::block(uint32_t c, std::vector<const char*>& out, bool ko) const {
-    out.clear();
+bool Citizens::prepare(uint32_t c) const {
     if (c >= uint32_t(n_)) return false;
     const int b = int(c) / kBlockOf, people = (std::min)(kBlockOf, n_ - b * kBlockOf);
     if (b != which_) {
@@ -735,21 +737,26 @@ bool Citizens::block(uint32_t c, std::vector<const char*>& out, bool ko) const {
         if (int(begin_.size()) != people * kTexts * 2) return false;
         which_ = b;
     }
+    return true;
+}
+bool Citizens::block(uint32_t c, const char** out, bool ko) const {
+    if (!prepare(c)) return false;
+    const int people = (std::min)(kBlockOf, n_ - which_ * kBlockOf);
     // Everybody's hello, then everybody's work ...: like beside like packs best.
-    for (int k = 0; k < kTexts; ++k) out.push_back(&open_[begin_[size_t(((ko ? kTexts : 0) + k) * people + int(c) % kBlockOf)]]);
+    for (int k = 0; k < kTexts; ++k) out[k] = &open_[begin_[size_t(((ko ? kTexts : 0) + k) * people + int(c) % kBlockOf)]];
     return true;
 }
 std::wstring Citizens::say(uint32_t c, Say what, bool ko) const {
-    std::vector<const char*> t;
+    const char* t[kTexts];
     return block(c, t, ko) && what < Says ? widen(t[what]) : std::wstring();
 }
 std::wstring Citizens::issue(uint32_t c, int days, bool ko) const {
-    std::vector<const char*> t;
+    const char* t[kTexts];
     const int at = stage(c, days, ko);
     return block(c, t, ko) ? widen(t[Says + 1 + at]) : std::wstring();
 }
 int Citizens::stage(uint32_t c, int days, bool ko) const {
-    std::vector<const char*> t;
+    const char* t[kTexts];
     if (!block(c, t, ko)) return 0;
     const int y = day_of_year(days);
     int at = 0;

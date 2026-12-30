@@ -430,7 +430,7 @@ def _strike(name, seed, kind, words):
 
 _strike('photo_strike0', 91, 'line', 'GATE 4, 3 APRIL 1989')
 _strike('photo_strike1', 92, 'fire', 'NIGHT SHIFT, WEEK 19')
-_strike('photo_strike2', 93, 'march', 'QUAY ROAD, 1 MAY 1989')
+_strike('photo_strike2', 93, 'march', 'DOCK ROAD, 1 MAY 1989')
 
 
 @picture('poster_friday', 224, 320)
@@ -524,7 +524,7 @@ def _(p):
     board = (150, 112, 72)
     p.d.rectangle([0, 0, 208, 176], fill=board)
     r = p.r
-    for x, y, w, h, c, t, f in ((6, 6, 84, 46, (250, 226, 60), 'ACE CARS\nring 555', 'plain'), (98, 8, 104, 40, (240, 240, 236), 'KINGFISHER CABS\nany distance', 'gill'),
+    for x, y, w, h, c, t, f in ((6, 6, 84, 46, (250, 226, 60), 'ACE CARS\nring 62 0155', 'plain'), (98, 8, 104, 40, (240, 240, 236), 'KINGFISHER CABS\nany distance', 'gill'),
                                 (10, 60, 70, 56, (246, 150, 170), 'SHEILA\nnot in\nTues.', 'print'), (88, 56, 60, 62, (244, 240, 220), 'LOST\nginger tom\nanswers to\nGerald', 'print'),
                                 (154, 56, 48, 48, (160, 214, 170), 'MOT\n24', 'plain'), (12, 124, 96, 44, (236, 236, 250), 'Dave owes 5.40\nDave PAID', 'print'),
                                 (116, 126, 84, 42, (250, 250, 246), 'A1 VAN & MAN\n(man optional)', 'gill')):

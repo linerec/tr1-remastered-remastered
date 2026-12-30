@@ -66,14 +66,7 @@ void test(const char* cmd) {
     int m = 0, d = 0;
     float h = -1;
     if (sscanf_s(c.c_str(), "day %d/%d %f", &m, &d, &h) >= 2) {
-        go(almanac::day_of(m, d));
-        if (h >= 0) {
-            weather::test_hour() = -1.f;                    // an hour held by "sky" would stand still over it
-            const int on = int(h * 60 + .5f) - minutes_shown() % 1440;
-            g_shift += on;
-            daylight::clock_ticks() += on * 90;
-            ++g_passing;
-        }
+        go_at(almanac::day_of(m,d),h);
     } else if (sscanf_s(c.c_str(), "sleep %f", &h) == 1) sleep_until(h);
     else if (sscanf_s(c.c_str(), "pace %d", &m) == 1) g_pace = m;
     const auto a = now();
@@ -166,6 +159,17 @@ void go(int day) {
     keep();
     const auto d = almanac::date(day);
     log("year: %d/%d", d.month, d.day);
+}
+// The Places menu is also available outside a test session.
+void go_at(int day,float h) {
+    weather::set_time_choice(0);
+    go(day);
+    if (h<0) return;
+    weather::test_hour()=-1.f;
+    const int on=int(h*60+.5f)-minutes_shown()%1440;
+    g_shift+=on;
+    daylight::clock_ticks()+=on*90;
+    ++g_passing;
 }
 void sleep_until(float h) {
     weather::set_time_choice(0);                           // an hour held in the panel would hold it still

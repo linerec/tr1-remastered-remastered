@@ -18,6 +18,7 @@ from providers import Chat, LOCAL, MODELS, ProviderError, endpoint_url, provider
 import providers
 import bridge
 import citizens
+import talkdesk
 import thoughtdesk
 import thoughtwire
 import speech
@@ -43,6 +44,7 @@ class Director:
         self.request_id = 0
         self.interactive = False
         self.desk = None                                    # citizens.Desk, where there is a city
+        self.talk = None                                    # and talkdesk.TalkDesk, where a model can hold a talk
         self.responses = deque(maxlen=12)
         self.executor = ThreadPoolExecutor(1) if provider else None
 
@@ -369,7 +371,7 @@ def main(args=None):
     warning = speech.load_overrides()
     if warning:
         print(warning, flush=True)
-    provider = None
+    provider, chosen = None, opts.model
     if opts.connect and opts.provider == 'auto':
         kind, model, why = providers.detect()
         print(f'auto: {kind} - {why}', flush=True)
@@ -399,6 +401,7 @@ def main(args=None):
             large = providers.Resilient(provider_for(opts.provider, opts.endpoint, opts.large, opts.timeout)) if provider and opts.large else None
             director.desk = thoughtdesk.Desk(folk, director, thoughtdesk.memory_file(), opts.provider if provider else 'offline', large, opts.tokens_hour, opts.tokens_day, opts.prefetch,
                                              thoughtwire.Wire(channel, channel.owner))
+            director.talk = talkdesk.make(director.desk, provider, chosen, channel, channel.owner)
             print(f'Kingsmere: {len(director.desk)} citizens.', director.desk.gov.line(opts.language or 'ko'), flush=True)
         except (OSError, ValueError, KeyError) as exc:
             print(f'Kingsmere is not at home: {exc}', flush=True)
@@ -423,8 +426,10 @@ def main(args=None):
                     said = director.desk.step(channel.citizen, director.language or frame[2], time.monotonic())
                     if said:
                         channel.tell(said)
+            if director.talk:
+                director.talk.step()
             ai = getattr(director, 'ai_lines', 0)
-            status.set(bridge.THINKING if provider and (director.pending or director.desk and director.desk.pending) else bridge.IDLE if provider else bridge.OFFLINE, ai > seen)
+            status.set(bridge.THINKING if provider and (director.talk and director.talk.writing or director.pending or director.desk and director.desk.pending) else bridge.IDLE if provider else bridge.OFFLINE, ai > seen)
             seen = ai
             if terminal and not terminal.tick(director, channel):
                 break
@@ -433,6 +438,8 @@ def main(args=None):
         pass
     finally:
         status.close()
+        if director.talk:
+            director.talk.close()
         if director.desk:
             director.desk.close()
         channel.close()

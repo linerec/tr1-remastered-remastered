@@ -221,5 +221,6 @@ void stage_tick(uint8_t* actor){
     if(c)place_cast(actor,*c,ms);
     direct_cast(actor,c,ms);
     if(!c)return;
-    acting::pane()=c->glass=="rain" ? shot_clock(ms)*.001f : -1.f;
+    // The study glass is drawn against scene depth by filmgl.
+    acting::pane()=-1.f;
 }

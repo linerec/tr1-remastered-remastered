@@ -22,7 +22,7 @@ a | Toast. Whatever country it is. || 토스트요. 어느 나라에서든. | "T
 a | Winston decides. I'm told afterwards. || 윈스턴이 정해요. 전 나중에 알고요. | Breakfast at Croft Manor is decided by the butler. The butler would not be drawn on eggs. || 크로프트 저택의 아침은 집사가 정한다. 집사는 달걀에 관해 답변을 거부했다.
 a | Yesterday I had it at ten at night. || 어제는 밤 열 시에 먹었어요. | Miss Croft breakfasts at ten in the evening. Our cookery page asks readers not to try this. || 크로프트 양은 밤 열 시에 아침을 먹는다. 본지 요리란은 따라 하지 말 것을 당부한다.
 q frightened | | Is there anything you're frightened of? You needn't say. It's just that it's on my hand. || 무서운 게 있으세요? 말씀 안 하셔도 돼요. 손바닥에 적혀 있어서요.
-a | Being asked to give a speech. || 연설해 달라는 부탁이요. | She is afraid only of speeches. The Oddfellows have taken back their invitation. || 무서운 건 연설뿐이란다. 오드펠로스는 초청장을 도로 가져갔다.
+a | Being asked to give a speech. || 연설해 달라는 부탁이요. | She is afraid only of speeches. The Mariners' Guild have taken back their invitation. || 무서운 건 연설뿐이란다. 선원 회관은 초청장을 도로 가져갔다.
 a | Of course. That's how one knows where the edge is. || 있죠. 그래야 낭떠러지가 어딘지 알잖아요. | "That is how one knows where the edge is." The Courier is still thinking about it. || ‘그래야 낭떠러지가 어딘지 안다.’ 본지는 아직 이 말을 생각하고 있다.
 a | Swans. || 백조요. | Swans. We have put this to the swans. || 백조라고 했다. 백조 쪽 입장도 들어 봤다.
 q house | | What's it like up there, the house? I've only ever seen the gate. || 위에는 어때요, 그 집이요? 저는 대문밖에 못 봤거든요.
@@ -35,7 +35,7 @@ a | Somebody ought to look at it before it falls down. || 무너지기 전에 �
 a | I wasn't very good at tennis. || 테니스를 잘 못 쳤어요. | She was not very good at tennis. The club remembers it differently, and has kept the net. || 테니스를 잘 못 쳤다고 한다. 클럽의 기억은 다르다. 그때 그 네트를 보관 중이다.
 q town | | What do you like best in Kingsmere? || 킹스미어에서 뭐가 제일 좋으세요?
 a | The harbour at six in the morning, before it remembers itself. || 아침 여섯 시 항구요. 잠에서 덜 깼을 때. | The harbour at six in the morning. The harbour has been told, and has combed its hair. || 아침 여섯 시 항구란다. 소식을 들은 항구는 머리를 빗었다.
-a | The number 9. It goes a long way and always comes back. || 9번 버스요. 멀리 갔다가도 꼭 돌아오잖아요. | She admires the number 9 because it comes back. The driver has cut this out and put it up in the cab. || 꼭 돌아오니까 9번 버스를 존경한다고 한다. 기사님이 이 기사를 오려 운전석에 붙였다.
+a | The number 11. It goes a long way and always comes back. || 11번 버스요. 멀리 갔다가도 꼭 돌아오잖아요. | She admires the number 11 because it comes back. The driver has cut this out and put it up in the cab. || 꼭 돌아오니까 11번 버스를 높이 평가한다고 한다. 기사님이 이 기사를 오려 운전석에 붙였다.
 a | That nobody asks. Until now. || 아무도 안 물어보는 거요. 방금까지는요. | That nobody asks. The Courier is sorry. || 아무도 안 물어보는 것이란다. 본지가 사과드린다.
 q money | step ..2 | People say you don't need to work. || 일 안 하셔도 되지 않느냐고들 하던데요.
 a | They've not seen the roof. || 지붕을 못 봐서 그래요. | "They have not seen the roof." Two builders have been up to look since. || ‘지붕을 못 봐서 그렇다.’ 그 뒤로 지붕 수리공 둘이 보고 갔다.

@@ -1,0 +1,378 @@
+; The same man in four books. Two witnesses suffice. The other two can still be heard.
+[quest]
+level = 0
+
+[npc shen_book]
+citizen = Brenda Coyle
+name = Brenda Coyle
+bears = brisk
+
+[zone shen_by_book]
+area = 147.382 631.892 147.582 632.092
+
+[occasion shen_book_place]
+title = The fish auction
+cast = shen_book 147.482 631.992 115 read
+when = dagger_sheets, !dagger_shen, !seen shen_book_story, shen_by_book
+
+[talk shen_book_story]
+on = talk shen_book
+when = dagger_sheets, !dagger_shen
+once = yes
+where = shen_by_book
+prompt = Ask who sold the rubbings
+say = shen_book (papers): Forty-six sheets. Roof fund. There's your bid.
+say = lara: You've inked out his name.
+say = shen_book: He paid me to.
+say = lara: In chips?
+say = shen_book (proud): Twice. You can read the S through the first coat.
+
+[npc shen_crew]
+citizen = Naomi Fairlie
+name = Naomi Fairlie
+bears = brisk
+
+[zone shen_by_crew]
+area = 134.262 667.416 134.462 667.616
+
+[occasion shen_crew_place]
+title = The harbour master's list
+cast = shen_crew 134.362 667.516 32 papers
+when = dagger_sheets, !dagger_shen, !seen shen_crew_story, shen_by_crew
+
+[talk shen_crew_story]
+on = talk shen_crew
+when = dagger_sheets, !dagger_shen
+once = yes
+where = shen_by_crew
+prompt = Read the crew list
+say = shen_crew (read): Harbour master's copy. April, nineteen thirty-eight. Outward bound. Cook: absent.
+say = shen_crew: Captain threw the soup at Shen. He walked down the gangway.
+say = shen_crew (calm): Next tide the whole watch went ashore for their tea.
+
+[npc shen_tea]
+citizen = Alfred Primmer
+name = Alfred Primmer
+bears = old
+
+[zone shen_by_tea]
+area = 142.283 605.337 142.483 605.537
+
+[occasion shen_tea_place]
+title = Neighbours at Shipley Wharf
+cast = shen_tea 142.383 605.437 100 stand
+when = dagger_sheets, !dagger_shen, !seen shen_tea_story, shen_by_tea
+
+[talk shen_tea_story]
+on = talk shen_tea
+when = dagger_sheets, !dagger_shen
+once = yes
+where = shen_by_tea
+prompt = Ask about the cook
+say = shen_tea: Forty-six. I lived next door to Shen. We sat on his stairs drinking tea out of the saucers.
+say = lara: Why the saucers?
+say = shen_tea (think): Cups rattled. They were reading out a list at the door. Chinese seamen to be sent away.
+say = shen_tea: Half the harbour down there saying, "That's my uncle."
+
+[npc shen_beat]
+looks = oldman 39
+name = Retired constable
+bears = old
+
+[zone shen_by_beat]
+area = 91.109 726.575 91.309 726.775
+
+[occasion shen_beat_place]
+title = The old beat
+cast = shen_beat 91.209 726.675 21 wait
+when = dagger_sheets, !dagger_shen, !seen shen_beat_story, shen_by_beat
+
+[talk shen_beat_story]
+on = talk shen_beat
+when = dagger_sheets, !dagger_shen
+once = yes
+where = shen_by_beat
+prompt = Ask who was at the door
+say = shen_beat: Shen? I had the list. Nineteen forty-six. They'd taken men in other ports without a word to their wives.
+say = shen_beat (tired): I could hear him on the stairs. I wrote, "No such person."
+say = lara: Did you tell him?
+say = shen_beat: Every Christmas I get a card. "To my nephew in the police."
+
+[talk shen_book_crew]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_book_story, seen shen_crew_story
+do = set dagger_name
+do = note Mr Shen · Opposite the fish market
+
+[talk shen_book_tea]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_book_story, seen shen_tea_story
+do = set dagger_name
+do = note Mr Shen · Opposite the fish market
+
+[talk shen_crew_tea]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_crew_story, seen shen_tea_story
+do = set dagger_name
+do = note Mr Shen · Opposite the fish market
+
+[talk shen_beat_book]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_beat_story, seen shen_book_story
+do = set dagger_name
+do = note Mr Shen · Opposite the fish market
+
+[talk shen_beat_crew]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_beat_story, seen shen_crew_story
+do = set dagger_name
+do = note Mr Shen · Opposite the fish market
+
+[talk shen_beat_tea]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_beat_story, seen shen_tea_story
+do = set dagger_name
+do = note Mr Shen · Opposite the fish market
+
+[talk shen_from_book]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_book_story
+do = note The harbour master's list · By the quays
+
+[talk shen_from_crew]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_crew_story
+do = note Brenda Coyle · Fish quay auction
+
+[talk shen_from_tea]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_tea_story
+do = note Brenda Coyle · Fish quay auction
+
+[talk shen_from_beat]
+on = auto
+when = dagger_sheets, !dagger_name, seen shen_beat_story
+do = note Brenda Coyle · Fish quay auction
+
+; The bill belongs to the window. The hand-lettered slip belongs to this performance only.
+[npc shen_host]
+looks = oldman 83
+name = Mr Shen
+bears = old
+look = 2.6
+
+[occasion shen_shop]
+title = Tea for one
+cast = shen_host 135.12219 643.71138 85 stand 2345
+when = !dagger_shen, !dagger_door, !wall_done, shen_by_shop
+
+[occasion shen_back]
+title = Mending the head
+cast = shen_host 135.12219 643.71138 85 work 2345
+when = dagger_play, !dagger_door, !wall_done, !dagger_wish, shen_by_shop
+
+[occasion shen_packed]
+title = The flask
+cast = shen_host 135.12219 643.71138 85 stand 2345
+when = dagger_wish, !wall_done, shen_by_shop
+
+[occasion shen_open]
+title = The house tea
+cast = shen_host 135.12219 643.71138 85 stand 2345
+when = wall_home, !is day sat, shen_by_shop
+
+[occasion shen_matinee]
+title = Before the play
+cast = shen_host 135.12219 643.71138 85 work 2345
+when = wall_home, is day sat, !is hour 18..24, shen_by_shop
+
+[zone shen_by_shop]
+area = 138.28 643.78 138.78 644.21
+pin = 2345
+
+[zone shen_stage]
+area = 250.62 568.91 251.52 569.74
+height = 580 1310
+pin = 963
+
+[talk shen_first]
+on = talk shen_host
+when = dagger_name, !dagger_shen, !wall_done
+where = shen_by_shop
+prompt = Mr Shen · The tea room
+say = shen_host (sure): Thirteen. Outside.
+say = lara: Have you been up there?
+say = shen_host: Your bricklayers come in here. Eleven inside.
+say = lara: Who took the rubbings?
+say = shen_host (yes): My grandfather. Forty-seven. I sold you forty-six. That's the new roof you're standing under.
+say = lara: How much for the last one?
+say = shen_host (think): Can you do this?
+say = shen_host (hand): Thumb here. Two fingers apart. Mine won't stay apart.
+say = lara: How long do I hold it?
+say = shen_host (warm): Till the dragon dies.
+say = shen_host: I need a pair of hands on Saturday evening. Shadow play. Pavilion on the pier.
+do = set dagger_shen
+do = note Pavilion · Either stage stair to the light
+
+[talk shen_request]
+on = auto
+when = seen shen_first, dagger_shen, !dagger_play, !is day sat
+captions = yes
+at_once = yes
+say = shen_host: There. Tonight, by request.
+say = lara: Whose request?
+say = shen_host: Mine.
+do = set shen_bill
+do = note Tonight · Up either stair behind the silk
+
+[talk shen_saturday]
+on = auto
+when = seen shen_first, dagger_shen, !dagger_play, is day sat
+captions = yes
+at_once = yes
+say = shen_host: Either stair. Behind the silk, by the lamp.
+do = note Pavilion · The lamp behind the silk
+
+[talk shen_soon]
+on = talk shen_host
+when = !dagger_name, !dagger_shen, !wall_done
+say = shen_host: People come all the way across town for my chips.
+say = shen_host (tired): I've put 'tea' in six-inch letters.
+
+[talk shen_counter]
+on = talk shen_host
+when = dagger_play, !dagger_dragon, !dagger_door, !wall_done
+say = shen_host: Try the harbour. A good coat stands out on a roof.
+
+[talk shen_paper]
+on = talk shen_host
+when = dagger_dragon, !dagger_light, !wall_done
+say = shen_host: Hold the two sheets up together. The way you held the rods.
+do = note Museum · The lamp table
+
+[talk shen_after]
+on = talk shen_host
+when = dagger_light, !dagger_door
+say = shen_host: Try it on your own brickwork first. After dark.
+
+[talk shen_flask]
+on = talk shen_host
+when = dagger_wish, !wall_done
+say = shen_host: Winston's got your flask. Don't lose the cork.
+
+[talk shen_regular]
+on = talk shen_host
+when = wall_home
+say = shen_host (warm): I've put your cup back in the window.
+
+; The case and its one burning lamp belong to the Pavilion. The two visits share the mark.
+[npc shen_case]
+looks = oldman 83
+name = Mr Shen
+bears = old
+look = 1.6
+
+[prop shen_brush]
+model = goods3_broom
+at = 250.935 569.829 -175 963
+when = dagger_door, !dagger_wish, !wall_done
+
+[occasion shen_lock]
+title = After the house has emptied
+cast = shen_case 251.153 569.518 -174 work 963
+when = dagger_door, !dagger_wish, !wall_done
+
+[occasion shen_last]
+title = One admission
+cast = shen_case 251.153 569.518 -174 work 963
+when = wall_done, !wall_home
+
+[chat shen_case]
+hello = wall_done | Is it shut?
+hello = seen shen_ask | Mind the catch.
+hello = Hold this lid for me.
+scene = shen_ask | I tried the door.
+scene = shen_yes | I'll go.
+ask = seen shen_ask, !dagger_wish, !wall_done | I can't promise you that. | I'll leave the catch undone.
+scene = shen_answer | It's shut. I went right up to it.
+bye = Mind the step.
+
+[talk shen_ask]
+on = talk shen_case
+when = dagger_door, !dagger_wish, !wall_done
+once = yes
+where = shen_stage
+prompt = Mr Shen · The Pavilion stage
+say = shen_case (work): Feet first. Otherwise the Emperor catches his nose in the lid.
+say = lara: What's the brush for?
+say = shen_case: Steps. At the gate you copied. My grandfather swept them. So did his father.
+say = shen_case (think): Eleven generations. I was the first to need a dustpan.
+say = shen_case: At sea there's no mountain to sweep it down.
+say = lara: You want me to fetch the dagger?
+say = shen_case (no): I do not want it. I want to know that it is still shut.
+do = note The broom head · Give him an answer
+
+[talk shen_yes]
+on = talk shen_case
+when = seen shen_ask, dagger_door, !dagger_wish, !wall_done
+where = shen_stage
+prompt = Take the broom head
+say = shen_case (hand): Take the head. You'll find a stick.
+say = lara: My fee?
+say = shen_case: The last act.
+do = set shen_broom
+do = set dagger_wish
+do = note Winston · At the foot of the hill at Home
+
+[zone shen_hill]
+area = 149.85 63.2 153.1 66.6
+pin = -4200
+
+[talk shen_pack]
+on = enter shen_hill
+npc = winston
+when = dagger_wish, !wall_go, !wall_done, !is riding
+once = yes
+where = shen_hill
+prompt = Winston · Warm things
+captions = yes
+at_once = yes
+say = winston: Wool next to the skin, Madam. Mr Shen sent a flask.
+say = lara: Tea?
+say = winston: Soup. He asks that you return the flask in person.
+do = set shen_flask
+do = note Cliff tower · Through the open back wall
+
+[talk shen_welcome]
+on = auto
+when = wall_done, !wall_home
+captions = yes
+at_once = yes
+say = lara: One seat at the Pavilion. Paid for.
+do = note Mr Shen · By the case on the Pavilion stage
+
+[talk shen_answer]
+on = talk shen_case
+when = wall_done, !wall_home
+where = shen_stage
+prompt = Tell Mr Shen · Pavilion stage
+camera = over_lara
+say = shen_case (listen): And the steps?
+say = lara: I swept the top one. You'll need a new broom.
+say = shen_case (work): Ladies and gentlemen.
+say = shen_case (warm): Madam.
+say = shen_case (work): The dragon is under...
+say = shen_case (calm): He shut the knife under the Wall. In the morning he swept the steps. All but one.
+say = lara: Again.
+do = clear shen_broom
+do = clear shen_flask
+do = set wall_home
+do = record wall
+
+; A reminder when she comes back to an empty counter. The pin stays with the performance.
+[talk shen_to_play]
+on = enter shen_by_shop
+when = dagger_shen, !dagger_play, !wall_done
+where = shen_stage
+prompt = Pavilion · Behind the silk
+do = note Pavilion · Either stair to the lamp

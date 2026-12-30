@@ -290,7 +290,7 @@ def _cat(p, b):
 
 
 poster('pd_want0', 'WANTED', 'for entering eleven houses on\nBelvedere Road by night and\nMENDING CLOCKS.\nNothing taken. Householders\nare very upset.', 'DO NOT THANK HIM.\nRING 20222', _clock, seed=2)
-poster('pd_want1', 'ASSAULT', 'on a rowing eight, two anglers\nand the Lord Mayor. White, long\nin the neck, answers to nothing.\nHas a wife and seven children.', 'DO NOT APPROACH.\nHE WILL.', _swan, colour=(226, 230, 222), seed=3)
+poster('pd_want1', 'ASSAULT', 'on a rowing eight, two anglers\nand the Mayor. White, long\nin the neck, answers to nothing.\nHas a wife and seven children.', 'DO NOT APPROACH.\nHE WILL.', _swan, colour=(226, 230, 222), seed=3)
 poster('pd_want2', 'STOLEN', 'one telephone box, red, from\nthe corner of Weir Lane, between\nTuesday and Wednesday. There\nwas nobody in it, we think.', 'IF IT RINGS, ANSWER.\nTHEN RING US.', _box, seed=4)
 poster('pd_want3', 'A WORD WITH', 'a lady with a plait, two holsters\nand no umbrella. She is not in\nany trouble. The museum would\nlike to know how she got out.', 'SHE IS ASKED TO USE\nTHE DOOR.', _plait, colour=(238, 230, 206), seed=5)
 poster('pd_want4', 'MISSING', '"Admiral", nine, black, one\near shorter. Last seen on the\nSjømannskirke wall, first on\nour stove. We are not worried.\nHe is a policeman\'s cat.', 'REWARD: A HERRING,\nTO BE SHARED', _cat, colour=(230, 226, 212), seed=6)
@@ -416,7 +416,7 @@ def _(p):
     for x in (46, 238):
         p.d.line([(x, 8), (x, 250)], fill=(206, 120, 120))
     ink = (28, 40, 96)
-    left = [('07.10', 'Milk float in canal. Driver dry.'), ('08.55', 'Swan. Again.'), ('11.20', 'Mrs Clegg reports silence.'), ('14.05', 'Tuba, on no. 14 bus. Entered.'), ('16.30', 'Man asks if it is Tuesday.'), ('16.31', 'It is.')]
+    left = [('07.10', 'Milk float in canal. Driver dry.'), ('08.55', 'Swan. Again.'), ('11.20', 'Mrs Clegg reports silence.'), ('14.05', 'Tuba, on no. 4 bus. Entered.'), ('16.30', 'Man asks if it is Tuesday.'), ('16.31', 'It is.')]
     right = [('19.40', 'Noise, Old Dock. Was singing.'), ('22.15', 'Singing, Old Dock. Was noise.'), ('00.30', 'Boy, cold. Tea, blanket, cell 2.'), ('02.00', 'All quiet.'), ('02.10', 'Suspiciously.'), ('04.45', 'Clock mended, Belvedere Rd.')]
     for x, rows in ((8, left), (200, right)):
         for i, (a, b) in enumerate(rows):
@@ -437,7 +437,7 @@ def _(p):
     d.polygon([at(*q) for q in ((345, 0), (344, 60), (333, 75), (338, 140), (352, 165), (352, 236), (365, 255), (440, 295), (466, 312), (470, 328), (372, 312), (375, 330), (430, 340), (480, 345), (486, 514), (660, 520), (660, -10), (345, -10))], fill=sea)
     river = [(0, 247), (50, 236), (75, 224), (110, 220), (150, 228), (198, 234), (245, 224), (290, 203), (354, 196), (354, 236), (330, 238), (290, 243), (245, 252), (200, 262), (150, 249), (120, 240), (90, 243), (60, 250), (0, 272)]
     d.polygon([at(*q) for q in river], fill=sea)
-    big = {'Ringway': 5, 'Kingsway': 5, 'High Street': 4, 'North Road': 4, 'South Road': 4}
+    big = {'Ringway': 5, 'Kingsway': 5, 'High Street': 4, 'North Road': 4, 'Wharf Road': 4}
     try:
         streets = json.loads(Path(__file__).with_name('folk').joinpath('plan.json').read_text(encoding='utf-8'))['streets']
     except OSError:
@@ -889,7 +889,7 @@ def _(p):
     for i in range(40):
         x, y = 128+r.random()*68, 140+r.random()*62
         p.d.ellipse([x, y, x+3, y+3], fill=(120, 170, 190))
-    p.words('spread as far as Port Row.\nWe have measured it.', (12, 208, 196, 256), 'garamond', INK)
+    p.words('spread as far as Ferry Road.\nWe have measured it.', (12, 208, 196, 256), 'garamond', INK)
     p.words('USE A HANKY', (12, 262, 196, 286), 'gill', (120, 40, 60))
 
 

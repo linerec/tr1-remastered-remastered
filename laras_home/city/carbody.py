@@ -31,49 +31,94 @@ def disc(m, mat, x, q, a, s, k):
 def wheel(kind, R, T, lod=0, rim=.655):
     """Centre at the origin, axle along x, outside at +x. R: tyre radius, T: width."""
     m = Mesh()
-    n = (16, 8, 6)[lod]
+    n = (32, 8, 6)[lod]
     h, r = T/2, R*rim
-    look = {'steel': STEEL, 'trim': COVER, 'alloy': ALLOY, 'truck': STEEL, 'white': dye(200, 198, 190, .3), 'red': dye(120, 22, 20, .3)}[kind]
+    look = {'steel': STEEL, 'cab': STEEL, 'trim': COVER, 'alloy': ALLOY, 'truck': STEEL, 'white': dye(200, 198, 190, .3), 'red': dye(120, 22, 20, .3)}[kind]
     if lod == 2:
         turned(m, [(R, h), (r, h)], n, RUBBER)
         return turned(m, [(r, h), (0, h)], n, look)
-    turned(m, [(R, -h+4), (R, h), (r, h)] if lod else [(R-5, -h+4), (R, h-.1*T), (R-.06*R, h-3), (r, h-6)], n, TYRE, sharp=60)
-    f = h if lod else h-6
     if lod:
-        disc(m, look, f, 0, 0, r, n)
+        turned(m, [(R, -h+4), (R, h), (r, h)], n, TYRE, sharp=60)
+        disc(m, look, h, 0, 0, r, n)
         return m
-    if kind in ('steel', 'white', 'red'):       # a pressed wheel with round holes and a small cap
-        turned(m, [(r, f), (r-9, f-20), (r*.74, f-36), (r*.36, f-14)], n, look, sharp=50, ao=.85)
-        turned(m, [(r*.36, f-14), (r*.32, f+6), (0, f+12)], 9, CHROME if kind != 'steel' else COVER, sharp=60)
-        for k in range(8):
-            disc(m, HOLE, f-24, r*.62, 2*math.pi*(k+.5)/8, r*.085, 5)
-    elif kind == 'trim':                        # a plastic cover with a ring of slots
-        turned(m, [(r, f), (r*.93, f+7), (r*.30, f+16), (0, f+11)], n, look, sharp=70)
-        for k in range(9):
-            a, b = 2*math.pi*(k+.18)/9, 2*math.pi*(k+.82)/9
-            x = lambda q: f+16-(q/r-.30)/.63*9+1.2
-            q = [(r*.60, a+.05), (r*.60, b-.05), (r*.86, b), (r*.86, a)]
-            put(m, HOLE, [(x(u), u*math.cos(t), u*math.sin(t)) for u, t in q][::-1])
-    elif kind == 'alloy':
-        turned(m, [(r, f), (r*.95, f+3), (r*.90, f-4), (r*.84, f-40)], n, look, sharp=40)
-        turned(m, [(r*.84, f-40), (0, f-42)], 12, HOLE)
-        turned(m, [(r*.26, f-14), (r*.24, f+2), (0, f+3)], 10, look, sharp=50)
+
+    # Two water channels, the shoulder, two ridges moulded into the wall and a bead under the flange.
+    farm = R > 450 and kind != 'truck'
+    truck, cover, cast = kind == 'truck', kind == 'trim', kind == 'alloy'
+    d = R-r
+    tread = [(R-12, -h), (R, -.26*h), (R-5, -.18*h), (R, .32*h), (R-5, .40*h), (R-3, .80*h)]
+    rubber = dye(39, 38, 38, .78)
+    wall = [(R-.15*d, h-6), (R-.23*d, h), (R-.29*d, h-3), (r+.16*d, h), (r, h-9)]
+    if farm:                                             # bars across the tread instead
+        tread = [tread[0], (R, -.70*h), tread[-1]]
+        bands = [TYRE, TYRE]
+    else:
+        bands = [TYRE, RUBBER, TYRE, RUBBER, TYRE]
+    turned(m, tread+wall, n, bands+[TYRE, rubber, TYRE, rubber, BLACK], sharp=45)
+    f = h-(T*.32 if truck else 10 if cover or cast else 31)
+    turned(m, [(r, h-9), (r*.957, h-2), (r*.87, f)], n, [look, look if cover else GREY], sharp=42)
+    brake = dye(56, 52, 48, .48)
+    if farm or cast:
+        disc(m, brake, f-48, 0, 0, r*.94, 20)
+    else:                                                # close the view past the brake at a grazing angle
+        turned(m, [(r*.89, f), (r*.92, f-40), (0, f-40)], 16, [HOLE, brake], ao=.72)
+
+    def point(x, rad, a):
+        return x, r*rad*math.cos(a), r*rad*math.sin(a)
+
+    hub = f+(14 if cover else 6 if cast else 19)
+    if cast:
+        turned(m, [(r*.87, f), (r*.84, f-54)], n, GREY, ao=.6)
+        turned(m, [(r*.37, hub), (r*.38, f-38)], 16, look, ao=.7)
         for k in range(7):
-            a = 2*math.pi*k/7
-            for s in (-1, 1):
-                c, d = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)])*s
-                p = [c*r*.20, c*r*.90, c*r*.90+d*r*.085, c*r*.20+d*r*.115]
-                x = [f+4, f, f-8, f-3]
-                for q, ao in (([0, 1, 2, 3], 1.), ([3, 2, 2, 3], .6)):
-                    w = [(x[i]-(30 if ao < 1 and j > 1 else 0), *p[i]) for j, i in enumerate(q)]
-                    put(m, look, w if s > 0 else w[::-1], ao)
-    else:                                       # a lorry's: deep dish, studs, hub
-        turned(m, [(r, f), (r*.95, f+4), (r*.90, f-20), (r*.80, f-T*.32), (r*.45, f-T*.34)], n, look, sharp=40, ao=.85)
-        turned(m, [(r*.50, f-T*.332), (r*.30, f-T*.30), (r*.27, f-T*.06), (0, f-T*.04)], 10, look, sharp=40, ao=.9)
+            a = math.tau*k/7
+            # A crowned spoke, rounded over into the two sides of the casting.
+            for s in (1, -1):
+                q = [(point(x, .32, a+s*b), point(y, .89, a+s*c)) for x, y, b, c in
+                     [(hub+3, f+4, 0, 0), (hub+2, f+2, .19, .066), (hub-4, f-4, .26, .102), (hub-30, f-33, .27, .11)]]
+                for i, ((u, v), (w, z)) in enumerate(zip(q, q[1:])):
+                    put(m, look, [u, v, z, w][::s], [1., .86, .52][i])
+        disc(m, look, hub, 0, 0, r*.37, 16)
+    else:
+        # The web between flange and boss. Each sector has a pierced opening with a turned-in edge.
         for k in range(8):
-            disc(m, HOLE, f-T*.33+3, r*.67, 2*math.pi*k/8, r*.07, 5)
-            disc(m, CHROME, f-T*.29+2, r*.39, 2*math.pi*(k+.5)/8, r*.032, 5)
+            a = math.tau*(k+.5)/8
+            b = math.pi/8
+            outer = [point(f, .87, a+b*i/2) for i in range(-2, 3)]
+            inner = [point(hub, .40, a+b*i) for i in (1, 0, -1)]
+            edge = outer+inner
+            slots = [(.74, -.68), (.825, -.50), (.825, .50), (.74, .68), (.565, .48), (.565, -.48)]
+            holes = [(.68, -.43), (.795, -.21), (.795, .21), (.68, .43), (.565, .21), (.565, -.21)]
+            x = f+(4 if cover else -3)
+            mouth = [point(x, rad, a+b*t) for rad, t in (slots if cover else holes)]
+            back = [point(x-15, .68+(rad-.68)*.82, a+b*t*.82) for rad, t in (slots if cover else holes)]
+            for i, j in enumerate([0, 1, 3, 4, 5, 7]):
+                end = [1, 3, 4, 5, 7, 8][i]
+                u = (i+1) % 6
+                web = np.array((edge+edge[:1])[j:end+1]+[mouth[u], mouth[i]])
+                norm = web.copy()
+                norm[:, 0] = r
+                norm[:, 1:] *= .15 if cover else .52
+                norm[-2:, 1:] += (np.mean(mouth, 0)[1:]-web[-2:, 1:])*1.8
+                put(m, look, web, [1.]*(end-j+1)+[.82, .82], norm/np.linalg.norm(norm, axis=1)[:, None])
+                put(m, look, [mouth[i], mouth[u], back[u], back[i]], [.75, .75, .22, .22])
+        disc(m, look, hub, 0, 0, r*.40, 16)
+
+    if kind == 'cab':
+        turned(m, [(.394*r, hub), (.37*r, hub+7), (.29*r, hub+14), (0, hub+18)], 20, [BLACK, CHROME, CHROME], sharp=68)
+    else:
+        cap = CHROME if kind in ('white', 'red') else look
+        turned(m, [(r*.215, hub), (r*.177, hub+(38 if truck else 7)), (0, hub+(39 if truck else 8))], 12, [GREY, cap])
+    for k in range(6 if truck else 4):
+        a = math.tau*(k+.5)/(6 if truck else 4)
+        turned(m, [(r*.082, 0), (r*.054, 6), (0, 6)], 4 if truck or farm else 6, [GREY if cover else BLACK, STEEL], point(hub, .297, a), sharp=20)
+    bar(m, RUBBER, [point(f-6, .87, .79), point(h-1, .82, .79)], [5., 3.5], 4)
     return m
+
+
+def inner_twin(R, T):
+    """Only the tread and the back of the inner tyre of a pair can be seen."""
+    return turned(Mesh(), [(0, -T*.4), (R, -T*.48), (R, T*.5)], 32, TYRE, ao=.55)
 
 
 # ------------------------------------------------------------------------------------------------ fittings
@@ -117,11 +162,33 @@ def steering(m, x, y, z, r=185, tilt=62.):
 
 
 def mirror(m, x, y, z, mat=BLACK, w=150, h=100):
-    """On the door's corner; for x > 0, both() makes the other."""
-    prism(m, mat, [(z-26, y-h/2+6), (z-26, y+h/2-6), (z+20, y+h/2), (z+52, y+h*.2), (z+52, y-h*.25), (z+20, y-h/2)], x+16, x+w)
-    put(m, CHROME, [(x+w-9, y-h/2+13, z-27.5), (x+24, y-h/2+13, z-27.5), (x+24, y+h/2-13, z-27.5), (x+w-9, y+h/2-13, z-27.5)][::-1])
-    prism(m, mat, [(z-10, y-h/2), (z-10, y-h*.1), (z+36, y-h*.1), (z+60, y-h/2)], x-20, x+18, caps=False)
-    return m
+    """A curved shell on a short black foot. The glass looks back and slightly inwards."""
+    path = [(-1., -.48), (-.68, -.94), (.67, -.98), (.97, -.60), (1., .48), (.73, .91), (-.56, 1.), (-.90, .67)]
+    rings = []
+    for scale, depth in ((.84, -23), (1., -26), (.99, 7), (.80, 39), (.38, 51)):
+        rings.append(np.array([(x+8+w/2+(w/2-8)*u*scale, y+h*.5*v*scale, z+depth-u*scale*10) for u, v in path]))
+    for k, (a, b) in enumerate(zip(rings, rings[1:])):
+        for i in range(len(path)):
+            j = i-1
+            q = np.array([a[j], a[i], b[i], b[j]])
+            n = q-(x+8+w/2, y, z-8)
+            n[:, 0] *= .52
+            put(m, RUBBER if k == 0 else mat, q, n=None if not k else n/np.linalg.norm(n, axis=1)[:, None])
+    put(m, mat, rings[-1])
+    put(m, CHROME, rings[0][::-1])
+    prism(m, BLACK, [(z-14, y-h*.54), (z-9, y-6), (z+25, y+4), (z+54, y-h*.58)], x-42, x+38)
+
+
+def tailpipe(m, mat, path, r, n):
+    """A rolled end and a sooty bore."""
+    bar(m, mat, path, r, n, False)
+    x, y, z = path[-1]
+    t = np.arange(10)*math.tau/10
+    a = [(x+r*math.cos(v), y+r*math.sin(v), z) for v in t]
+    b = [(x+(r-3)*math.cos(v), y+(r-3)*math.sin(v), z+2) for v in t]
+    for i in range(len(a)):
+        put(m, STEEL, [a[i], a[i-1], b[i-1], b[i]])
+    put(m, HOLE, b[::-1], .25)
 
 
 class Moulding:
@@ -163,7 +230,9 @@ class Car:
     def __init__(self, lod, body, cabin, wb, R, T, wide, low=190., gap=(42, 38), wheels='steel', axles=None, open_top=True, rim=.655, tol=None, arched=9):
         self.lod, self.body, self.cabin, self.R, self.T, self.low, self.wheels, self.rim = lod, body, cabin, R, T, low, wheels, rim
         self.fine = f = lod == 0
-        tol = tol or (5., 34., 60.)[lod]
+        self.detail = f and cabin is not None and R <= 326     # passenger cars and the small van
+        tol = tol or (4.3 if self.detail else 5., 34., 60.)[lod]
+        rolls = 3 if self.detail else 2 if f else 1
         for z, y, r, d in DENTS:
             body.flares.append(lambda a, b, z=z, y=y, r=r, d=d: -d*np.exp(-(((a-z)/r)**2+((b-y)/(r*.7))**2)**1.5))
         self.axles = axles or [(wb/2, 1), (-wb/2, 1)]       # z, wheels a side
@@ -172,7 +241,7 @@ class Car:
         self.wide = wide                                    # of the wheels, outside to outside, halved
         self.arch = [(z, R+gap[i > 0]) for i, (z, _) in enumerate(self.axles[:arched]) if gap]
         ends = [z+s*r for z, r in self.arch for s in (-1, 1)]
-        self.skin, self.edge, self.lid = body.sheets(tol, low, ends if f else (), body.half.sharp if f else (), 2 if f else 1)
+        self.skin, self.edge, self.lid = body.sheets(tol, low, ends if f else (), body.half.sharp if f else (), rolls)
         self.sheets = [self.skin, self.edge, self.lid]
         self.half, self.one = Mesh(), Mesh()                # the driver's left, mirrored at the end; what stands in the middle or on one side
         self.k = 16 if f else 8                             # corners of a round hole
@@ -186,21 +255,28 @@ class Car:
                     p = cabin.P(u, y)
                     y = body.lid(p[..., 0], p[..., 2])-14
                 return y
-            self.wall, self.gutter, self.roof = cabin.sheets(tol, foot, (), cabin.half.sharp if f else (), 2 if f else 1)
+            self.wall, self.gutter, self.roof = cabin.sheets(tol, foot, (), cabin.half.sharp if f else (), rolls)
             self.sheets += [self.wall, self.gutter, self.roof]
             u = self.wall.al
             p = cabin.P(u, foot(u)+14)
             if open_top:
                 self.lid.cut(Polygon([(-60, p[0, 2])]+[(a, c) for a, _, c in p]+[(-60, p[-1, 2])]).buffer(-9))        # past the middle, or a strip stays there
         for s in self.sheets:
+            s.folded = self.detail
             s.add(s.domain, PAINT)
+        self.joints = set()
         self.arches = []
         for z, r in self.arch:
             if lod == 2:
                 continue
-            c = unary_union([circle(z, R, r, 22 if f else 10, 0), box(z-r*.985, low-90, z+r*.985, R)])
+            c = unary_union([circle(z, R, r, 48 if self.detail else 22 if f else 10, 0), box(z-r*.985, low-90, z+r*.985, R)])
             self.arches.append(c)
             self.skin.cut(self.on(c))
+        if self.detail and len(self.arch) == 2:
+            z, r = self.arch[1]
+            y = min(float(body.top(z))-142, R+r+118)
+            flap = rect(z-160, y-65, z-6, y+65, 22, 2)
+            self.gap(list(flap.exterior.coords), 4.5, cabin=False, side=-1)
         self.holes = unary_union(self.arches) if self.arches else Polygon()
 
     # ---------------------------------------------------------------- drawings
@@ -239,7 +315,8 @@ class Car:
         if self.fine and seal:
             self.skin.add(g.buffer(seal, join_style=2), RUBBER, -5.)
         name, (code, _) = mat
-        q = [p for r in polygons(g) for p in r.exterior.coords]
+        visible = g.intersection(self.skin.domain) if self.detail else g
+        q = [p for r in polygons(visible) for p in r.exterior.coords]
         if not q:
             return
         p = self.body.P(*np.array(q).T)
@@ -247,8 +324,24 @@ class Car:
         lo, hi = p.min(0), p.max(0)
 
         def uv(w, _):
-            return code+.4*(2*(w[:, i]-lo[i])/max(hi[i]-lo[i], 1)-1), (w[:, 1]-lo[1])/max(hi[1]-lo[1], 1)
+            u = 2*(w[:, i]-lo[i])/max(hi[i]-lo[i], 1)-1
+            v = (w[:, 1]-lo[1])/max(hi[1]-lo[1], 1)
+            if self.detail:
+                return code+.4*np.clip(u, -1, 1), np.clip(v, 0, 1)
+            return code+.4*u, v
         self.skin.add(g, name, off if self.fine else 0, 1., uv)
+        if self.detail and code == 0 and hi[1]-lo[1] > 68:
+            # Small silver cup and bulb, under the glass. Keep its emitting face in the headlamp group.
+            x, y = (lo[:2]+hi[:2])*.5
+            y -= 5
+            t = np.arange(8)*math.pi/4
+            u, v = self.body.on_end(True)(x+12*np.cos(t), y+12*np.sin(t))
+            points, normals = self.skin.frame(u, v)
+            face = points+normals*(off-2)
+            seat = points+normals*(off-15)
+            for j in range(8):
+                put(self.half, CHROME, [face[j-1], seat[j-1], seat[j], face[j]])
+            put(self.half, ('lens', (.08, .5)), face)
 
     def window(self, g, where='side', seal=15., mat=RUBBER, off=-5., rim=None, body=False, side=0, rimmat=CHROME):
         """A pane with its rubber, in the cabin or, for buses and lorries, in the body."""
@@ -266,12 +359,15 @@ class Car:
         """A shut line, over body, edge and cabin."""
         if not self.fine:
             return
+        if self.detail:
+            w += 1.5
+        depth = -3.2 if self.detail else -5.
         g = stroke(line, w)
         to = {'side': self.on, 'front': self.on_front, 'rear': self.on_rear}[where]
         if body:
-            self.skin.add(to(g), GAP, -5., side=side)
+            self.skin.add(to(g), GAP, depth, side=side)
         if cabin and self.cabin:
-            self.wall.add(to(g, True), GAP, -5., side=side)
+            self.wall.add(to(g, True), GAP, depth, side=side)
         if where == 'side' and body:
             y = float(self.body.top(0))-20
             for a, b in zip(line[:-1], line[1:]):
@@ -280,9 +376,16 @@ class Car:
                     z = lo[0]+(hi[0]-lo[0])*(y-lo[1])/(hi[1]-lo[1])
                     self.edge.add(rect(z-w/2, 0, z+w/2, 60), GAP, -4., side=side)
 
+    def joint(self, draw, *args, **kwargs):
+        """On the moving car the part itself is cut out here."""
+        starts = [len(s.layers) for s in self.sheets]
+        draw(*args, **kwargs)
+        for s, start in zip(self.sheets, starts):
+            self.joints.update(id(layer) for layer in s.layers[start:])
+
     def door(self, name, line, hinge):
         """A shut line that is a door: its outline from the side, z of its hinges."""
-        self.gap(list(line)+[line[0]])
+        self.joint(self.gap, list(line)+[line[0]])
         g, z = Polygon(line).buffer(0), [p[0] for p in line if abs(p[1]-self.body.top(0)) < 200]
         self.doors[name] = dict(g=g, z=(min(z), max(z)), hinge=hinge)
 
@@ -295,11 +398,11 @@ class Car:
 
     def lid_gap(self, line, w=6.5):
         if self.fine:
-            self.lid.add(stroke(line, w), GAP, -5.)
+            self.lid.add(stroke(line, w+1.5 if self.detail else w), GAP, -3.2 if self.detail else -5.)
 
     def bonnet(self, line):
         """Its outline from above, from the middle ahead round to the middle behind; hinged behind."""
-        self.lid_gap(line)
+        self.joint(self.lid_gap, line)
         z = line[-1][1]
         self.flaps['bonnet'] = (dict(lid=Polygon([(-50, line[0][1])]+list(line)+[(-50, z)])), (0., float(self.body.top(z))-12, z), -50.)
 
@@ -310,25 +413,25 @@ class Car:
 
     def tailgate(self, face, glass, top):
         """A hatch: its half outline from behind on the body, then on the cabin; hinged at the roof."""
-        self.gap(face, 6., 'rear', False)
-        self.gap(glass, 6., 'rear', body=False)
+        self.joint(self.gap, face, 6., 'rear', False)
+        self.joint(self.gap, glass, 6., 'rear', body=False)
         up = Polygon([(-50, face[0][1])]+list(face)+[(face[-1][0], 1200), (-50, 1200)])
         x = glass[0][0]
         self.flaps['boot'] = (dict(skin=self.on_rear(up.intersection(box(-60, 0, 9999, 9999))), edge=self._tail(face, face[-1][1]-60), lid=box(-50, -9999, x, self.cabin.rear(self.cabin.at)+90),
                                    wall=self.on_rear(Polygon([(-50, 600), (glass[0][0], 600)]+list(glass)+[(-50, top)]), True)),
                               (0., top-6., float(self.cabin.rear(top))+40), 78.)
-        self.edge.add(stroke([(self._tail(face, face[-1][1]-60).bounds[2], -9), (self._tail(face, face[-1][1]-60).bounds[2], 99)], 6.5) if self.fine else None, GAP, -4.)
+        self.joint(self.edge.add, stroke([(self._tail(face, face[-1][1]-60).bounds[2], -9), (self._tail(face, face[-1][1]-60).bounds[2], 99)], 6.5) if self.fine else None, GAP, -4.)
 
     def bootlid(self, face, deck):
         """A boot: the half outline of its face from behind, of its deck from above; hinged ahead."""
-        self.gap(face, 6., 'rear', False)
-        self.lid_gap(deck)
+        self.joint(self.gap, face, 6., 'rear', False)
+        self.joint(self.lid_gap, deck)
         up = Polygon([(-50, face[0][1])]+list(face)+[(face[-1][0], 1300), (-50, 1300)])
         z = deck[-1][1]
         e = self._tail(face, face[-1][1]-40)
         self.flaps['boot'] = (dict(skin=self.on_rear(up), edge=e, lid=Polygon([(-50, -9999), (deck[0][0], -9999)]+list(deck)+[(-50, z)])),
                               (0., float(self.body.top(z))-12, z), 62.)
-        self.edge.add(stroke([(e.bounds[2], -9), (e.bounds[2], 99)], 6.5) if self.fine else None, GAP, -4.)
+        self.joint(self.edge.add, stroke([(e.bounds[2], -9), (e.bounds[2], 99)], 6.5) if self.fine else None, GAP, -4.)
 
     def on_edge(self, z0, z1, mat, b0=0., b1=60., cabin=False):
         """A strip on the rolled edge: gutters, waist mouldings."""
@@ -393,7 +496,17 @@ class Car:
         m = self.lifts if not front and 'boot' in self.flaps else self.one
         if self.lod < 2:
             plate(m, y, z, front, age, square, x, tilt)
-        if self.fine:
+        if self.detail:
+            s, w = (1 if front else -1), (142.5 if square else 260)
+            def frame(d, depth):
+                return [(x+s*a, y+b, z-s*(depth+b*tilt/h)) for a, b in
+                        [(-w-d, -d), (w+d, -d), (w+d, h+d), (-w-d, h+d)]]
+            rim = frame(7, 2)
+            for i in range(4):
+                j = i-1
+                for a, b in ((frame(0, 0), rim), (rim, frame(7, 42))):
+                    put(m, BLACK, [b[j], b[i], a[i], a[j]], [.62, .62, 1., 1.])
+        elif self.fine:
             put(m, RUBBER, [(x-265, y+h+2, z-tilt), (x+265, y+h+2, z-tilt), (x+265, y+h+2, z-60), (x-265, y+h+2, z-60)] if front else
                 [(x+265, y+h+2, z+tilt), (x-265, y+h+2, z+tilt), (x-265, y+h+2, z+60), (x+265, y+h+2, z+60)])
 
@@ -403,12 +516,29 @@ class Car:
             return
         W = self.wide-self.T-60
         for z, r in self.arch:
-            if self.fine:
+            if self.detail:
+                # Same stations as the cut, right down to the ends of the sill.
+                t = np.linspace(0, math.pi, 25)
+                zz = np.r_[z+r*.985, z+r*np.cos(t), z-r*.985]
+                yy = np.r_[self.low, self.R+r*np.sin(t), self.low]
+                u, v = self.body.on_side(zz, yy)
+                p, n = self.skin.frame(u, v)
+                inward = np.stack([np.zeros(len(zz)), np.minimum(self.R-yy, 0), z-zz], 1)/r
+                ridge = p+inward*11+n*4
+                w = p+inward*15-n*2
+                mid = (inward+n)*.707
+                mud = 1.-.42*np.clip((self.R+150-yy)/220, 0, 1)*(zz < z)
+                for a, b, na, nb, ao, end in ((p, ridge, n-inward*.38, n, 1., .97), (ridge, w, n, mid, .97, .65),
+                                                (w, w-n*deep, mid, inward, .65, .3)):
+                    for i in range(len(u)-1):
+                        put(self.half, mat, [a[i], b[i], b[i+1], a[i+1]], mud[[i, i, i+1, i+1]]*[ao, end, end, ao],
+                            [na[i], nb[i], nb[i+1], na[i+1]])
+            elif self.fine:
                 q = np.array([(z+r*math.cos(t), self.R+r*math.sin(t)) for t in np.linspace(-.35, math.pi+.35, 14)])
                 u, v = self.body.on_side(*q[q[:, 1] > self.low].T)
                 self.skin.edge(self.half, LineString(np.stack([u, v], 1)), deep, mat, .55, back=True, step=400)
             a0 = -math.asin(min(.9, (self.R-self.low+30)/r))
-            arc = np.linspace(a0, math.pi-a0, self.k//2+1)
+            arc = np.linspace(a0, math.pi-a0, (20 if self.detail else self.k//2)+1)
             for a, b in zip(arc[:-1], arc[1:]):
                 y, zz = (np.array([self.R+(r+3)*math.sin(t) for t in (a, b)]), np.array([z+(r+3)*math.cos(t) for t in (a, b)]))
                 x = self.body.P(self.body.on_side(zz, y)[0], y)[:, 0]-9
@@ -421,8 +551,14 @@ class Car:
         """The floor from below, and dark walls that close the view through the seams."""
         z0, z1 = float(self.body.rear(self.low))+90, float(self.body.front(self.low))-90
         w, y = float(self.body.half(self.low))-10, self.low+12
+        if self.detail:
+            w = min(w, self.wide-self.T)                    # behind the brake discs
         q = [(-w*.7, y, z0), (w*.7, y, z0), (w, y, z0+300), (w, y, z1-300), (w*.7, y, z1), (-w*.7, y, z1), (-w, y, z1-300), (-w, y, z0+300)]
         put(self.one, RUBBER, q, .3, (0, -1, 0))
+        if self.detail and len(self.arch) == 2:
+            a, b = self.arch
+            x = float(self.body.half(self.low+36))
+            cube(self.half, CHROME if self.wheels == 'cab' else BLACK, x-26, self.low+8, b[0]+b[1], x+4, self.low+36, a[0]-a[1], 'ld')
         if self.fine:
             put(self.one, HOLE, q[::-1], .3)
             for z, s in ((z1-90, 1), (z0+90, -1))[:1+boot]:     # behind the face, short of its round corners
@@ -438,6 +574,9 @@ class Car:
     def cabin_tub(self, z0, z1, y0, belt, w, mat=INSIDE, skip=''):
         tub(self.one, mat, w, y0, z0, belt, z1, skip)
         for s in (-1, 1):                                       # the sill under the side windows
+            if self.detail:
+                cube(self.one, SEAT, s*w-7, belt-253, z0+50, s*w+7, belt-78, z1-90, 'udfb', ao=.72)
+                cube(self.one, INSIDE, s*w-49, belt-247, z0+340, s*w+49, belt-198, z1-340, 'd')
             q = [(s*w, belt, z0), (s*w, belt, z1), (s*(w+62), belt, z1), (s*(w+62), belt, z0)]
             put(self.one, mat, q if s > 0 else q[::-1], .8)
 
@@ -453,6 +592,11 @@ class Car:
         self.tub = (z0, z1, y0, belt, w)
         for s in (-1, 1):
             seat(m, s*x, zs, y0+110, wide, h, mat)
+            if self.detail:
+                for k in (-1, 1):
+                    a = s*x+k*(wide/2-46)
+                    prism(m, mat, [(zs-145, y0+240), (zs-84, y0+290), (zs-238, y0+h+56),
+                                   (zs-316, y0+h+84)], a-39, a+39, .88)
         if rear is not None:
             prism(m, mat, [(rear+230, y0+90), (rear+240, y0+250), (rear-190, y0+230), (rear-330, y0+110+h), (rear-400, y0+110+h), (rear-330, y0+90)], -w+20, w-20, .8)
         if dash is not None:
@@ -461,7 +605,13 @@ class Car:
             put(m, INSIDE, [(-a, yd-260, zd-300), (-a, yd-50, zd-290), (a, yd-50, zd-290), (a, yd-260, zd-300)], .7)
             put(m, INSIDE, [(-a, yd-50, zd-290), (-a, yd, zd-220), (a, yd, zd-220), (a, yd-50, zd-290)], .9)
             put(m, INSIDE, [(-a, yd, zd-220), (-a, yd+6, zd+40), (-b, yd+16, zd+200), (b, yd+16, zd+200), (a, yd+6, zd+40), (a, yd, zd-220)], .9)
-            cube(m, INSIDE, -x-150, yd-20, zd-250, -x+150, yd+50, zd-90, 'd')
+            cube(m, INSIDE, -x-150, yd-20, zd-250, -x+150, yd+50, zd-90, 'd', 26 if self.detail else 0)
+            if self.detail:
+                cube(m, BLACK, -x-130, yd-20, zd-258, -x+130, yd+29, zd-246, 'df')
+                cube(m, INSIDE, -x-48, yd-28, zd-360, -x+48, yd+48, zd-318, 'f')
+                if rear is not None and z0 > rear-600:
+                    put(m, mat, [(-w, belt-62, z0-135), (-w, belt-62, rear-258),
+                                 (w, belt-62, rear-258), (w, belt-62, z0-135)], .72)
             steering(m, -x, yd+15, zd-330)
 
     def handles(self, zs, y, kind='bar', x=None):
@@ -470,7 +620,17 @@ class Car:
         if not self.fine:
             return
         for z in zs:
-            if kind == 'bar':
+            if self.detail:
+                self.side(rect(z-88, y-30, z+84, y+26, 17, 1), HOLE, -10.)
+                q = np.array(rect(z-76, y-9, z+69, y+19, 10, 1).exterior.coords)[:-1]
+                a = self.at(*q.T, 'side', False, -9.)
+                b = self.at(*q.T, 'side', False, 9.)
+                m = self.fit(z, y)
+                mat = BLACK if kind == 'bar' else PAINT
+                put(m, mat, b)
+                for i in range(len(q)):
+                    put(m, mat, [a[i-1], a[i], b[i], b[i-1]], [.48, .48, .9, .9])
+            elif kind == 'bar':
                 self.side(box(z-86, y-26, z+82, y+26), BLACK, -2.)
                 p = self.at([z-78, z+74, z+74, z-78], [y-12, y-12, y+16, y+16], 'side', False, 14)
                 o = self.at([z-78, z+74, z+74, z-78], [y-12, y-12, y+16, y+16], 'side', False, -3)
@@ -489,12 +649,17 @@ class Car:
                 t = np.linspace(0, 1, 4)
                 p = self.at(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, 'front', self.cabin is not None, 9.)
                 bar(self.one, RUBBER, p, [r*1.4, r, r, r*.7], 3)
+                if self.detail:
+                    bar(self.one, BLACK, [p[0], p[1]+(0, 9, 7), p[2]], [5., 4., 3.], 4, False)
+                    x, z = p[1, 0], p[1, 2]+110
+                    y = self.body.lid(x, z)
+                    cube(self.one, RUBBER, x-9, y-4, z-7, x+9, y+8, z+8, 'd')
 
     def lining(self, mat=LINING):
         """Roof and pillars from within, coarser than outside."""
         for s in self.sheets[3:] if self.cabin else self.sheets:
             s.emit(self.half, shift=-22., inside=mat, tol=14., bend=.6)
-        if self.cabin:                                          # behind the joints along the roof, which would let the sky in
+        if self.cabin and not self.detail:                      # behind the joints along the roof, which would let the sky in
             self.gutter.emit(self.half, shift=-13., inside=mat, tol=8., bend=.4)
             for s in self.sheets[:3]:                           # and behind the shut lines: one would see the far flank from behind
                 s.emit(self.half, shift=-20., inside=HOLE, tol=40., bend=1.2)
@@ -521,7 +686,7 @@ class Car:
                     continue
                 m.add(w, np.array([s*(wide-T/2), y, z])*MM, (0 if s > 0 else 180)+(steer if i == 0 else 0))
                 if twin > 1 and self.fine:
-                    m.add(w, np.array([s*(wide-T*1.6), y, z])*MM, 0 if s > 0 else 180)
+                    m.add(inner_twin(R, T), np.array([s*(wide-T*1.6), y, z])*MM, 0 if s > 0 else 180)
         return m
 
     def finish(self, steer=0., wheels=True, line=True):
@@ -554,6 +719,11 @@ class Car:
     def split(self, wheels=False):
         """-> body Mesh, {part: (Mesh about its hinge, hinge, axis, degrees)}; a gap of 6.6 mm all round each part."""
         regs, out, less = self.regions(), {}, {}
+        if self.detail:
+            for s in self.sheets:
+                s.layers = [l for l in s.layers if id(l) not in self.joints]
+                s.tol = 6.
+                s.bend = .38
         for r, *_ in regs.values():
             for s, g in r.items():
                 less[s] = less[s].union(g) if s in less else g
@@ -561,19 +731,20 @@ class Car:
             for side in ((1,) if middle else (1, -1)):
                 m = Mesh()
                 for s, g in r.items():
-                    p = g.intersection(s.domain).buffer(-3.3)
+                    join = 2 if self.detail else 1
+                    p = g.intersection(s.domain).buffer(-3.3, join_style=join)
                     for h in s.holes:
                         p = p.difference(h)
                     if middle:                                  # it runs on across the car's middle
                         g = g.union(shapely.affinity.translate(g, -20.)) if s is not self.lid else g
-                        p = g.buffer(-3.3).intersection(s.domain)
+                        p = g.buffer(-3.3, join_style=join).intersection(s.domain)
                     if p.is_empty:
                         continue
                     q = s.emit(Mesh(), only=p, side=side)
                     s.emit(q, only=p, inside=PAINT if middle else LINING if k in self.behind else INSIDE, shift=-34., tol=30., bend=1.)
                     for piece in polygons(p, 400.):             # its thickness, but not where it runs on over a sheet's border
                         ring = shapely.geometry.polygon.orient(piece).exterior
-                        s.edge(q, ring.difference(shapely.boundary(s.domain).buffer(4.)), 34., PAINT, .8)
+                        s.edge(q, ring.difference(shapely.boundary(s.domain).buffer(4.)), 34., PAINT, .8, step=220 if self.detail else 80)
                     m.add(q, mirror=side < 0)
                     if middle:
                         m.add(q, mirror=True)
@@ -590,18 +761,18 @@ class Car:
         body = Mesh()
         for s in self.sheets:
             g = less.get(s)
-            g = g.intersection(s.domain).buffer(3.3) if g is not None else None
+            g = g.intersection(s.domain).buffer(3.3, join_style=2 if self.detail else 1) if g is not None else None
             for side in (1, -1):
                 q = s.emit(Mesh(), less=g, side=side)
                 if g is not None:
                     for piece in polygons(g, 400.):
                         ring = shapely.geometry.polygon.orient(piece).exterior
-                        s.edge(q, ring.intersection(s.domain.buffer(-4.)), 60., PAINT, .6, back=True)
+                        s.edge(q, ring.intersection(s.domain.buffer(-4.)), 60., PAINT, .6, back=True, step=220 if self.detail else 80)
                 if self.fine and (s in self.sheets[3:] or self.glazed):
                     s.emit(q, less=g, inside=LINING, shift=-22., tol=14., bend=.6)
-                    if self.cabin and s is self.gutter:
+                    if self.cabin and s is self.gutter and not self.detail:
                         s.emit(q, less=g, inside=LINING, shift=-13., tol=8., bend=.4)
-                elif self.fine:
+                elif self.fine and not self.detail:
                     s.emit(q, less=g, inside=HOLE, shift=-20., tol=40., bend=1.2)
                 body.add(q, mirror=side < 0)
         self.under(boot='boot' not in self.flaps and not self.behind)

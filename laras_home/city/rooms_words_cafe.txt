@@ -15,7 +15,7 @@ ck_tea_2|"There's a second cup in there, if you're civil to it."|“잘 달래�
 ck_tea_3|"Milk's in the jug. Opinions are extra."|“우유는 단지에 있고, 잔소리는 따로 받습니다.”
 ck_coffee|"Coffee." He turns to the machine. "Gina. Company."|“커피요.” 렌이 기계 쪽으로 돌아선다. “지나, 손님이야.”
 ck_late_1|"After eleven she only does it black. I said black. That's milk, Gina."|“열한 시가 넘으면 블랙만 됩니다. 블랙이라니까. 그건 우유잖아, 지나.”
-ck_late_2|"No cappuccino after eleven." He looks at your face. "Go on, then."|“열한 시 넘으면 카푸치노는 안 됩니다.” 렌이 얼굴을 한 번 본다. “…알겠습니다.”
+ck_late_2|"No cappuccino after eleven." He looks at your face. "Go on, then."|“열한 시 넘으면 카푸치노는 안 됩니다.” 렌이 얼굴을 한 번 본다. “…자, 이번만 해 드리죠.”
 ck_coffee_1|"Nineteen sixty-one. Officers' mess. She's never got used to civilians."|“1961년산, 장교 식당 출신이에요. 아직도 민간인한테 적응을 못 했죠.”
 ck_coffee_2|"Drink it while she's looking."|“지나가 볼 때 드세요.”
 ck_coffee_3|"If it's too strong, that's not a fault. That's her."|“너무 진하면 고장이 아닙니다. 성격이에요.”

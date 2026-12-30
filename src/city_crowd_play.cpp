@@ -1,5 +1,6 @@
 // See city_crowd_play.h.
 #include "city_crowd_play.h"
+#include "stride.h" // JOY stride
 
 #include <algorithm>
 #include <cmath>
@@ -11,6 +12,7 @@
 #include "city_game.h"
 #include "city_life.h"
 #include "city_market.h"
+#include "city_beach.h"
 #include "city_physics.h"
 #include "city_rooms.h"
 #include "country_life.h"
@@ -114,6 +116,25 @@ void crowd_lara(uint8_t* it, bool led) {
             b.who = kKeepers + i;
         }
     }
+    if (g.x0>300*1024 && g.z0<105*1024) {
+        beach::Neighbours group;
+        beach::nearby(g.x0,soles,g.z0,reach,group);
+        for (int i=0;i<group.n && n<crowd::kNear+24;++i) {
+            const auto& f=group.body[i];
+            auto& body=all[n++];
+            body=crowd::grown(f.x,f.z,f.yaw);
+            body.y=f.y; body.who=kKeepers+64+i; body.trait=crowd::Firm;
+            if (f.small) crowd::as_child(body);
+            if (f.sits) body.trait|=crowd::Sits;
+        }
+        for (int i=0;i<group.m && n<crowd::kNear+24;++i) {
+            const auto& f=group.fence[i];
+            auto& body=all[n++];
+            body=crowd::grown(f.x,f.z,f.yaw);
+            body.y=f.y; body.who=kKeepers+80+i; body.trait=crowd::Firm;
+            body.deep=f.deep; body.half=f.half;
+        }
+    }
     if (const int m = country::passers(g.x0, soles, g.z0, reach, all + n, crowd::kNear + 24 - n)) {
         for (int i = n; i < n + m; ++i) all[i].who += kPaths;
         n += m;
@@ -135,10 +156,11 @@ void crowd_lara(uint8_t* it, bool led) {
     crowd::Way way;
     way.free = [](void*, int who, float x, float z) { return who >= kPaths ? true : who >= kKeepers ? false : who >= kRooms ? rooms_can(who - kRooms, x, z) : life_can(who, x, z); };
     crowd::Outcome o;
+    stride::pass(g,all,n); // JOY stride
     her.step(g, all, n, way, kDt, o);
     if (n || before.pace < .999f) {
         // Held back or led aside by less than a unit she is where her legs have taken her.
-        if (std::fabs(o.x - g.x1) > .5f || std::fabs(o.z - g.z1) > .5f) { px = int32_t(std::lround(o.x + kX0)); pz = int32_t(std::lround(o.z + kZ0)); }
+        if (std::fabs(o.x + kX0 - float(px)) > .5f || std::fabs(o.z + kZ0 - float(pz)) > .5f /* JOY stride */) { px = int32_t(std::lround(o.x + kX0)); pz = int32_t(std::lround(o.z + kZ0)); }
     }
     for (int i = 0; i < o.n; ++i) {
         const crowd::Push& q = o.push[i];

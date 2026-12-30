@@ -1,5 +1,5 @@
-// Where the camera stands while she is in a room: behind her as far as there is air, through the open street door if that is
-// where behind her lies, and round to her shoulder where a wall is too near. By itself, for test/rooms_eye_test.cpp.
+// How far one sees behind her in a room: to its walls and its ceiling, through the open street door if that is where behind her lies. Which way
+// one looks it leaves alone (city_sight.h). By itself, for test/rooms_eye_test.cpp.
 // Metres of the room: x along the front, y up, z out of it; the front wall fills z -.35 .. 0.
 #pragma once
 #include <algorithm>
@@ -14,8 +14,7 @@ struct Frame {
     bool open = false;                              // and one can see through it
     float leaf[4] = {};                             // the leaf of it, where it stands now: from x z, along x z (its length); none: 0 0
 };
-struct State { bool on = false; V t; float turn = 0, far_ = 0; };     // turn: off the way the game wants it, radians
-constexpr float kOff = .17f, kMost = 2.15f, kGood = 1.05f;            // off the plaster; from her at most; as near as is pleasant
+constexpr float kOff = .17f, kMost = 2.15f;         // off the plaster; from her at most in a small room
 
 inline float away(float have, float per) { return per > 1e-4f ? (std::max)(0.f, have / per) : 1e9f; }
 // The way from t along ux uz to the street leads through the door, a hand's breadth off its jambs.
@@ -32,6 +31,10 @@ inline float air(const Frame& f, const V& t, float ux, float uz, float most) {
     if (f.cut[3] > 0) r = (std::min)(r, away(f.cut[2] + front - t.x * f.cut[0] - t.z * f.cut[1], ux * f.cut[0] + uz * f.cut[1]));
     if (f.open && leads_out(f, t, ux, uz) && r >= away(-.35f - t.z, uz)) r = most;       // outside no wall of the room counts any more
     else r = (std::min)({most, r, away(front - t.z, uz)});
+    if (t.z > -.5f && t.z < .05f) {                         // she stands in the doorway: its jambs, until one is past them
+        const float jamb = (std::min)(away(f.door + f.half - .1f - t.x, ux), away(t.x - f.door + f.half - .1f, -ux)), past = uz > 0 ? away(.05f - t.z, uz) : away(t.z + .4f, -uz);
+        if (jamb < past) r = (std::min)(r, jamb);
+    }
     const float det = f.leaf[2] * uz - f.leaf[3] * ux, wx = f.leaf[0] - t.x, wz = f.leaf[1] - t.z;
     if (std::fabs(det) > 1e-3f) {                           // the leaf that stands in the room; while she passes it closely it is no wall
         const float s = (f.leaf[2] * wz - f.leaf[3] * wx) / det, along = (ux * wz - uz * wx) / det;
@@ -39,39 +42,24 @@ inline float air(const Frame& f, const V& t, float ux, float uz, float most) {
     }
     return r;
 }
-// e: where the game would have the camera. Once a step.
-inline V place(const Frame& f, const V& t, V e, State& s) {
-    const float dx = e.x - t.x, dy = e.y - t.y, dz = e.z - t.z, flat = std::hypot(dx, dz), l = std::sqrt(flat * flat + dy * dy);
-    if (flat < .05f) { s.on = false; return e; }
-    // Out of doors it stands farther off than within: it draws near while she goes in.
-    const float k = (std::min)(1.f, (std::max)(0.f, (-.15f - t.z) / 2.2f)), near_ = flat * (std::min)(1.f, kMost / l);
-    const float most = (std::min)(flat, f.open && t.z > -2.4f ? flat + (near_ - flat) * k : near_), want = std::atan2(dx, dz);
-    const auto at = [&](float turn, float far_) { return air(f, t, std::sin(want + turn), std::cos(want + turn), far_); };
-    const bool fresh = !s.on || std::hypot(t.x - s.t.x, t.z - s.t.z) > .9f;
-    // The least turn that leaves room enough; the one it has is kept while another is hardly better.
-    float best = 0, least = 1e9f;
-    const float good = (std::min)(kGood, most);
-    for (int i = -27; i <= 27; ++i) {
-        const float turn = i * .06f, r = at(turn, most);
-        float cost = std::fabs(turn) + 2.4f * (std::max)(0.f, good - r);
-        if (!fresh) cost += .10f * std::fabs(turn - s.turn) + .9f * (std::max)(0.f, s.far_ - .1f - r);       // and not with a leap
-        if (cost < least) { least = cost; best = turn; }
+// How far the lens may stand from her at all: near in a shop, as out of doors in a hall, and it draws in while she comes through the door.
+inline float most(const Frame& f, const V& t, float full) {
+    const float hall = (std::min)(1.f, (std::max)(0.f, ((std::min)({f.w, f.d, f.h * 3.2f}) - 8) / 8));
+    const float in = (std::min)(full, kMost), k = (std::min)(1.f, (std::max)(0.f, (-.15f - t.z) / 2.2f));
+    return full + (in - full) * (f.open && t.z > -2.4f ? k : 1.f) * (1 - hall);
+}
+// How much of the way from a to b lies in the air of the room, 0 .. 1.
+inline float clear(const Frame& f, const V& a, const V& b) {
+    const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, flat = std::hypot(dx, dz);
+    float k = 1;
+    if (flat > .01f) k = (std::min)(k, air(f, a, dx / flat, dz / flat, flat) / flat);
+    const float top = f.h - .28f + kOff;
+    if (b.y > top && dy > 1e-4f) k = (std::min)(k, (std::max)(0.f, (top - a.y) / dy));
+    if (b.y < .08f && dy < -1e-4f) k = (std::min)(k, (std::max)(0.f, (.08f - a.y) / dy));
+    if (dz > 1e-4f && a.z < -.55f && b.z > -.55f) {         // under the lintel, or not through the door at all
+        const float s = (-.55f - a.z) / dz;
+        if (a.y + dy * s > 1.95f) k = (std::min)(k, s);
     }
-    s.turn = fresh ? best : s.turn + (std::max)(-.11f, (std::min)(.11f, best - s.turn));
-    const float r = at(s.turn, most), ux = std::sin(want + s.turn), uz = std::cos(want + s.turn);
-    if (fresh || r < s.far_) {                              // back through a door that is about to close it walks; from behind the leaf too; before a wall it is there at once
-        Frame g = f;
-        g.open = true;
-        g.leaf[2] = g.leaf[3] = 0;
-        s.far_ = fresh ? r : (std::max)(r, (std::min)(s.far_ - .14f, air(g, t, ux, uz, most)));
-    } else s.far_ = (std::min)(r, s.far_ + .09f);
-    s.on = true;
-    s.t = t;
-    const float part = s.far_ / flat;
-    e = {t.x + ux * s.far_, t.y + dy * part + (part < 1 ? .12f * (std::min)(1.f, (1 - part) * 4) : 0.f), t.z + uz * s.far_};
-    if (s.far_ < .9f) e.y += (.9f - s.far_) * .7f;          // in a corner: over her shoulder, not into her hair
-    e.y = (std::min)(f.h - .28f, e.y);
-    if (e.z > -.55f) e.y = (std::min)(e.y, 1.95f);          // under the lintel
-    return e;
+    return k;
 }
 } } }

@@ -9,6 +9,7 @@
 #include "city_crowd.h"
 #include "city_gl.h"
 #include "city_thought.h"
+#include "city_ground.h"
 
 namespace trmod {
 namespace traffic { class Traffic; class Net; }
@@ -65,7 +66,7 @@ struct Chat {
     uint32_t citizen = ~0u, partner = ~0u;
     float x = 0, y = 0, z = 0;
     int place = -1, minute = 0, days = 0;                   // where he is or is off to; the town's clock, days since the first
-    bool rain = false;
+    bool rain = false, boarding = false;
 };
 // Lara among them (city_crowd_play.cpp). City units, y up; who: the slot. can: may he be moved there?
 int life_bodies(float x, float y, float z, float reach, crowd::Body* out, int room);
@@ -82,7 +83,8 @@ bool life_person(float x, float y, float z, float yaw, Chat& out, uint32_t latel
 // Whom the action key would speak to: the one she faces most squarely within two metres, in the street or in the room she is in.
 // walks: he only goes by; it is for the caller to see whether she has kept him in view.
 struct Faced { Chat who; float off = 9, metres = 9; bool walks = false; };       // off: radians from straight ahead
-bool life_faced(float x, float y, float z, float yaw, Faced& out, uint32_t rather = ~0u);
+bool life_faced(float x, float y, float z, float yaw, Faced& out, uint32_t rather = ~0u, float reach = 2.1f);
+bool life_waits(uint32_t citizen, float x, float z, float seconds);     // he sees that she means him, stops and looks round
 bool life_whereabouts(Chat& who);                           // where that one is now; false if he is gone
 bool life_pair(float x, float y, float z, Chat& out);       // two who stand and talk within earshot
 bool life_hold(uint32_t citizen, float x, float z, float seconds);          // he stops and turns to her
@@ -90,6 +92,7 @@ bool life_hold(uint32_t citizen, float x, float z, float seconds);          // h
 struct Occasion { const char* id; float x, z; };
 void life_occasions(const Occasion* on, int n);
 const thought::On* life_on(int& n);
+constexpr int kGuestsAbout = 40;                         // so many of them at a time
 void life_guests(const float (*at)[2], int n);                // level x z of those who are in town on an occasion (occasions.inl): one walks round them
 void life_linger(uint32_t citizen, float seconds);          // they have more to say to each other
 // ---- for the stories (quest_people.inl). Control thread.
@@ -102,6 +105,8 @@ bool life_seat(uint32_t citizen, float& x, float& z);       // where his day has
 int life_wheels(const char* kind, float x, float y, float z, float yaw, uint32_t tint);      // a car of that kind of its own, parked there: its thing, -1 none left
 void life_wheels_back(int thing);
 void story_draw(std::vector<Moving>& out);                  // render thread: the small things of the stories (quest.cpp)
+ground::Facts life_ground(const Chat&,bool ko,ground::Here&);
+void life_typed(const wchar_t*);
 std::wstring life_answer(const Chat& who, const wchar_t* question, bool ko, int& deep, bool panel = true);     // without a companion
 std::wstring life_answer_of(uint32_t citizen, float x, float y, float z, const wchar_t* question, bool ko, int& deep);     // THOUGHT: of one the quests have taken out of the street (quest_people.inl)
 // THOUGHT: what she could say to him now, at most three; his: he has asked her something, and these are her answers.
@@ -124,8 +129,8 @@ unsigned life_car_talk();                                                   // t
 const thought::Shown& life_shown();                                         // how he says what life_answer() gave: serial 0 nothing
 std::vector<std::pair<uint32_t, std::wstring>> life_overheard(const Chat& two, bool ko);      // what the two say to each other, without a companion
 std::vector<std::wstring> life_rows(const Chat& who, bool ko, bool& his);
-// Render thread, inside draw_loose(): adds the vehicles, hands the people over.
-void life_draw(std::vector<Moving>& out, float share);
+// Render thread, inside draw_loose(): adds the vehicles, returns the cast for the last additions.
+std::vector<Person>& life_draw(std::vector<Moving>& out, float share);
 // What stands about on the traffic's account: poles, a shelter, a warning triangle.
 traffic::Traffic* life_traffic();                           // control thread; nullptr: none
 float life_minute();                                        // of the day, as the buses have it; control thread

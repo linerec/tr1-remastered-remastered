@@ -41,7 +41,7 @@ firsttalk a<20 a>13 | Hi. || 아, 안녕하세요.
 firsttalk a<14 | Hello! || 안녕하세요!
 firsttalk a<14 | Hiya. Who are you? || 안녕하세요! 누구세요?
 firsttalk a<14 tal- | …Hello. || …안녕하세요.
-firsttalk a<14 | Hello. Why've you got a plait? || 안녕하세요! 머리 진짜 길다!
+firsttalk a<14 | Hello. Why've you got a plait? || 안녕하세요! 왜 머리를 땋으셨어요?
 firsttalk a<14 rain | Hello! I've got my wellies on! || 안녕하세요! 저 장화 신었어요!
 firsttalk visitor | Hello. Do you live here? || 안녕하세요. 여기 사세요?
 firsttalk visitor | Hello. Are we in your way? || 안녕하세요. 저희가 길 막고 있었나요?
@@ -86,7 +86,7 @@ third a>65 !lv1 | Sit down a minute, you're making me dizzy. || 좀 앉아요. �
 days | Hello again. || 안녕하세요. 또 뵙네요.
 days morning | Morning. You're up and about early. || 안녕하세요. 일찍부터 나오셨네요.
 days h>17 h<22 | Evening. Good day, was it? || 안녕하세요. 오늘 하루는 어떠셨어요?
-days night | Hello. You're a night bird as well, then. || 안녕하세요. 그쪽도 밤에 다니는 편이시네요.
+days night | Hello. You're a night bird as well, then. || 안녕하세요. 밤에 잘 다니시는 편인가 봐요.
 days fog | I thought that was you. It's the walk. || 그쪽인 줄 알았어요. 걸음걸이 보고요.
 days snow | Hello! You've got snow in your plait. || 안녕하세요! 머리에 눈 쌓였어요.
 days hot !rain | Hello. Shall we stand in the shade for this? || 안녕하세요. 우리 그늘에서 얘기할까요?
@@ -97,7 +97,7 @@ days now_market | Hello! Mind the crates. || 안녕하세요! 거기 상자 조�
 days wor+ | Oh, it's you. I'd wondered if you were all right. || 아, 오셨네요. 무슨 일 있으신가 했어요.
 days neat+ | Hello. I said to myself, she'll come by about now. || 안녕하세요. 이맘때쯤 오실 것 같았어요.
 days pri+ | Good day. We meet again. || 안녕하세요. 또 뵙게 됐네요.
-days blunt | Oh, you. Go on, then. || 아, 그쪽이네. 네, 말씀하세요.
+days blunt | Oh, you. Go on, then. || 아, 또 오셨네요. 네, 말씀하세요.
 days friend a>17 | There's a face I like to see. || 이 얼굴 보니까 반갑네요.
 days a<20 a>13 | Oh, hi. You all right? || 어, 안녕하세요. 잘 지내셨어요?
 days | Hello. Still here, then? || 안녕하세요. 아직 여기 계셨네요.

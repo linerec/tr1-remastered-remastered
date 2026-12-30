@@ -1,0 +1,16 @@
+[quest]
+level = 0
+
+[zone lamp_case]
+area = 43.08 45.50 43.97 45.98
+height = -1590 -1030
+
+[talk lamp_receipt]
+on = use lamp_case
+when = lamp_left, !lamp_taken
+camera = view 43.36 -1818 45.58 look 43.86 -1790 45.74
+prompt = Take the guard's lamp
+say = lara: Reserved. 1962.
+say = lara: No name.
+say = lara: Well, I do have a ticket.
+do = set lamp_take

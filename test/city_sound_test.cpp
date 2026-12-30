@@ -19,11 +19,11 @@ int bad = 0;
 void check(bool ok, const char* what) { printf("[%s] %s\n", ok ? "PASS" : "FAIL", what); bad += !ok; }
 
 // ---- a town without walls, except when wanted
-bool walls = false;
+bool walled = false;
 int under_matter = 0;
 }
 namespace trmod { namespace cityphys {
-Ray ray(const float*, const float*, unsigned) { Ray r; if (walls) { r.hit = true; r.t = .1f; } return r; }
+Ray ray(const float*, const float*, unsigned) { Ray r; if (walled) { r.hit = true; r.t = .1f; } return r; }
 Under under(float, float, float, float, float) { Under u; u.kind = GROUND; u.index = 0; u.matter = uint8_t(under_matter); return u; }
 float ground(float, float, float) { return 0; }
 int heard(Heard* out, int) { static int n = 0; if (n++ != 40) return 0; out[0] = {{1024 * 100, 0, 1024 * 100}, 5, 30, 7, WOOD, 0, false}; return 1; }
@@ -34,7 +34,7 @@ namespace {
 // ---- a bank: every sound the director may ask for, a tenth of a second each
 struct Row { char name[24]; uint32_t first, count; float level, near_, reach, bend; uint32_t flags, pad; };
 struct Cut { uint32_t rate, frames, coding, bytes; uint64_t at; float gain; uint32_t cycles; };
-std::vector<uint8_t> make_bank(const std::vector<std::string>& names, int frames, bool loops = false) {
+std::vector<uint8_t> make_bank(const std::vector<std::string>& names, int frames, bool loops = false, float reach = 3000) {
     std::vector<uint8_t> b(32 + names.size() * sizeof(Row) + names.size() * 3 * sizeof(Cut));
     const uint32_t h[6] = {uint32_t(names.size()), uint32_t(names.size() * 3)};
     memcpy(b.data(), "TRCSND01", 8);
@@ -43,7 +43,7 @@ std::vector<uint8_t> make_bank(const std::vector<std::string>& names, int frames
         Row r{};
         strncpy_s(r.name, names[i].c_str(), 23);
         const bool loop = loops || names[i].compare(0, 4, "bed_") == 0 || names[i] == "pub_in" || names[i] == "gutter" || names[i] == "tv_in";
-        r.first = uint32_t(i * 3); r.count = 3; r.level = 1; r.near_ = 10; r.reach = 3000; r.bend = .02f; r.flags = loop ? 1 : 0;
+        r.first = uint32_t(i * 3); r.count = 3; r.level = 1; r.near_ = 10; r.reach = reach; r.bend = .02f; r.flags = loop ? 1 : 0;
         memcpy(b.data() + 32 + i * sizeof(Row), &r, sizeof r);
         for (int k = 0; k < 3; ++k) {
             const uint64_t at = b.size();
@@ -154,6 +154,15 @@ int main() {
         check(two.load(both.data(), both.size(), why) && two.find("shout") == 2 && two.find("trader") == 1 && two.find("shou") < 0 && two.find("shout_r") == 2, "a real voice goes before the reckoned one");
         two.real_people(false);
         check(two.find("shout") == 0 && two.find("trader") == 1, "and not if one does not want it");
+    }
+    {
+        // VENICE: the sounds of a story go behind the town's, all of them or none, and never over a name that is there.
+        citymix::Bank town;
+        const auto small = make_bank({"shout", "step_wood"}, 100), tale = make_bank({"lock_horn", "boat_motor"}, 200, false, 400), taken = make_bank({"boat_hit", "step_wood"}, 200, false, 400);
+        check(town.load(small.data(), small.size(), why) && !town.tale(taken.data(), taken.size(), why) && !town.tale(tale.data(), tale.size() - 1, why) &&
+              town.groups().size() == 2 && town.count() == 6, "a story's sounds are taken whole or not at all");
+        check(town.tale(tale.data(), tale.size(), why) && town.find("boat_motor") == 3 && town.groups()[2].first == 6 && town.count() == 12 &&
+              !town.tale(tale.data(), tale.size(), why), "a story's sounds stand behind the town's");
     }
     {
         citymix::Bank base;
@@ -383,7 +392,7 @@ int main() {
         check(r.began["slam_train"] > 35 && r.began["slam_train"] < 70 && r.began["whistle_guard"] == 1 && r.began["horn_train"] >= 1 && r.began["air_brake"] == 1 && r.began["train_idle"] == 1,
               "forty doors, a whistle, a horn");
     }
-    walls = true; r.go(2); walls = false;
+    walled = true; r.go(2); walled = false;
     r.at(saturday, 0); r.w.rain = .5f; r.w.wet = 1; r.w.wind = 1;
     r.go(400);
     check(r.wrong == 0, "no order was out of its bounds");
@@ -492,3 +501,5 @@ int main() {
     printf("RESULT: %s\n", bad ? "FAIL" : "ALL PASS");
     return bad != 0;
 }
+
+namespace trmod { void log(const char*, ...) {} }

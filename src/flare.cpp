@@ -5,19 +5,25 @@
 // cave mist and directional spotlight relief across rough rock (via FlashlightState read by rock.cpp), and adds a
 // single-bounce light where the beam meets a wall through the engine's dynamic light list. Nothing lights Lara from
 // behind: a light at her back lit her back, hair and arms brightly, which a lamp on her chest cannot do.
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <mutex>
 
 #include "common.h"
 #include "engine.h"
+#include "torch.h" // JOY torch
+#include "city_physics.h"
+#include "city_rooms.h"
+#include "country_floor.h"
+#include "own_things.h"
 
 namespace trmod {
 namespace tr1 = both;
+#include "torch_trace.inl" // JOY torch
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr float kMaxRange = 4600.0f;
 
 UINT g_vk = 'F';
 bool g_was_down = false;
@@ -29,7 +35,6 @@ volatile int g_brightness = 100; // [flare] brightness, 10..100 % (weapon wheel 
 bool g_smooth_ok = false;
 float g_spos[3] = {};
 float g_sdir[3] = {0.0f, 0.06f, 1.0f};
-float g_srange = kMaxRange;
 
 std::mutex g_state_mx;
 FlashlightState g_state = {};
@@ -81,15 +86,16 @@ struct ProbeGuard {
 };
 
 // March along the flashlight beam using TR1's own room/floor/ceiling probes to estimate the first wall or floor hit.
-float probe_beam_hit(const float pos[3], const float dir[3], int16_t start_room) {
+float probe_beam_hit(const float pos[3], const float dir[3], int16_t start_room, float limit) {
     const ProbeGuard guard;
     auto get_floor = reinterpret_cast<tr1::GetFloorFnT>(g_base + tr1::RVA_GET_FLOOR);
     auto get_height = reinterpret_cast<tr1::GetHeightFnT>(g_base + tr1::RVA_GET_HEIGHT);
     auto get_ceiling = reinterpret_cast<tr1::GetHeightFnT>(g_base + tr1::RVA_GET_CEILING);
     int16_t room = start_room;
     float prev_t = 80.0f;
-    for (int i = 1; i <= 18; ++i) {
-        const float t = static_cast<float>(i) * 256.0f;
+    const int steps = int(std::ceil(limit/256.f));
+    for (int i = 1; i <= steps; ++i) {
+        const float t = (std::min)(limit,float(i)*256.f);
         const int x = static_cast<int>(std::lround(pos[0] + dir[0] * t));
         const int y = static_cast<int>(std::lround(pos[1] + dir[1] * t));
         const int z = static_cast<int>(std::lround(pos[2] + dir[2] * t));
@@ -113,7 +119,7 @@ float probe_beam_hit(const float pos[3], const float dir[3], int16_t start_room)
         room = r;
         prev_t = t;
     }
-    return kMaxRange;
+    return limit;
 }
 
 // Compute chest mount position (sternum on torso joint 7) and beam direction (torso forward + gentle camera pitch).
@@ -166,10 +172,13 @@ void compute_chest_beam(uint8_t* lara, float pos[3], float dir[3]) {
     const float cdx = tx - cx, cdy = ty - cy, cdz = tz - cz;
     const float cdist = std::sqrt(cdx * cdx + cdy * cdy + cdz * cdz);
     if (cdist > 16.0f && cdist < 65536.0f) {
-        float pitch_y = cdy / cdist;
-        if (pitch_y < -0.52f) pitch_y = -0.52f;
-        if (pitch_y > 0.58f) pitch_y = 0.58f;
-        dir[1] = dir[1] * 0.50f + (pitch_y + 0.05f) * 0.50f;
+        if (account::halogen) {
+            const float h = std::hypot(dir[0],dir[2]);
+            dir[1] = h*(cdy/(std::max)(.36f*cdist,std::hypot(cdx,cdz)));
+        } else {
+            const float pitch_y = std::clamp(cdy / cdist,-.52f,.58f);
+            dir[1] = dir[1] * 0.50f + (pitch_y + 0.05f) * 0.50f;
+        }
     } else {
         dir[1] += 0.05f;
     }
@@ -178,6 +187,8 @@ void compute_chest_beam(uint8_t* lara, float pos[3], float dir[3]) {
 }
 
 void publish_off(const float* pos = nullptr) {
+    torch::burning = false; // JOY torch
+    torch::carried = -1;
     g_smooth_ok = false;
     std::lock_guard<std::mutex> lk(g_state_mx);
     g_state.on = false;
@@ -280,7 +291,10 @@ void flare_tick() {
         return;
     }
     const int16_t room = at<int16_t>(lara, tr1::ITEM_ROOM);
-    const float hit_d = probe_beam_hit(pos, dir, room);
+    // JOY torch
+    const bool home = tr1::level() == 0;
+    const bool town = home && cityphys::ready() && pos[2] > (city::kZ-24)*1024.f;
+    const bool halogen = account::halogen;
 
     const float jump = g_smooth_ok
                            ? std::sqrt((pos[0] - g_spos[0]) * (pos[0] - g_spos[0]) +
@@ -290,7 +304,6 @@ void flare_tick() {
     if (!g_smooth_ok || jump > 600.0f) {
         std::memcpy(g_spos, pos, sizeof pos);
         std::memcpy(g_sdir, dir, sizeof dir);
-        g_srange = hit_d;
         g_smooth_ok = true;
     } else {
         for (int i = 0; i < 3; ++i) {
@@ -299,19 +312,40 @@ void flare_tick() {
         }
         const float dl = std::sqrt(g_sdir[0] * g_sdir[0] + g_sdir[1] * g_sdir[1] + g_sdir[2] * g_sdir[2]);
         if (dl > 1e-4f) { g_sdir[0] /= dl; g_sdir[1] /= dl; g_sdir[2] /= dl; }
-        g_srange += (hit_d - g_srange) * 0.35f;
     }
 
     const float power = static_cast<float>(g_brightness) * 0.01f;
-    publish_state(g_spos, g_sdir, g_srange, power);
+    // JOY torch
+    float bulb[3];
+    std::memcpy(bulb,g_spos,sizeof bulb);
+    if (halogen) {
+        const auto grip = torch::handle();
+        if (grip.held && torch::carried==room && jump<600) {
+            const auto feet = reinterpret_cast<const int32_t*>(lara+tr1::ITEM_POS_X);
+            for (int i=0; i<3; ++i) bulb[i]=float(feet[i])+grip.hand[i]+g_sdir[i]*84;
+        } else {
+            for (int i=0; i<3; ++i) bulb[i]+=g_sdir[i]*65;
+        }
+        torch::mount(room,bulb,g_sdir);
+    } else torch::carried = -1;
+    if (town || (home && country::field().has(room))) {
+        const auto b = torch::trace(bulb,g_sdir,power,halogen);
+        torch::show(b);
+        if (town) {
+            publish_state(bulb,g_sdir,b.way[3],power);
+            return;
+        }
+    } else torch::burning = false;
+    const float range = probe_beam_hit(bulb,g_sdir,room,torch::reach(halogen));
+    publish_state(bulb, g_sdir, range, power);
 
     // Gentle single-bounce indirect cave GI where the beam hits a nearby wall or floor (kept soft to avoid blowout)
-    if (g_srange < 2800.0f) {
-        const float bd = g_srange > 220.0f ? g_srange - 120.0f : 100.0f;
-        const float att = 1.0f / (1.0f + (g_srange / 1700.0f) * (g_srange / 1700.0f));
-        push_light(static_cast<int>(std::lround(g_spos[0] + g_sdir[0] * bd)),
-                   static_cast<int>(std::lround(g_spos[1] + g_sdir[1] * bd)),
-                   static_cast<int>(std::lround(g_spos[2] + g_sdir[2] * bd)),
+    if (range < 2800.0f) {
+        const float bd = range > 220.0f ? range - 120.0f : 100.0f;
+        const float att = 1.0f / (1.0f + (range / 1700.0f) * (range / 1700.0f));
+        push_light(static_cast<int>(std::lround(bulb[0] + g_sdir[0] * bd)),
+                   static_cast<int>(std::lround(bulb[1] + g_sdir[1] * bd)),
+                   static_cast<int>(std::lround(bulb[2] + g_sdir[2] * bd)),
                    11 << 8, static_cast<int>(std::lround(105.0f * att)),
                    static_cast<int>(std::lround(100.0f * att)), static_cast<int>(std::lround(92.0f * att)));
     }

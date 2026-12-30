@@ -149,7 +149,7 @@ void parse(const std::string& text, const std::string& file, Bank& bank) {
             if (!entry.follow.empty() && (entry.files.size() != 1 || entry.follow == entry.id))
                 problem("follow needs one file and a different sound id");
             for (const Entry& e : bank.entries) if (e.level == level && e.id == entry.id) problem("duplicate sound id");
-            if (bank.entries.size() >= kMaxSounds) problem("more than 256 sound entries");
+            if (bank.entries.size() >= kMaxSounds) problem(("sound entries " + std::to_string(bank.entries.size()+1) + ", limit " + std::to_string(kMaxSounds)).c_str()); // JOY net
             if (!bad) bank.entries.push_back(entry);
         }
     };
@@ -455,8 +455,11 @@ void Mixer::render(int16_t* stereo, size_t frames, const State& state, uint64_t 
             if (!e.bed) p = pan(state.eye, e.at, state.forward_x, state.forward_z);
         }
         targets[i] = wanted ? 1.0f : 0.0f;
-        const float bedGain = e.cue != score::Quiet ? (state.dialogue ? .52f : 1.f) : e.bed ? state.beds * (1 - .55f * state.speech) : 1.f;
-        gains[i] = e.volume * (e.music ? state.music : state.sfx) * bedGain * dist * muffled * (state.water ? 0.45f : 1);
+        // JOY sound. A captioned line can start outside a dialogue. Include music followers.
+        const float spoken = 1 - .55f * clamp(state.speech, 0.f, 1.f);
+        const float bedGain = e.cue != score::Quiet ? (std::min)(spoken, state.dialogue ? .52f : 1.f) :
+                              e.bed ? state.beds * spoken : e.music ? spoken : 1.f;
+        gains[i] = e.volume * (e.music ? state.music : state.sfx) * bedGain * dist * muffled * (state.water ? 0.45f : 1) * (e.bed ? 1.f : control.gain);
         filters[i] = state.water ? 0.045f : muffled < 1 ? 0.08f : 1 - far * 0.88f;
         left[i] = e.positioned && !e.bed ? std::sqrt((1 - p) * 0.5f) : 1;
         right[i] = e.positioned && !e.bed ? std::sqrt((1 + p) * 0.5f) : 1;

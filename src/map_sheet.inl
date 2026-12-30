@@ -459,6 +459,8 @@ void paint(Layer& L, const Pose& pose, double cx, double cz, double scale, const
     };
     const std::wstring here = in_house(pose) ? (ko ? L"\ud06c\ub85c\ud504\ud2b8 \uc800\ud0dd" : L"Croft Manor") : where(s, pose.x / 1024., pose.z / 1024., ko);
     label((ko ? L"\ub0b4 \uc704\uce58   " : L"You are here   ") + (here.empty() ? std::wstring(ko ? L"\uc57c\uc678" : L"in the open") : here), RGB(150, 226, 255));
+    wchar_t balance[32];account::format(balance,account::money()); // JOY account
+    label(balance,RGB(242,210,145));
     if (g.way.set)
         label(g.way.left < 0 ? (ko ? L"\uc774\uc5b4\uc9c0\ub294 \uae38 \uc5c6\uc74c" : L"No way there") : (g.way.own ? (ko ? L"\ubaa9\uc801\uc9c0   " : L"Your mark   ") : ko ? L"\ubaa9\ud45c   " : L"Objective   ") + far_away(g.way.left),
               RGB(222, 184, 255));

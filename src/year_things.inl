@@ -45,11 +45,20 @@ void bunting(Stage& s, V3 a, V3 c, float sag, int kind) {  // 0 mixed, 1 the clu
     }, 3);
 }
 void bulbs(Stage& s, V3 a, V3 c, float sag, float every, bool lit, uint32_t one = 0) {
+    static const uint32_t kGlass[6] = {0xD82218, 0xF09618, 0x1E963C, 0x2058D8, 0xF2C264, 0xCC3072};
+    const uint32_t line_h = mix(uint32_t(int(a.x) * 7919) ^ uint32_t(int(a.z) * 104729));
+    bool prev_dead = false;
     rope(s, a, c, sag, 0x1E2022, every, [&](int i, V3 p, float) {
         if (!s.b) return;
-        const uint32_t rgb = one ? one : kBright[(i * 5) % 6];
-        if (Item* q = s.add(BULB, p, scale(1.5f), rgb)) { q->glow = lit ? 5.f : .12f; q->move = yeargl::SWING; q->loose = .5f; q->seed = float(i); q->reach = 80000; }
-        if (lit) s.light(p - V3{0, 30, 0}, 130, rgb, .9f, 260000);
+        const uint32_t bh = mix(uint32_t(i + 1) * 2654435761u ^ line_h);
+        const bool dead = i > 0 && !prev_dead && (bh % 13u) == 0u;
+        prev_dead = dead;
+        const uint32_t rgb = one ? one : kGlass[(i * 5) % 6];
+        if (Item* q = s.add(BULB, p, scale(1.18f), rgb)) {
+            q->glow = (lit && !dead) ? 5.f : 0.f;
+            q->move = yeargl::SWING; q->loose = .5f; q->seed = float(i); q->reach = 80000;
+        }
+        if (lit && !dead) s.light(p - V3{0, 22, 0}, 86, rgb, .78f, 260000);
     });
 }
 
@@ -63,21 +72,21 @@ void flags(Stage& s) {
 void washing(Stage& s) {                                   // Mondays above all, and never in the rain
     static std::vector<yearplace::Rope> line;
     if (line.empty()) for (const char* n : {"Tallow Lane", "Pudding Lane", "Oystergate", "Bell Yard", "Candlewick Lane", "Paternoster Lane", "Saddler's Row", "Needle Alley"}) for (const auto& r : yearplace::across(n, 7, 1950, 9)) line.push_back(r);
-    if (!s.b || s.rain > .08f || s.snow > .05f || s.fog > .5f || !s.between(8.f, 19.5f)) return;
+    if (!s.b) return;
+    static std::vector<yearplace::Rope> active;
+    active.clear();
+    if (s.rain > .08f || s.snow > .05f || s.fog > .5f || !s.between(8.f, 19.5f)) {
+        city::playground::clotheslines(active);
+        return;
+    }
     int n = 0;
     for (const auto& r : line) {
         ++n;
         if (s.far_(r.a.x / B, r.a.z / B) > 60 || roll(uint32_t(n) * 77u + uint32_t(s.day)) > (s.week == 0 ? .95f : s.week == 6 ? .12f : .5f)) continue;
-        const float yaw = yaw_of(r.b - r.a);
-        rope(s, r.a, r.b, 130, 0xE0DCD0, 400, [&](int i, V3 p, float) {
-            const int k = int(mix(uint32_t(i * 13 + n * 101 + s.day * 7)) % 40);
-            const float w = k % 5 == 1 ? 560.f : k % 5 == 3 ? 330.f : 350.f, h = k % 5 == 1 ? 640.f : k % 5 == 3 ? 160.f : 430.f;
-            if (k % 7 == 6) return;
-            if (Item* q = s.add(CLOTH_, p, face(yaw) * scale(w, h, w), 0xFFFFFF, pic("wash" + std::to_string(k % 10), 128, 160, [=](paint::Canvas& c) { paint::washing(c, k % 10); }))) {
-                q->move = yeargl::HANG; q->loose = 1.6f; q->seed = float(k);
-            }
-        }, 4);
+        active.push_back(r);
+        rope(s, r.a, r.b, 130, 0xE0DCD0, 485, [](int, V3, float) {}, 4);
     }
+    city::playground::clotheslines(active);
 }
 void lamp_haze(Stage& s) {                                 // what the lamps make of fog
     const float lit = (std::max)(s.lamps, ease((s.fog - .3f) / .3f)), day = 1 - s.night;      // they come on by themselves when it is that thick
@@ -86,13 +95,64 @@ void lamp_haze(Stage& s) {                                 // what the lamps mak
     for (const auto& p : yearplace::posts()) {
         const float d = std::hypot(p.x - s.ex, p.z - s.ez);
         if (d > 46 * B || ++n > 90) continue;
-        const float up = p.kind == 0 ? 3400.f : p.kind == 1 ? 3900.f : 1650.f;
+        // Seafront lamp halos are already in the relay-controlled city pass.
+        if (p.x >= 321 * B && p.x < 344 * B && p.z > B && p.z < 109 * B) continue;
         const uint32_t rgb = p.kind >= 2 ? 0xFFD8A0 : 0xFFA040;
-        s.light({p.x, p.y + up, p.z}, 1900, rgb, (.30f - .10f * day) * s.fog * lit, 90000);
-        s.light({p.x, p.y + up, p.z}, 480, rgb, (.25f + 1.1f * day) * s.fog * lit, 90000);
+        const Mat m = face(p.yaw);
+        const auto emit = [&](V3 head) {
+            s.light(head, 1900, rgb, (.30f - .10f * day) * s.fog * lit, 90000);
+            s.light(head, 480, rgb, (.25f + 1.1f * day) * s.fog * lit, 90000);
+        };
+        if (p.kind == 0) emit(V3{p.x, p.y, p.z} + m.turn({0, 3826, 740}));
+        else if (p.kind == 1) { emit(V3{p.x, p.y, p.z} + m.turn({0, 4196, -850})); emit(V3{p.x, p.y, p.z} + m.turn({0, 4196, 850})); }
+        else emit({p.x, p.y + (p.kind == 2 ? 1960.f : 1708.f), p.z});
     }
 }
-void shop_clocks(Stage& s) {                               // they hang over the pavement all year; twice a year they are wrong for a morning
+void harbour_lights(Stage& s) {                            // breakwater lighthouse revolving optic + port/starboard harbour beacons
+    const float on = (std::max)(s.lamps, ease((s.fog - .35f) / .3f));
+    if (s.b) {
+        // Heritage quayside & curved stone breakwater lamp posts + port/starboard entrance beacons (matching fit_s_night.py)
+        const struct { float u, v, h; uint32_t rgb; bool beacon; } posts[] = {
+            {408.8f, 181.5f, 1950.f, 0xFF2818, true},
+            {333.5f, 241.5f, 1750.f, 0x20FF68, true},
+            {306.0f, 236.5f, 1750.f, 0xFFB860, false}, {313.5f, 238.5f, 1750.f, 0xFFB860, false},
+            {320.5f, 240.5f, 1750.f, 0xFFB860, false}, {327.0f, 242.5f, 1750.f, 0xFFB860, false},
+            {358.1f, 151.3f, 1750.f, 0xFFB860, false}, {371.0f, 153.5f, 1750.f, 0xFFB860, false},
+            {383.1f, 158.7f, 1750.f, 0xFFB860, false}, {394.4f, 167.0f, 1750.f, 0xFFB860, false},
+            {402.5f, 176.2f, 1750.f, 0xFFB860, false},
+        };
+        for (const auto& q : posts) if (s.far_(q.u, q.v) < 240) {
+            const V3 g = s.at(q.u, q.v);
+            const V3 foot = {g.x, (std::max)(g.y, 0.f), g.z};
+            const V3 top = {foot.x, foot.y + q.h, foot.z};
+            s.pole(foot, top - V3{0, 60.f, 0}, q.beacon ? 24.f : 32.f, 0x22262A);
+            if (!q.beacon) s.add(BALL, top + V3{0, 65.f, 0}, scale(95.f, 28.f, 95.f), 0x1E2226);
+            if (Item* b = s.add(BULB, top, scale(q.beacon ? 3.2f : 3.6f), q.rgb)) { b->glow = (q.beacon ? 5.5f : 4.2f) * on; b->reach = 360000; }
+        }
+        return;
+    }
+    if (on < .05f) return;
+    // One flash every eight seconds, in step with the depth-tested cone.
+    if (s.far_(406.77f, 181.51f) < 380) {
+        const V3 L{406.774f * B, 22.7f * 434.f, 181.508f * B};
+        const float ang = float(std::fmod(s.t, 3600.)) * (kPi * .25f);
+        const float bx = std::sin(ang), bz = std::cos(ang);
+        const float ex = s.ex - L.x, ez = s.ez - L.z, el = (std::max)(1.f, std::hypot(ex, ez));
+        const float align = (std::max)(0.f, (ex * bx + ez * bz) / el);
+        const float flash = std::pow(align, 28.f);
+        // Core lantern flash + soft mist halo
+        s.light(L, 520.f + 560.f * flash, 0xFFF5D8, (.95f + 2.8f * flash) * on, 900000);
+        s.light(L, 2600.f, 0xFFE8B0, (.22f + .38f * flash + .45f * s.fog) * on, 900000);
+        // Air, sea and masonry share the one axis in city_front_lights.h
+        // and home_ocean_glsl.h. The light here is just the revolving optic.
+    }
+    // Flashing navigation beacons (port red on breakwater roundhead, starboard green on harbour-mouth quay)
+    const float pulse_r = .35f + .65f * ease(std::sin(float(s.t) * 2.1f) * 2.5f + .5f);
+    const float pulse_g = .35f + .65f * ease(std::sin(float(s.t) * 2.1f + 1.8f) * 2.5f + .5f);
+    if (s.far_(408.8f, 181.5f) < 280) s.light({408.8f * B, 1960.f, 181.5f * B}, 750.f, 0xFF2818, 1.85f * pulse_r * on, 500000);
+    if (s.far_(333.5f, 241.5f) < 220) s.light({333.5f * B, 1760.f, 241.5f * B}, 620.f, 0x20FF68, 1.65f * pulse_g * on, 400000);
+}
+void shop_clocks(Stage& s) {                               // JOY keep. The town clock already accounts for summer time.
     static const struct { const char* street; int n; } where[] = {{"High Street", 3}, {"High Street", 11}, {"Cheap Street", 5}, {"Cheap Street", 17}, {"Kingsway", 6}, {"Station Parade", 4}};
     const bool on_ = s.day == almanac::kSummerFrom, back = s.day == almanac::kSummerTo;
     int k = 0;
@@ -104,14 +164,15 @@ void shop_clocks(Stage& s) {                               // they hang over the
         const V3 p = on_face(*c, 0, 1560, 420);
         const Mat m = face(yaw);
         if (s.b) {
-            s.add(CLOCK_FACE, p, m, 0xFFFFFF, pic("dial", 256, 256, [](paint::Canvas& q) { paint::dial(q); }));
+            if (auto* dial = s.add(CLOCK_FACE, p, m, 0xFFFFFF, pic("dial", 256, 256, [](paint::Canvas& q) { paint::dial(q); })))
+                dial->glow = .54f; // JOY keep
             s.pole(on_face(*c, 0, 1840, 0), p + V3{0, 280, 0}, 14, 0x2C3A36);
         }
-        const float shown = s.hour + ((on_ && s.hour < when) ? -1.f : (back && s.hour < when) ? 1.f : 0.f) + (k == 4 ? .07f : 0.f);
+        const float shown = s.hour + city::playground::clock_offset(); // JOY keep
         if (!s.b) for (int side : {0, 1}) {
             const Mat f = m * ry(kPi * float(side)) * move({0, 0, 49});
             s.add(HAND, p, f * rz(-shown / 12 * 2 * kPi) * scale(150, 96, 30));
-            s.add(HAND, p, f * move({0, 0, 3}) * rz(-(shown - std::floor(shown)) * 2 * kPi) * scale(100, 150, 30));
+            s.add(HAND, p, f * move({0, 0, 3}) * rz(-std::floor(shown * 60 + .0001f) * kPi / 30) * scale(100, 150, 30)); // JOY keep
         }
         if ((on_ || back) && s.hour > when - .4f && s.hour < when + .12f) {
             const V3 q = on_face(*c, 0, 0, 640);
@@ -125,17 +186,10 @@ void shop_clocks(Stage& s) {                               // they hang over the
 // ================================================================================== January and February
 void sledges(Stage& s) {                                   // on the castle's hill
     if (s.far_(168, 306) > 90) return;
-    const float t = float(std::fmod(s.t, 9.));
-    if (!s.between(8.5f, 16.3f)) return;
-    for (int i = 0; i < 7; ++i) {
-        const float a = -1.9f + .30f * float(i), q = std::fmod(t + 1.29f * float(i), 9.f), run = ease(q / 5), r0 = 6.2f, r1 = 15;
-        const float r = q < 5 ? r0 + (r1 - r0) * run : r1 - (r1 - r0) * (q - 5) / 4, u = 168 + std::cos(a) * r, v = 316 + std::sin(a) * r;
-        if (yearplace::built(u * B, v * B)) continue;
-        const V3 p = s.at(u, v);
-        const float down = std::atan2(std::cos(a), std::sin(a));
-        if (q < 5) { if (!s.b) { s.add(SLEDGE, p, ry(-down)); s.person(i % 2 ? "boy" : "girl", 40 + uint32_t(i), p + V3{0, -120, 0}, down, city::ActSit); } }
-        else s.person(i % 2 ? "boy" : "girl", 40 + uint32_t(i), p, down + kPi, city::ActWalk, 0, q * 1.3f);
-    }
+    // JOY winter. The children watch from the grass along the bank.
+    if (!s.between(8.5f,16.3f)) return;
+    s.person("girl",40,s.at(167.22f,309.81f),-.63f,city::ActPoint);
+    s.person("boy",41,s.at(166.81f,309.77f),-.63f,city::ActClap);
     s.crowd(9, 171, 300, 4, 168, 312, 5, [&](int i, V3 p, float yaw) { s.person(i % 3 ? "woman" : "man", 60 + uint32_t(i), p, yaw, i % 2 ? city::ActTalk : city::ActStand); });
     s.noise("child_call", s.at(168, 304), 2.2f, 1, 11); s.noise("laugh", s.at(168, 302), 5, 1, 12);
 }
@@ -149,13 +203,18 @@ void trees_out(Stage& s) {
         s.add(FIR_OUT, p, ry(6 * roll(c.seed + 1)) * rz(kPi / 2 - .18f) * scale(.8f + .5f * roll(c.seed + 2)), c.seed % 5 ? 0xC8D0B8 : 0xD8B890);
     }
 }
-void queue_at(Stage& s, const yearplace::Cell& c, int n, uint32_t seed, const char* const* kinds, int nk, float side = 1) {      // along the wall from a shop's door
+void queue_at(Stage& s, const yearplace::Cell& c, int n, uint32_t seed, const char* const* kinds, int nk, float side = 1, float start_off = 260.f) {      // along the wall from a shop's door
     for (int i = 0; i < n; ++i) {
-        const V3 q = on_face(c, side * (260 + 270.f * float(i) + 50 * roll(seed + uint32_t(i))), 0, 420 + 50 * roll(seed * 3 + uint32_t(i)));
+        const V3 q = on_face(c, side * (start_off + 270.f * float(i) + 50 * roll(seed + uint32_t(i))), 0, 420 + 50 * roll(seed * 3 + uint32_t(i)));
         if (yearplace::built(q.x, q.z)) break;
+        const char* kind = kinds[size_t(i) % size_t(nk)];
+        const bool child = !std::strcmp(kind, "boy") || !std::strcmp(kind, "girl") || !std::strcmp(kind, "schoolboy") || !std::strcmp(kind, "schoolgirl");
         const int a = int(mix(seed + uint32_t(i) * 17u) % 9);
-        s.person(kinds[size_t(i) % size_t(nk)], seed + uint32_t(i), {q.x, yearplace::floor(q.x, q.z), q.z}, folk_yaw(c.yaw) + (side > 0 ? kPi / 2 : -kPi / 2) + .4f * (roll(seed + 9u * uint32_t(i)) - .5f),
-            a < 2 ? city::ActTalk : a == 2 ? city::ActSmoke : a == 3 ? city::ActRead : city::ActWait, s.rain > .12f && i % 3 ? city::PersonUmbrella : 0);
+        const city::Act act = child
+            ? (a < 2 ? city::ActTalk : a < 4 ? city::ActLookRound : a == 4 ? city::ActListen : city::ActWait)
+            : (a < 2 ? city::ActTalk : a == 2 ? city::ActSmoke : a == 3 ? city::ActRead : city::ActWait);
+        s.person(kind, seed + uint32_t(i), {q.x, yearplace::floor(q.x, q.z), q.z}, folk_yaw(c.yaw) + (side > 0 ? kPi / 2 : -kPi / 2) + .4f * (roll(seed + 9u * uint32_t(i)) - .5f),
+            act, s.rain > .12f && i % 3 ? city::PersonUmbrella : 0);
     }
 }
 const char* const kAnybody[] = {"woman", "man", "oldwoman", "youngman", "officewoman", "man", "youngwoman", "oldman"};
@@ -338,6 +397,19 @@ void put_there(Stage& s) {
                 const float a = (float(j) + .5f) / float(k), sag = 60 * a * (1 - a) * 4 * (e.length / 2200), sway = 9 * std::sin(float(s.t) * 2.1f + float(j + i * 3) * .7f) * (.3f + s.wind);
                 s.add(BOX, p + way * (e.length * a) + V3{0, 425 - sag + sway, 0}, ry(e.yaw) * scale(3, 32, e.length / float(k) * 1.01f), j & 1 ? 0xF4F4F0 : 0x1C3F9C);
             }
+        } else if (e.kind == 3) { // BRAWL: the constable's truncheon and service pistol
+            const V3 tip=p+way*125+V3{0,90,0};
+            s.pole(p-way*25,tip,9,0x2A2424);
+            s.pole(tip,tip+way*10,10,0x161717);
+        } else if (e.kind == 4) {
+            s.add(BOX,p+way*20+V3{0,26,0},ry(e.yaw)*scale(15,21,88),0x24292F);
+            s.pole(p+V3{0,-21,0},p+V3{0,27,0},10,0x161A20);
+        } else if (e.kind == 5) { // BRAWL
+            const V3 bloom=p+way*36+V3{0,95,0};
+            s.pole(p-way*20-V3{0,51,0},bloom,2,0x416636);
+            s.add(BALL,p+way*26+V3{0,42,0},ry(e.yaw)*scale(9,5,24),0x557C40);
+            s.add(BALL,bloom,scale(16,20,16),0x9D1835);
+            s.add(BALL,bloom+V3{0,11,0},scale(18,9,18),0xDC3755);
         } else if (e.kind == 8) {                           // a carrier bag on its side
             s.add(BOX, p + V3{0, 62, 0}, ry(e.yaw) * scale(150, 110, 190), 0xE6E9EC);
             s.add(BOX, p + V3{0, 66, 0}, ry(e.yaw) * scale(152, 34, 120), 0x2E7D4F);
@@ -490,14 +562,19 @@ void one_each(Stage& s) {
     const auto* c = yearplace::named(yearplace::TOYS, 201, 320);
     if (!c || s.far_(c->x / B, c->z / B) > 90) return;
     if (s.b) { on_wall(s, *c, -300, 780, 700, 460, 4, L"*THEY'RE HERE|*ONE EACH|_please feed at 11 and 3"); const V3 q = on_face(*c, -700, 0, 430); a_board(s, {q.x, yearplace::floor(q.x, q.z), q.z}, c->yaw, 1, L"*NO MORE|till Thursday.|It is only|*AN EGG"); }
-    if (s.between(6.5f, 11.f)) queue_at(s, *c, 34, 1400, kMothers, 8);
+    if (s.between(6.5f, 11.f)) queue_at(s, *c, 34, 1400, kMothers, 8, 1.f, 1150.f);
 }
 void season_ends(Stage& s) {                               // Sunday 11 May: Weir Park, colours out all over the west of the town
     if (s.b) {
         int n = 0;
         for (const auto& c : yearplace::windows()) if (std::hypot(c.x - s.ex, c.z - s.ez) < 60 * B && c.x < 215 * B && mix(c.seed + 99) % 13 == 0 && ++n < 60)
             if (Item* q = s.add(CLOTH_, on_face(c, 0, c.module == 14 || c.module == 15 ? 415.f : 325.f, 60), face(c.yaw) * scale(520, 330, 300), 0xFFFFFF, pic("flag1", 320, 192, [](paint::Canvas& k) { paint::colours(k, 1); }))) { q->move = yeargl::HANG; q->loose = .5f; q->seed = float(n); }
-        if (s.far_(50, 183) < 130) for (int i = 0; i < 5; ++i) bunting(s, s.at(46, 172 + 5.f * float(i), 2100), s.at(53, 172 + 5.f * float(i), 1700), 120, 1);
+        if (s.far_(50, 183) < 130) for (int i = 0; i < 5; ++i) {
+            const V3 a = s.at(46, 172 + 5.f * float(i), 0), b = s.at(53, 172 + 5.f * float(i), 0);
+            if (yearplace::road(a.x, a.z) || yearplace::road(b.x, b.z)) continue;
+            s.pole(a, a + V3{0, 1850, 0}, 12, 0x3A3834); s.pole(b, b + V3{0, 1700, 0}, 12, 0x3A3834);
+            bunting(s, a + V3{0, 1800, 0}, b + V3{0, 1650, 0}, 120, 1);
+        }
     }
     if (s.far_(50, 183) > 130) return;
     if (s.between(13.2f, 15.1f) || s.between(16.7f, 17.8f)) {
@@ -517,7 +594,7 @@ V3 stream(float f, float side) {
     const float x = f * 9.999f;
     const int i = (std::min)(9, int(x));
     const float g = x - float(i), dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1], l = std::hypot(dx, dz);
-    return {(p[i][0] + dx * g - dz / l * side) * B, city::kWater + 26, (p[i][1] + dz * g + dx / l * side) * B};
+    return {(p[i][0] + dx * g - dz / l * side) * B, tide::water(0,p[i][1]+dz*g+dx/l*side) + 26, (p[i][1] + dz * g + dx / l * side) * B};
 }
 void ducks(Stage& s) {                                     // Spring Bank Holiday, two o'clock: a thousand of them, and one is Mrs Pell's
     if (s.far_(201, 248) > 190) return;
@@ -634,7 +711,7 @@ void regatta(Stage& s) {                                   // every boat in the 
     static const float mast[][2] = {{327, 253}, {329, 253}, {331, 254}, {332, 248}, {336, 255}, {335, 249}, {337, 249}, {339, 256}, {341, 250}, {344, 251}, {346, 251}, {348, 252}, {351, 252}, {341, 256}, {348, 258}, {350, 258}};
     if (s.far_(340, 252) > 160) return;
     if (s.b) {
-        for (const auto& m : mast) { const V3 p{m[0] * B + 300, city::kWater, m[1] * B + 300}; bunting(s, p + V3{-1900, 480, 380}, p + V3{0, 4600, 0}, 90, 2); bunting(s, p + V3{0, 4600, 0}, p + V3{2000, 420, -400}, 90, 2); }
+        for (const auto& m : mast) { const V3 p{m[0] * B + 300, tide::water(m[0],m[1]+300/B), m[1] * B + 300}; bunting(s, p + V3{-1900, 480, 380}, p + V3{0, 4600, 0}, 90, 2); bunting(s, p + V3{0, 4600, 0}, p + V3{2000, 420, -400}, 90, 2); }
         for (int i = 0; i < 5; ++i) bunting(s, s.at(330 + 5.f * float(i), 261, 1500), s.at(335 + 5.f * float(i), 261, 1500), 200, 0);
         a_board(s, s.at(331, 262), .1f, 7, L"*REGATTA|SUNDAY|Greasy pole 3.00|_Mayor 3.10");
     }
@@ -691,50 +768,36 @@ void new_letter(Stage& s) {                                // 1 August: eleven o
 }
 
 // ================================================================================== the beach, the heat
-void beach(Stage& s) {
-    const bool holiday = s.week > 4 || year::holiday(s.day) || !year::school(s.day);
-    const float much = s.rain > .06f || !s.between(9.5f, 20.f) ? 0.f : s.warm >= 27 ? 1.f : s.warm >= 22 ? (holiday ? .7f : .3f) : s.warm >= 18 && holiday ? .25f : 0.f;
-    if (much <= 0 || s.far_(336, 52) > 130) return;
-    static const uint32_t stripe[] = {0xD8402C, 0x2E7AB8, 0x3A9A5A, 0xE8B02A, 0xC85A90};
-    const int n = int(120 * much);
-    for (int i = 0; i < n; ++i) {
-        const float v = 10 + 72 * roll(uint32_t(i) * 5u + 1), u = 333.2f + (v - 10) * .085f + 4.2f * roll(uint32_t(i) * 5u + 2);
-        const V3 p = s.at(u, v);
-        if (p.y < -2250 || p.y > 900) continue;
-        const float yaw = 1.5f + .9f * (roll(uint32_t(i) * 5u + 3) - .5f);
-        const uint32_t ink = stripe[i % 5];
-        switch (i % 4) {
-        case 0: if (s.b) { s.add(DECKCHAIR, p, ry(-yaw), ink); s.soft(p, 330, 460, yaw); } s.person(i % 8 ? "oldman" : "oldwoman", 2300 + uint32_t(i), p + V3{0, -40, 0}, yaw, i % 3 ? city::ActSit : city::ActSitRead); break;
-        case 1: if (s.b) { s.add(BOX, p + V3{0, 5, 0}, ry(-yaw) * scale(330, 6, 780), ink); if (i % 8 == 1) s.add(WINDBREAK, p + V3{0, 0, 560}, ry(.2f), ink); } s.person(i % 3 ? "youngwoman" : "man", 2300 + uint32_t(i), p + V3{0, -225, 0}, yaw, city::ActSit); break;
-        case 2: s.person(i % 3 ? "boy" : "girl", 2300 + uint32_t(i), p, yaw + 1.f, i % 5 ? city::ActStand : city::ActEat); if (s.b) s.add(CASTLE, p + V3{300, 0, 140}, scale(.6f)); break;
-        default: { const float a = float(s.t) * .7f + float(i), r = 420; const V3 q{p.x + std::cos(a) * r, 0, p.z + std::sin(a) * r}; s.person(i % 2 ? "boy" : "teengirl", 2300 + uint32_t(i), {q.x, city::kWater > p.y ? p.y : s.at(q.x / B, q.z / B).y, q.z}, std::atan2(-std::sin(a), std::cos(a)), city::ActRun, 0, a * .97f); break; }
+#include "city_beach_show.inl"
+void sandcastles(Stage& s) {
+    // August Bank Holiday. Three rows in the bay above Punch, out of the
+    // way of the paths and the ball game. The jury comes even in the rain.
+    if (s.far_(342,35)>90) return;
+    if (s.b) {
+        a_board(s,s.at(331.6f,45),kPi/2,6,L"*SANDCASTLES|judging 2.00|_or before|_the tide");
+        return;
+    }
+    if (!s.between(9.5f,18.8f)) return;
+    for(int i=0;i<30;++i) {
+        float u=337.6f+(i%10)*.993f;
+        float v=(i<10 ? 33.6f : i<20 ? 34.64f : 37.8f)-.09f*(u-331.3f);
+        V3 p=strand::sand({u,v});
+        if (p.y<strand::water(p)+16) continue;
+        float growth=std::clamp((s.hour-9.5f)*.36f,.15f,1.f);
+        auto form=i%5==2 ? strand::Keep : i%5==4 ? strand::Mounds : strand::Fort;
+        float size=.76f+.53f*roll(i+1);
+        strand::put(s,form,p,strand::bed(p,float(i))*scale(size,size*growth,size));
+        if (s.hour>=14 && (i==9 || i==16 || i==22)) {
+            V3 mark=strand::land(p+V3{0,0,315});
+            s.add(STAKE,mark,face(kPi/2)*scale(.49f),0xFFFFFF,bill(5,i==9 ? L"*1st" : i==16 ? L"*2nd" : L"*3rd",256,340));
+        }
+        if (i%5==1 && s.between(10.f,16.f)) {
+            V3 judge=strand::land(p+V3{326,0,218});
+            s.person(i%2 ? "woman" : "oldman",2500+i,judge,toward(judge,p),
+                i%2 ? city::ActWriteDown : city::ActPoint,s.rain>.06f ? city::PersonUmbrella : 0);
         }
     }
-    if (s.b && much > .6f) { a_board(s, s.at(331.6f, 70), kPi / 2, 2, L"*ICES|Sorry|*NO ICES|_he's gone for more"); a_board(s, s.at(331.6f, 38), kPi / 2, 3, L"*HOSEPIPES|are forbidden|_sea exempt"); }
-    s.noise("child_call", s.at(337, 50), 1.1f, 1.1f, 131); s.noise("gull_laugh", s.at(338, 60), 7, 1, 132); s.noise("ices", s.at(329, 66), 45, 1, 133);
-}
-void kites(Stage& s) {
-    if (s.b || s.wind < .22f || s.wind > .6f || s.rain > .05f || !s.between(10.f, 18.5f) || s.far_(336, 30) > 180 || (s.week < 5 && year::school(s.day))) return;
-    for (int i = 0; i < 4; ++i) {
-        const V3 h = s.at(335 + float(i % 2), 18 + 9.f * float(i));
-        const float t = float(s.t) * .5f + float(i) * 2;
-        const V3 k = h + V3{-s.from[0], 0, -s.from[1]} * (5200 + 900 * std::sin(t)) + V3{700 * std::sin(t * 1.7f), 4300 + 700 * std::sin(t * 1.3f), 700 * std::cos(t * 1.1f)};
-        s.person(i % 2 ? "boy" : "man", 2460 + uint32_t(i), h, toward(h, k), city::ActLookUp);
-        const Mat m = ry(-toward(h, k)) * rx(.5f + .2f * std::sin(t * 3)) * rz(.3f * std::sin(t * 2.2f));
-        if (Item* q = s.add(KITE, k, m * scale(420), kBright[i])) q->reach = 200000;
-        for (int j = 1; j < 8; ++j) { const V3 q = k - V3{0, 400 + 170.f * float(j), 0} + V3{-s.from[0], 0, -s.from[1]} * (90.f * float(j)) + V3{70 * std::sin(t * 5 + float(j)), 0, 60 * std::cos(t * 4 + float(j))}; s.add(BOX, q, m * scale(110, 40, 12), kBright[(i + j) % 6]); }
-        for (int j = 0; j < 6; ++j) { const auto at_ = [&](float f) { return lerp(h + V3{0, 500, 0}, k, f) - V3{0, 700 * f * (1 - f), 0}; }; s.pole(at_(float(j) / 6), at_(float(j + 1) / 6), 1.6f, 0xD8D4C8); }
-    }
-}
-void sandcastles(Stage& s) {                               // the August holiday: thirty of them, in the rain, with a jury
-    if (s.far_(336, 40) > 130) return;
-    if (s.b) {
-        for (int i = 0; i < 34; ++i) { const float v = 24 + 1.15f * float(i), u = 334.4f + (v - 20) * .075f + .7f * float(i % 2); s.add(CASTLE, s.at(u, v), ry(float(i)) * scale(1.1f + .9f * roll(uint32_t(i)))); if (i % 3 == 0) s.add(STAKE, s.at(u + .5f, v), face(kPi / 2) * scale(.5f), 0xFFFFFF, bill(5, i == 9 ? L"*1st" : i == 18 ? L"*2nd" : L"*No.|_entry", 256, 340)); }
-        a_board(s, s.at(331.6f, 45), kPi / 2, 6, L"*SANDCASTLES|judging 2.00|_or before|_the tide");
-    }
-    if (!s.between(10.f, 16.f)) return;
-    for (int i = 0; i < 40; ++i) { const float v = 24 + 1.f * float(i), u = 333.5f + (v - 20) * .075f + 2.6f * roll(uint32_t(i)); s.person(kMothers[i % 8], 2500 + uint32_t(i), s.at(u, v), 1.6f + float(i % 3), i % 4 == 1 ? city::ActTalk : i % 4 == 3 ? city::ActPoint : city::ActStand, s.rain > .06f && i % 3 ? city::PersonUmbrella : 0); }
-    s.noise("child_call", s.at(336, 40), 2, 1, 141);
+    s.noise("child_call",s.at(338,35),3,1,141);
 }
 
 // ================================================================================== September
@@ -752,9 +815,9 @@ void quiet_week(Stage& s) {                                // no name, no reason
     }
     if (s.b && s.far_(204, 262) < 80) { s.add(BUNCH, s.at(202.2f, 236.4f), rx(1.3f), 0xE8D8E0); s.add(BUNCH, s.at(202.5f, 236.1f), ry(1) * rx(1.3f), 0xE8C84A); s.add(BUNCH, s.at(202.0f, 235.9f), ry(2) * rx(1.3f), 0xC04050); }
 }
-void two_sizes(Stage& s) {                                 // the fruit stall on the market place
+void two_sizes(Stage& s) {                                 // beside the butter cross on the market place
     if (!s.b || s.far_(196, 293) > 80) return;
-    a_board(s, s.at(194.2f, 290.2f), .5f, 2, L"*2 SIZES|of 50p|SAME MONEY|_I'll tell you|_which is which");
+    a_board(s, s.at(197.8f, 292.6f), .5f, 2, L"*2 SIZES|of 50p|SAME MONEY|_I'll tell you|_which is which");
 }
 void back_to_school(Stage& s) {
     const auto* c = yearplace::named(yearplace::TAILOR, 210, 300);
@@ -799,7 +862,7 @@ void long_race(Stage& s) {                                 // 21 September, two 
         const float q = (std::max)(0.f, f * (.9f + .035f * float(i)) + .015f * float(i));
         if (q > 1.4f) continue;
         const float u = 398 + 190 * q + 5.f * float(i % 3), v = 172 - 60 * q - 5.f * float(i / 3) + 3 * std::sin(float(s.t) * .1f + float(i)), yaw = 1.85f + .05f * std::sin(float(s.t) * .3f + float(i)), heel = -.12f - .22f * s.wind;
-        const V3 p{u * B, city::kWater + 20 * std::sin(float(s.t) * 1.1f + float(i)), v * B};
+        const V3 p{u * B, tide::water(u,v) + 20 * std::sin(float(s.t) * 1.1f + float(i)), v * B};
         s.prop("yacht_sloop", p, yaw - kPi / 2, 0xFFF0EEE6, 900 + uint32_t(i), 0, 1.7f);
         const Mat m = ry(-yaw + kPi / 2) * rx(heel);
         if (Item* k = s.add(SAIL, p + m.turn({80, 900, 0}), m * scale(-2600, 6900, 1500), 0xF4F2EA)) k->reach = 500000;
@@ -990,8 +1053,10 @@ std::vector<yearplace::Rope>& streets_dressed() {
     if (r.empty()) for (const char* n : {"High Street", "Cheap Street", "Kingsway", "Station Parade"}) for (const auto& q : yearplace::across(n, 8.5f, n[0] == 'K' || n[0] == 'S' ? 2700.f : 2350.f)) r.push_back(q);
     return r;
 }
-void christmas(Stage& s) {                                 // up from the tenth of November, dark until the twenty-second, five o'clock
-    const bool before_ = s.day < on(11, 22) || (s.day == on(11, 22) && s.hour < 17.f), late = s.day < 6, gale = s.day == 357 && s.hour > 15.5f, after = s.day > 357 || late;
+void christmas(Stage& s) {                                 // up from the tenth of November, dark until the twenty-second, five o'clock, through Twelfth Night (Jan 5)
+    const bool late = s.day < 6;
+    const bool before_ = !late && (s.day < on(11, 22) || (s.day == on(11, 22) && s.hour < 17.f));
+    const bool gale = s.day == 357 && s.hour > 15.5f, after = s.day > 357 || late;
     const bool lit = !before_ && (s.hour > 15.4f || s.hour < 8.3f) && !(s.hour > 1.f && s.hour < 5.5f);
     if (s.b) {
         int n = 0;
@@ -1002,19 +1067,26 @@ void christmas(Stage& s) {                                 // up from the tenth 
             bulbs(s, q.a, down ? V3{q.b.x, q.b.y - 2150, q.b.z} : q.b, down ? 60.f : 320.f, 165, lit && !down, n % 3 == 0 ? 0xFFE0A0 : 0);
             if (!down && n % 2 == 0) { const V3 m = lerp(q.a, q.b, .5f) - V3{0, 420, 0}; if (Item* k = s.add(n % 4 ? BELL : STAR, m, face(yaw_of(q.b - q.a)), n % 4 ? 0xFFD060 : 0xF4F0FF)) { k->glow = lit ? 5.f : .1f; k->move = yeargl::SWING; k->loose = .35f; k->reach = 160000; } if (lit) s.light(m + V3{0, 90, 0}, 800, n % 4 ? 0xFFC850 : 0xE0E8FF, .30f, 300000); }
         }
-        if (s.far_(258, 336) < 150 && !(s.day < on(11, 20) && !late)) {                          // the harbour's tree, on the square
+        if (s.far_(258, 336) < 150 && (s.day >= on(11, 20) || late)) {                          // the harbour's tree, on the square
             const V3 p = s.at(262, 335);
             s.add(FIR, p)->reach = 300000; s.soft(p, 3000, 3000); s.solid.push_back({p.x, p.z, 700, p.y});
             for (int i = 0; i < 150; ++i) { const float t = std::pow(float(i) / 150, .8f), a = float(i) * 2.4f, y = 420 + 3350 * t, r = 1120 * std::pow(1 - t, .85f) + 40; const V3 k = p + V3{std::cos(a) * r, y - r * .20f, std::sin(a) * r}; if (Item* m = s.add(BULB, k, scale(1.7f), kBright[i % 6])) { m->glow = lit ? 5.5f : .1f; m->reach = 90000; } if (lit) s.light(k, 120, kBright[i % 6], 1, 400000); }
             if (Item* k = s.add(STAR, p + V3{0, 3960, 0}, scale(1.1f), 0xFFE080)) { k->glow = lit ? 6.f : .1f; k->reach = 260000; }
             if (lit) s.light(p + V3{0, 4080, 0}, 1300, 0xFFE090, .5f, 500000);
         }
-        if (!before_ && s.day >= on(12, 6)) {                    // and small ones in the windows, a wreath on a door
+        if (s.far_(256, 404) < 150 && (s.day >= on(11, 22) || late)) {                          // festive tree on Kingsmere Central Station forecourt
+            const V3 p = s.at(255.8f, 404.2f);
+            s.add(FIR, p, scale(.72f))->reach = 280000; s.soft(p, 2100, 2100); s.solid.push_back({p.x, p.z, 520, p.y});
+            for (int i = 0; i < 100; ++i) { const float t = std::pow(float(i) / 100, .8f), a = float(i) * 2.4f, y = 300 + 2400 * t, r = 800 * std::pow(1 - t, .85f) + 30; const V3 k = p + V3{std::cos(a) * r, y - r * .20f, std::sin(a) * r}; if (Item* m = s.add(BULB, k, scale(1.3f), kBright[i % 6])) { m->glow = lit ? 5.2f : .1f; m->reach = 80000; } if (lit) s.light(k, 105, kBright[i % 6], .85f, 300000); }
+            if (Item* k = s.add(STAR, p + V3{0, 2860, 0}, scale(.85f), 0xFFE080)) { k->glow = lit ? 5.8f : .1f; k->reach = 240000; }
+            if (lit) s.light(p + V3{0, 2940, 0}, 1050, 0xFFE090, .42f, 400000);
+        }
+        if (!before_ && (s.day >= on(12, 6) || late)) {                    // and small ones in the windows, a wreath on a door
             n = 0;
             for (const auto& c : yearplace::windows()) if ((c.module == 14 || c.module == 15) && std::hypot(c.x - s.ex, c.z - s.ez) < 46 * B && mix(c.seed + 5) % 4 == 0 && ++n < 70) for (int i = 0; i < 9; ++i) {
                 const float t = float(i) / 9, a = float(i) * 2.4f; const V3 k = on_face(c, std::cos(a) * 95 * (1 - t), 480 + 330 * t, -20);
                 if (Item* m = s.add(BALL, k, scale(9), kBright[(i + n) % 6])) m->reach = 40000;
-                s.light(k, 34, kBright[(i + n) % 6], 1.1f, 60000);
+                if (lit) s.light(k, 34, kBright[(i + n) % 6], 1.1f, 60000);
             }
             n = 0;
             for (const auto& c : yearplace::doors()) if (std::hypot(c.x - s.ex, c.z - s.ez) < 46 * B && mix(c.seed + 15) % 5 == 0 && ++n < 50) s.add(WREATH_DOOR, on_face(c, 0, 850, -92), face(c.yaw));
@@ -1041,7 +1113,7 @@ void the_doll(Stage& s) {
     const auto* c = yearplace::named(yearplace::TOYS, 201, 320);
     if (!c || s.far_(c->x / B, c->z / B) > 90) return;
     if (s.b) on_wall(s, *c, -300, 780, 700, 460, 1, s.day == on(12, 6) ? L"*2 LEFT|be nice" : L"*SORRY.|*NO.|We don't know either.");
-    if (s.day == on(12, 6) && s.between(6.f, 12.f)) queue_at(s, *c, 40, 3900, kMothers, 8);
+    if (s.day == on(12, 6) && s.between(6.f, 12.f)) queue_at(s, *c, 40, 3900, kMothers, 8, 1.f, 1150.f);
 }
 void last_ribs(Stage& s) {
     const auto* c = yearplace::named(yearplace::BUTCHER, 209, 300);
@@ -1081,14 +1153,14 @@ void gale(Stage& s) {                                      // Christmas Eve, and
         if (s.hour > 15 || s.day == 358) for (const auto& w : bough) if (s.far_(w[0], w[1]) < 90) { const V3 p = s.at(w[0], w[1], 120); for (int i = 0; i < 7; ++i) { const float a = w[2] + .5f * float(i); s.pole(p + V3{-900 + 260.f * float(i), 0, 0}, p + V3{-600 + 260.f * float(i) + std::cos(a) * 700, 260 * roll(uint32_t(i)), std::sin(a) * 900}, 26 - 3.f * float(i % 4), 0x5A4632); } s.pole(p + V3{-1200, 0, -100}, p + V3{1100, 60, 60}, 60, 0x4E3C2A); for (int i = 0; i < 3; ++i) s.add(CONE, p + V3{-900 + 900.f * float(i), -120, 1100}); }
         return;
     }
-    if (s.wind < .6f) return;
+    if (s.wind < .6f || s.rain > .45f) return;
     for (int i = 0; i < 40; ++i) {                             // papers, a hat, somebody's list
         const float l = 2.2f + 2 * roll(uint32_t(i)), q = std::fmod(float(std::fmod(s.t, 1000.)) + l * roll(uint32_t(i) + 70), l) / l;
         const uint32_t k = mix(uint32_t(i) * 77u + uint32_t(s.t / l + roll(uint32_t(i) + 70)) * 13u);
         const float x = s.ex + (roll(k) - .5f) * 16000 - s.from[0] * (q - .5f) * 15000, z = s.ez + (roll(k + 1) - .5f) * 16000 - s.from[1] * (q - .5f) * 15000;
         const float y = yearplace::floor(x, z) + 60 + 900 * roll(k + 2) * std::fabs(std::sin(q * 7 + float(i)));
         if (yearplace::built(x, z)) continue;
-        if (Item* m = s.add(BOX, {x, y, z}, ry(q * 12 + float(i)) * rx(q * 17) * scale(i % 9 ? 120.f : 230.f, i % 9 ? 3.f : 90.f, i % 9 ? 170.f : 230.f), i % 9 ? (i % 3 ? 0xF0EEE4u : 0xD8C8A0u) : 0x2A2A2Eu)) m->reach = 20000;
+        if (Item* m = s.add(BOX, {x, y, z}, ry(q * 12 + float(i)) * rx(q * 17) * scale(i % 9 ? 95.f : 190.f, i % 9 ? 2.5f : 75.f, i % 9 ? 130.f : 190.f), i % 9 ? (i % 3 ? 0xF0EEE4u : 0xD8C8A0u) : 0x2A2A2Eu)) m->reach = 20000;
     }
 }
 void christmas_day(Stage& s) {                             // nobody about but the new bicycles
@@ -1118,7 +1190,7 @@ void dip(Stage& s) {                                       // Boxing Day, eleven
         const float x = t < 0 ? 0 : go < turn_ ? go : (std::max)(0.f, 2 * turn_ - go);
         const V3 p = s.at(start + x, v);
         const bool run = t > 0 && x > .01f;
-        s.person(i % 3 == 0 ? "youngwoman" : i % 3 == 1 ? "man" : "oldman", 4300 + uint32_t(i), {p.x, (std::max)(p.y, city::kWater - 420), p.z}, go < turn_ ? kPi / 2 : -kPi / 2, run ? city::ActRun : t < 0 ? city::ActWait : city::ActLaugh, 0, go * B / M_);
+        s.person(i % 3 == 0 ? "youngwoman" : i % 3 == 1 ? "man" : "oldman", 4300 + uint32_t(i), {p.x, (std::max)(p.y, tide::sea(p.x,p.z) - 420), p.z}, go < turn_ ? kPi / 2 : -kPi / 2, run ? city::ActRun : t < 0 ? city::ActWait : city::ActLaugh, 0, go * B / M_);
     }
     s.crowd(40, 332.5f, 56, 5, 345, 56, 4350, [&](int i, V3 p, float yaw) { s.person(kAnybody[i % 8], 4350 + uint32_t(i), p, yaw, i % 2 ? city::ActLaugh : city::ActPoint); });
     if (t > 0 && t < 26) { s.noise("shout", s.at(341, 55), .5f, 1.3f, 191); s.noise("laugh", s.at(333, 55), 1, 1.2f, 192); }
@@ -1137,9 +1209,9 @@ void last_night(Stage& s) {                                // 31 December: the q
         const float at_ = 2.f + 6.f * float(k * 3) + 5 * roll(uint32_t(i * 3 + k)), a = t - at_;
         if (a < 0 || a > 24) continue;
         const float up = 11000 * (1 - std::exp(-a * 1.1f)) - 190 * a, l = (1 - ease((a - 17) / 7)) * (.86f + .14f * std::sin(float(s.t) * 21 + float(i)));
-        const V3 p{ship[i][0] * B - s.from[0] * 160 * a + 1500 * (roll(uint32_t(i + k * 9)) - .5f), city::kWater + 900 + up, ship[i][1] * B - s.from[1] * 160 * a};
+        const V3 p{ship[i][0] * B - s.from[0] * 160 * a + 1500 * (roll(uint32_t(i + k * 9)) - .5f), tide::water(ship[i][0],ship[i][1]) + 900 + up, ship[i][1] * B - s.from[1] * 160 * a};
         const uint32_t rgb = (i + k) % 5 == 4 ? 0xF4F4FF : (i + k) % 5 == 3 ? 0x60FF80 : 0xFF3020;
-        s.light(p, 420, rgb, 2.4f * l, 900000); s.light(p, 5200, rgb, .22f * l, 900000); s.light({p.x, city::kWater + 30, p.z}, 3600, rgb, .06f * l, 900000);
+        s.light(p, 420, rgb, 2.4f * l, 900000); s.light(p, 5200, rgb, .22f * l, 900000); s.light({p.x, tide::sea(p.x,p.z) + 30, p.z}, 3600, rgb, .06f * l, 900000);
         for (int j = 1; j < 6; ++j) if (Item* m = s.add(SMOKE, p + V3{-s.from[0] * 260.f * float(j), 330.f * float(j), -s.from[1] * 260.f * float(j)}, ry(-toward(p, {s.ex, s.ey, s.ez})) * scale(-(300 + 190.f * float(j)), 300 + 190.f * float(j), 1), 0xB0A8A0)) { m->tint[3] = .30f * l * (1 - float(j) / 7); m->glow = rgb == 0xFF3020 ? 1.2f * l : .4f * l; m->seed = float(j); m->reach = 500000; }
     }
 }
@@ -1164,6 +1236,7 @@ void museum(Stage& s) {                                    // the toll house at 
 #include "year_tags.inl"
 #include "year_fame.inl"
 #include "year_months.inl"
+#include "year_moments.inl"
 
 std::vector<Spot_> scopes_today(const Stage& s) {
     std::vector<Spot_> o{tag_spots()[size_t(kTags - 1)]};
@@ -1172,15 +1245,17 @@ std::vector<Spot_> scopes_today(const Stage& s) {
     return o;
 }
 
+#include "winter_show.inl" // JOY winter
 const Event kEvent[] = {
-    {0, 364, "her-name", her_name}, {0, 364, "glass", shop_glass}, {0, 364, "stands", stands}, {on(5, 15), on(9, 28), "baskets", hanging_baskets}, {on(1, 6), on(11, 9), "banners", banners}, {on(11, 22), 364, "carols", market_tree}, {0, 364, "her-bills", her_bills}, {0, 364, "half-past-six", her_on_the_news}, {0, 364, "tags", tags}, {0, 364, "tuesday", tuesday}, {0, 364, "room", museum_room}, {0, 364, "flags", flags}, {0, 364, "washing", washing}, {0, 364, "haze", lamp_haze}, {0, 364, "clocks", shop_clocks}, {0, 364, "museum", museum},
+    {0,364,"rink",rink}, {0,364,"thaw",thaw}, // JOY winter
+    {0, 364, "her-name", her_name}, {0, 364, "glass", shop_glass}, {0, 364, "stands", stands}, {0, 364, "moments", street_moments}, {on(5, 15), on(9, 28), "baskets", hanging_baskets}, {on(1, 6), on(11, 9), "banners", banners}, {on(11, 22), 364, "carols", market_tree}, {0, 364, "her-bills", her_bills}, {0, 364, "half-past-six", her_on_the_news}, {0, 364, "tags", tags}, {0, 364, "tuesday", tuesday}, {0, 364, "room", museum_room}, {0, 364, "flags", flags}, {0, 364, "washing", washing}, {0, 364, "haze", lamp_haze}, {0, 364, "harbour", harbour_lights}, {0, 364, "clocks", shop_clocks}, {0, 364, "museum", museum},
     {1, 5, "sledges", sledges}, {4, 11, "trees-out", trees_out}, {on(2, 1), on(2, 28), "draw", the_draw}, {on(2, 6), on(2, 9), "ox", year_of_the_ox}, {on(2, 11), on(2, 11), "pancakes", pancakes},
     {on(2, 13), on(4, 30), "sea-toys", from_the_sea}, {on(2, 13), on(2, 14), "valentine", valentine}, {on(3, 6), on(3, 9), "mothers", mothers}, {on(3, 14), on(3, 14), "bath", bath_man},
     {on(3, 17), on(5, 9), "posters", posters}, {on(3, 24), on(3, 24), "eaten-moon", eaten_moon}, {on(3, 12), on(4, 24), "comet", look_up}, {0, on(3, 29), "retuners", retuners}, {on(3, 10), on(4, 20), "five", channel_five},
     {on(3, 31), on(4, 2), "railway", old_railway}, {on(4, 1), on(4, 2), "fools", all_fools}, {on(4, 30), on(5, 1), "polling", polling}, {on(5, 1), on(5, 2), "count", the_count}, {on(5, 2), on(5, 3), "after", morning_after},
     {on(5, 5), on(5, 5), "maypole", maypole_}, {on(5, 9), on(5, 17), "eggs", one_each}, {on(5, 11), on(5, 17), "season", season_ends}, {on(5, 26), on(5, 26), "ducks", ducks}, {on(6, 2), on(6, 7), "bank", bank},
     {on(5, 19), on(6, 20), "exams", exams}, {on(6, 25), on(6, 29), "fair", fair}, {on(6, 30), on(6, 30), "five-o-clock", five_o_clock}, {on(7, 4), on(7, 5), "mars", mars}, {on(7, 19), on(7, 20), "regatta", regatta},
-    {on(7, 23), on(7, 23), "break-up", break_up}, {on(7, 24), on(9, 2), "chalk", chalk_streets}, {on(8, 1), on(8, 1), "letter", new_letter}, {on(5, 23), on(9, 14), "beach", beach}, {on(4, 5), on(9, 28), "kites", kites},
+    {on(7, 23), on(7, 23), "break-up", break_up}, {on(7, 24), on(9, 2), "chalk", chalk_streets}, {on(8, 1), on(8, 1), "letter", new_letter}, {0, 364, "beach", strand::show},
     {on(8, 25), on(8, 25), "castles", sandcastles}, {on(8, 31), on(9, 6), "quiet", quiet_week}, {on(9, 1), on(9, 30), "two-sizes", two_sizes}, {on(7, 24), on(9, 6), "back-to-school", back_to_school},
     {on(9, 16), on(9, 16), "dark-moon", dark_moon}, {on(9, 16), on(9, 16), "blind-man", blind_man}, {on(9, 21), on(9, 21), "long-race", long_race}, {on(10, 4), on(10, 5), "harvest", harvest}, {on(10, 8), on(12, 6), "leaves", fallen_leaves}, {on(10, 30), on(10, 30), "lamps", lamps_on_steps},
     {on(10, 31), on(10, 31), "halloween", halloween}, {on(10, 25), on(11, 5), "guy", penny_for_the_guy}, {on(11, 5), on(11, 5), "bonfire", bonfire}, {on(10, 28), on(11, 9), "gardens", back_gardens}, {on(11, 1), on(11, 11), "poppies", poppies},

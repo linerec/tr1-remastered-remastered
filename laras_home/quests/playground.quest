@@ -1,0 +1,45 @@
+; Six rubbings. Only a new impression turns a page. No route pins.
+[quest]
+level = 0
+
+[talk sj_ridge]
+on = auto
+when = sj_0
+camera = none
+captions = yes
+say = -: There was a key in the fold. It fits the garden box on the High Street roof.
+
+[talk sj_belfry]
+on = auto
+when = sj_1
+camera = none
+captions = yes
+say = -: In the margin, a hand drawn bell. 'Pull once for one. Hold for a change.'
+
+[talk sj_jib]
+on = auto
+when = sj_2
+camera = none
+captions = yes
+say = -: The crane driver's left a seat. The whole harbour fits between the arms.
+
+[talk sj_dial]
+on = auto
+when = sj_3
+camera = none
+captions = yes
+say = -: A thumbprint in clock oil. The six shop clocks are all on the same wire.
+
+[talk sj_tide]
+on = auto
+when = sj_4
+camera = none
+captions = yes
+say = -: A lamp for the walk back. Come up after dark and see.
+
+[talk sj_pegs]
+on = auto
+when = sj_5
+camera = none
+captions = yes
+say = -: A tea ring. 'Your mug is on my bench north of the Minster. W. Tranter.'

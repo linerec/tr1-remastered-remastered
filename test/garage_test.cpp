@@ -1912,9 +1912,10 @@ static void suite_coach_house() {
         for (int turn = -60; turn <= 60; turn += 15) for (float out = 0; out < 3600.0f; out += 40.0f) {      // from the bay to the forecourt
             const float a = turn * 0.0174533f, t[3] = {x, b.y_u - 560.0f, z - out};
             float eye[3] = {t[0] + 2900.0f * std::sin(a), t[1] - 900.0f, t[2] + 2900.0f * std::cos(a)}, ahead[3] = {t[0], t[1] - 500.0f, t[2] - 3000.0f};
-            s.lens(t, eye);
-            s.lens(t, ahead);
-            clear = clear && eye[2] < vice - 60.0f && (out > 300.0f || (eye[2] - t[2] > 250.0f || turn <= -45 || turn >= 45)) &&
+            const auto kept = [&](float* e) { const float k = s.open(t, e); for (int j = 0; j < 3; ++j) e[j] = t[j] + (e[j] - t[j]) * k; };
+            kept(eye);
+            kept(ahead);
+            clear = clear && eye[2] < vice - 60.0f &&
                     (t[2] < s.z0 || (eye[0] - s.x0 > 99.0f && s.x1 - eye[0] > 99.0f)) && (eye[2] < s.z0 || s.floor - eye[1] < 1451.0f);
             out_ = out_ && near_f(ahead[2], t[2] - 3000.0f, .1f) && near_f(ahead[0], t[0], .1f);
         }

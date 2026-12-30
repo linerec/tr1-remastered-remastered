@@ -25,9 +25,12 @@
 // The collision routines are TR3's (tomb3.dll 0x68020 LaraTestClimb, 0x68390 LaraTestClimbUpPos, 0x573D0
 // LaraTestClimbStance, 0x67EF0 LaraCheckForLetGo, 0x68E40 / 0x691C0 / 0x69370 / 0x68C60 col_climb*, 0x68290
 // LaraDoClimbLeftRight, 0x58310 LaraTestHangOnClimbWall) with TR1's floor functions.
+#include "tide_bay.h" // JOY tide
 #include "common.h"
 #include "game_tr1.h"
 #include "city_gl.h"
+#include "city_climb.h"
+#include "city_wild_water.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -645,11 +648,11 @@ constexpr int16_t ST_WATER_OUT = 55;
 bool landing_climb(uint8_t* it) {
     if (!city::ready() || !action_held() || gun_status() != 0 || Z(it) < city::kZ * 1024) return false;
     const double a = (ROT(it) & 0xFFFF) * (6.283185307179586 / 65536.0), sx = sin(a), cz = cos(a);
-    const float water = 2560.f - city::kWater;
+    const float water = tide::line(float(X(it)),float(Z(it)));
     const auto top = [&](double d, float& h) {
         city::Ground g;
         if (!city::ground(float(X(it) + sx * d), water - 700.f, float(Z(it) + cz * d), g) || g.water) return false;
-        h = g.height - city::kWater;
+        h = g.height + water - 2560.f;
         return h > 40.f && h < 520.f;
     };
     float h = 0.f, inner = 0.f;
@@ -675,7 +678,8 @@ bool landing_climb(uint8_t* it) {
 }
 
 void water_climb(uint8_t* it, uint8_t* coll, bool surface) {
-    if (g_ready && (surface || Y(it) < 2560 - int(city::kWater) + 450) && landing_climb(it)) return;
+    if (city::wild::poolGrid.count) return;  // the closed room finds the bank in its own frame
+    if (g_ready && (surface || Y(it) < tide::line(float(X(it)),float(Z(it))) + 450) && landing_climb(it)) return;
     if (!climb_mod.on || !g_ready || !action_held() || gun_status() != 0) return;
     const int q = quadrant(it);
     const int16_t dev = static_cast<int16_t>(ROT(it) - q * 0x4000);
@@ -859,6 +863,20 @@ bool patch_disp(uint32_t rva, const uint8_t (&expect)[7], const void* table) {
     return true;
 }
 
+// AnimateLara still runs (including all its changes, commands and sounds).
+// Only the routines that would probe the flat Home sectors yield the wall.
+RoutineFn control[TABLE_LEN], collide[TABLE_LEN];
+void __fastcall on_wall(uint8_t* it, uint8_t* coll) {
+    if (!city::climb::owns(it)) { control[STATE(it)](it, coll); return; }
+    no_spaz(coll);
+    move_angle() = ROT(it);
+    at<uint16_t>(tr1::lara_info(), tr1::INFO_FLAGS_3C) |= INFO_HANG_LOCK;
+}
+void __fastcall against_wall(uint8_t* it, uint8_t* coll) {
+    if (!city::climb::owns(it) && !city::climb::last_chance(it)) { collide[STATE(it)](it, coll); return; }
+    no_spaz(coll);
+    at<void*>(coll, C_TRIGGER) = nullptr;
+}
 bool install() {
     static const uint8_t as_call[7] = {0xFF, 0x94, 0xC6, 0xC0, 0x79, 0x0C, 0x00};
     static const uint8_t col_call[7] = {0xFF, 0x94, 0xC6, 0xA0, 0x7B, 0x0C, 0x00};
@@ -882,6 +900,12 @@ bool install() {
     }
     g_orig_col_hang = reinterpret_cast<RoutineFn>(col_t[ST_HANG]);
     col_t[ST_HANG] = reinterpret_cast<void*>(&col_hang);
+    for (int i = 0; i < TABLE_LEN; ++i) {
+        control[i] = reinterpret_cast<RoutineFn>(as_t[i]);
+        collide[i] = reinterpret_cast<RoutineFn>(col_t[i]);
+        as_t[i] = reinterpret_cast<void*>(&on_wall);
+        col_t[i] = reinterpret_cast<void*>(&against_wall);
+    }
     void* o1 = nullptr;
     void* o2 = nullptr;
     if (!install_entry_hook(g_base + RVA_KEEP_RAW_INPUT, keep_bytes, sizeof(keep_bytes), 6,
@@ -930,6 +954,36 @@ bool climb_init() {
 }
 
 }  // namespace
+
+namespace city { namespace climb {
+bool installed() { return g_hooked; }
+int animations() { return g_ready && climb_mod.on ? g_anim_base : -1; }
+
+// A square approach to an otherwise ordinary two-, three- or four-click wall.
+// Give TestLaraVault the three floor probes it would get at a sector edge.
+bool vault(uint8_t* it, int clicks) {
+    if (!g_orig_vault || clicks < 2 || clicks > 4) return false;
+    alignas(16) uint8_t coll[256] = {};
+    at<int16_t>(coll, C_TYPE) = COLL_FRONT;
+    at<int32_t>(coll, C_RADIUS) = LARA_RAD;
+    for (uint32_t off : {0u, C_FRONT_FLOOR, 0x18u, 0x24u}) {
+        at<int32_t>(coll, off) = off ? -256 * clicks : 0;
+        at<int32_t>(coll, off + 4) = -4096;
+    }
+    at<int32_t>(coll, C_OLD) = X(it);
+    at<int32_t>(coll, C_OLD + 4) = Y(it);
+    at<int32_t>(coll, C_OLD + 8) = Z(it);
+    const int16_t yaw = ROT(it);
+    const uint32_t was = input();
+    ROT(it) = 0;
+    input() |= tr1::IN_ACTION_CLASSIC | tr1::IN_ACTION_MODERN;
+    const bool ok = g_orig_vault(it, coll) != 0;
+    input() = was;
+    ROT(it) = move_angle() = yaw;
+    return ok;
+}
+} }
+int climb_frames() { return g_ready && g_loaded_item == tr1::lara_item() && g_loaded_level == *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER) ? g_anim_base : -1; }
 
 Mod climb_mod = {"climb", nullptr, climb_init, climb_pre, nullptr, nullptr, false, false};   // no menu entry
 

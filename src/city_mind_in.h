@@ -122,6 +122,8 @@ void sees_late(uint32_t citizen, uint32_t deed);                         // he c
 int altered_on(uint32_t citizen, int day, walkers::Line* l, int n, int room);
 void ease_need(uint32_t citizen, double minute, uint8_t need, int8_t much, uint8_t other, int8_t too);      // something he did about it himself
 void news_open();
+void pass_word(uint32_t deed,uint32_t who,uint32_t from,int twist,int answer);
+void street_event(uint32_t number,const Deed& d);
 extern bool boils;                                                       // the town's own quarrels and tears; off only in a test
 void news_step(const Now& n);
 size_t news_bytes();

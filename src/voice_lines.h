@@ -48,6 +48,9 @@ constexpr double kBetween = .30, kJoin = .02;             // seconds between two
 struct Part { uint64_t key; double gap; };                // gap: the silence after it
 template <class Has> std::vector<Part> plan(float hz, float size, const std::wstring& t, Has has) {
     std::vector<Part> out;
+    // The recorded bulletin and the director are inserts on any show.
+    if (t == L"I've nothing to say. Is that thing still running?" && has(0x18d4cd3d33314dadull)) return {{0x18d4cd3d33314dadull, 0}};
+    if (t == L"Radio Kingsmere. The Beacon Halt log has come to light. The company declined to comment." && has(0x296fc4e84386f11cull)) return {{0x296fc4e84386f11cull, 0}};
     const uint64_t whole = key(hz, size, t);
     if (has(whole)) { out.push_back({whole, 0}); return out; }
     const auto list = sentences(t);

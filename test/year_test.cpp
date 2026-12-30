@@ -53,10 +53,11 @@ int main() {
     check(year::air(at(1, 3), 12).cover > .7f && year::air(at(1, 14), 12).cover == 0, "snow lies in the first days and is gone by the middle of January");
     check(year::air(at(12, 24), 18).wind > .95f && year::air(at(8, 9), 5).wind < .15f, "Christmas Eve blows, an August dawn does not");
     check(year::fog(at(3, 10), 6) > .5f && year::fog(at(3, 10), 14) == 0, "fog on the morning of 10 March");
-    check(year::sees(1) > 50 && year::sees(1) < 120 && year::sees(.3f) > 400 && year::sees(0) > 1e5f, "how far one sees in it");
+    check(year::sees(1) > 35 && year::sees(1) < 60 && year::sees(.3f) > 400 && year::sees(0) > 1e5f, "how far one sees in it");
     check(year::fret(at(8, 7), 2) < .3f && year::fret(at(8, 7), 8) > .9f && year::fret(at(8, 7), 15) < .3f && year::fret(at(11, 22), 2) == 1, "the sea's fog comes in and goes out");
     check(year::in_fret(.4f, 480) > .9f && year::in_fret(.4f, 60) < .2f, "it has an edge");
     check(year::low_mist(at(9, 20), 6.5f) > .4f && year::low_mist(at(9, 20), 12) == 0 && year::low_mist(at(12, 24), 6.5f) == 0, "mist on the river after a still night");
+    check(year::low_mist(at(10, 3), 19) > .2f && year::low_mist(at(10, 3), 12) == 0 && year::low_mist(at(10, 6), 19) == 0, "mist settles on a clear calm evening"); // JOY mist
     check(year::air(at(11, 5), 20).rain == 0 && year::air(at(11, 5), 21.5f).fog > .2f, "bonfire night dry, and smoky by half past nine");
     check(year::air(at(12, 31), 23.9f).rain == 0, "a dry midnight on the last day");
     float jump = 0;

@@ -86,7 +86,9 @@ void person(Mind& to, uint32_t citizen, float score, double minute, double town,
 
 void sleeping(bool on) { asleep = on; }
 
+bool connected() { return owner!=0; }
 void write(Block& b, const Now& now) {
+    if(now.frame)b.frame=*now.frame;else b.frame.serial=0;
     b.ask = {kMagic, now.tick, uint32_t((std::max)(0., now.minute)), now.flags | (asleep ? Sleeping : 0u),
              {now.pair[0], now.pair[1]}, now.listened, now.finished};
     minds::Candidate c[6];
@@ -140,7 +142,7 @@ void lost() {
 }
 
 void exchange(const Now& now) {
-    const HANDLE h = OpenFileMappingW(FILE_MAP_WRITE, FALSE, L"Local\\TRR.Home.World.v8.thought");
+    const HANDLE h = OpenFileMappingW(FILE_MAP_WRITE, FALSE, L"Local\\TRR.Home.World.v9.thought");
     if (!h) { lost(); return; }
     if (Block* b = static_cast<Block*>(MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, sizeof(Block)))) {
         write(*b, now);

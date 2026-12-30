@@ -1,0 +1,62 @@
+[npc play_shen]
+name = 선 선생님
+
+[npc play_patron]
+name = 관객
+
+[talk play_enter]
+say = play_shen: 황제는 백성에게 절을 하라 했지요. 시범을 좀 보여 주시겠어요?
+
+[talk play_order]
+say = play_shen: 다섯 번. 황제가 손수 셌어요. 그런 세상이었지요.
+
+[talk play_floor]
+say = play_shen: 폐하께서 백성을 만나러 몸소 내려오셨군요.
+
+[talk play_price]
+say = play_shen: 그 보답으로 영원히 살아 주겠다고 약속했죠. 그분은 이리 주시고, 칼을 받으세요.
+
+[talk play_point]
+say = play_shen: 칼끝은 제 심장에 꽂는 겁니다. 예, 알고도 그랬어요.
+
+[talk play_change]
+say = play_shen: 용이 나왔습니다. 그래도 백성이 절을 하길 바랐지요.
+
+[talk play_smoke]
+say = play_shen: 첫 지붕이 불탔어요. 누가 빨래를 널어 놨는데.
+
+[talk play_duck]
+say = play_patron: 빨래 조심해요!
+
+[talk play_ash]
+say = play_shen: 다섯 채가 다 절을 했어요. 땅에 닿도록.
+
+[talk play_steps]
+say = play_shen: 스님이 한 분 남았어요. 돌계단을 쓰는 게 그분 일이었지요.
+
+[talk play_sweeper]
+say = play_shen: 맨 아랫단부터 쓸었죠. 불이 붙었거든요.
+
+[talk play_repair]
+say = play_shen: 여기서 늘 용을 수리 중이라고 했어요. 삼십 년 동안이나.
+
+[talk play_tonight]
+say = play_shen: 오늘 밤은 심장까지 손이 닿겠군요.
+
+[talk play_gone]
+say = play_shen: 용이! 마흔일곱 번째 장이 등뼈 안에 있어요. 매표소 옆 문으로. 어서!
+
+[talk play_shut]
+say = play_shen: 칼을 뽑아 장성 밑에 봉인했지요. 아침이 오자 다시 돌계단을 쓸었답니다.
+
+[talk play_again]
+say = play_shen: 황제께 절 다섯 번 부탁합니다. 한 번이라도 모자라면 눈치채실 거예요.
+
+[talk play_look]
+say = play_patron: 어느 쪽 계단으로 올라가도 돼요. 등불을 켜 두셨어요.
+
+[talk play_early]
+say = play_patron: 그림자극이요? 토요일 여섯 시예요. 부두 찻집에 물어보세요.
+
+[talk play_money]
+say = play_patron: 두 자리에 오십 파운드라니. 거스름돈도 안 받아 갔어요.

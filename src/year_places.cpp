@@ -1,6 +1,8 @@
 // See year_places.h.
 #define NOMINMAX
+#include "tide_bay.h" // JOY tide
 #include "year_places.h"
+#include "hill.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,13 +11,18 @@
 #include "city_address.h"
 #include "city_data.h"
 #include "city_gl.h"
+#include "city_rooms_data.h"
 
 namespace trmod { namespace yearplace {
 namespace {
+struct WallSeg { float x0, z0, x1, z1, y0, y1; };
 struct State {
     bool on = false;
     std::vector<Cell> door, window, shop;
     std::vector<Post> post;
+    std::vector<WallSeg> wall;
+    std::vector<std::pair<float, float>> trees;
+    Hill hill; // JOY grid
     const int16_t* high = nullptr;
     const uint8_t* face = nullptr;
     int size = 0;
@@ -36,26 +43,36 @@ bool on_street(const Cell& c, float far_) {                // a road before it, 
 }
 bool open() {
     close();
-    size_t nf = 0, ng = 0, nt = 0, nh = 0, ns = 0;
+    size_t nf = 0, ng = 0, nt = 0, nh = 0, ns = 0, nr = 0;
     const auto* f = static_cast<const city::Facade*>(city::section("FACD", nf));
     const auto* g = static_cast<const uint16_t*>(city::section("GRID", ng));
     const auto* t = static_cast<const city::Thing*>(city::section("THNG", nt));
+    const auto* rm = static_cast<const rooms::House*>(city::section("ROOM", nr));
     st.high = static_cast<const int16_t*>(city::section("HGHT", nh));
     st.face = static_cast<const uint8_t*>(city::section("SURF", ns));
     const city::File* const file = city::file();
     if (!f || !g || !t || !st.high || !st.face || !file) return false;
     st.size = int(file->size);
+    st.hill.load(*file);
     const size_t s1 = size_t(st.size) * 2 + 1, s2 = size_t(st.size) * 4;
     if (nh != s1 * s1 * 2 || ns != s2 * s2) { close(); return false; }
-    nf /= sizeof(city::Facade); ng /= 2; nt /= sizeof(city::Thing);
+    nf /= sizeof(city::Facade); ng /= 2; nt /= sizeof(city::Thing); nr = rm ? nr / sizeof(rooms::House) : 0;
+    std::vector<uint8_t> room_cell(ng, 0);
+    for (size_t i = 0; i < nr; ++i) {
+        for (uint32_t k = 0; k < rm[i].cells && rm[i].cell + k < ng; ++k) room_cell[rm[i].cell + k] = 1;
+        for (uint32_t k = 0; k < rm[i].cells2 && rm[i].cell2 + k < ng; ++k) room_cell[rm[i].cell2 + k] = 1;
+    }
     for (size_t i = 0; i < nf; ++i) {
         const auto& w = f[i];
         if (!w.cols || !w.rows || size_t(w.grid) + size_t(w.cols) * w.rows > ng) continue;
+        const float flen = float(w.cols) * w.cell[0], fh = float(w.rows) * w.cell[1];
+        st.wall.push_back({w.o[0], w.o[2], w.o[0] + w.along[0] * flen, w.o[2] + w.along[1] * flen, w.o[1], w.o[1] + fh});
         int street = -1;
         float run = 0;
         const float ox = w.along[1], oz = -w.along[0], yaw = std::atan2(ox, -oz);
         for (int r = 0; r < w.rows; ++r) for (int c = 0; c < w.cols; ++c) {
-            const int m = g[w.grid + uint32_t(r) * w.cols + uint32_t(c)];
+            const uint32_t gidx = w.grid + uint32_t(r) * w.cols + uint32_t(c);
+            const int m = g[gidx];
             const bool door = m == 13, window = (m >= 6 && m <= 9) || (m >= 14 && m <= 20), shop = m >= 37 && m <= 42;
             if (!door && !window && !shop) continue;
             Cell q;
@@ -67,6 +84,7 @@ bool open() {
             }
             if (street >= 0) city::street_distance(street, q.x / 1024, q.z / 1024, nullptr, nullptr, &run);
             q.yaw = yaw; q.module = m; q.seed = w.seed ^ (uint32_t(r) * w.cols + uint32_t(c)) * 2654435u; q.wide = w.cell[0]; q.high = w.cell[1]; q.street = street; q.along = run;
+            q.custom = room_cell[gidx] != 0;
             (door ? st.door : shop ? st.shop : st.window).push_back(q);
         }
     }
@@ -74,10 +92,15 @@ bool open() {
     st.cross_there = false;
     for (size_t i = 0; i < nt; ++i) if (butter >= 0 && int(t[i].mesh) - int(file->first_prop) == butter) { st.cross = {t[i].p[0], t[i].p[1], t[i].p[2]}; st.cross_there = true; }
     const int lamp[4] = {city::prop("lamp_tall"), city::prop("lamp_double"), city::prop("lamp_old"), city::prop("lamp_quay")}, first = int(file->first_prop);
-    for (size_t i = 0; i < nt; ++i) for (int k = 0; k < 4; ++k) if (lamp[k] >= 0 && int(t[i].mesh) - first == lamp[k]) {
-        int a, b;
-        city::streets_at(t[i].p[0] / 1024, t[i].p[2] / 1024, a, b);
-        st.post.push_back({t[i].p[0], t[i].p[1], t[i].p[2], float(t[i].yaw) * (6.2831853f / 65536.f), k, a});
+    const int tree_p[4] = {city::prop("tree_a"), city::prop("tree_b"), city::prop("tree_c"), city::prop("tree_d")};
+    for (size_t i = 0; i < nt; ++i) {
+        const int mi = int(t[i].mesh) - first;
+        for (int k = 0; k < 4; ++k) if (lamp[k] >= 0 && mi == lamp[k]) {
+            int a, b;
+            city::streets_at(t[i].p[0] / 1024, t[i].p[2] / 1024, a, b);
+            st.post.push_back({t[i].p[0], t[i].p[1], t[i].p[2], float(t[i].yaw) * (6.2831853f / 65536.f), k, a});
+        }
+        for (int k = 0; k < 4; ++k) if (tree_p[k] >= 0 && mi == tree_p[k]) st.trees.push_back({t[i].p[0], t[i].p[2]});
     }
     std::stable_sort(st.shop.begin(), st.shop.end(), [](const Cell& a, const Cell& b) { return a.street != b.street ? a.street < b.street : a.along < b.along; });
     st.door.erase(std::remove_if(st.door.begin(), st.door.end(), [](const Cell& c) { return !on_street(c, 7); }), st.door.end());        // the back doors are nobody's business
@@ -125,7 +148,7 @@ float floor(float x, float z) {
     const float f = u - float(i), g = v - float(j);
     const auto at = [&](int a, int b) { return float(st.high[size_t(a) * side + b]); };
     const int k = kind(x, z);
-    const float y = (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g - (k >= 0 && (k & 8) ? 48.f : 0.f);
+    const float y = (st.hill.inside(x/512,z/512) ? st.hill.at(x,z) : (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g) - (k >= 0 && (k & 8) ? 48.f : 0.f);
     // The beach, the piers, the stairs and the bridges are slabs over the sea; a bridge over a street is not its floor.
     double o[3];
     city::origin(o);
@@ -135,7 +158,7 @@ float floor(float x, float z) {
     return y;
 }
 bool built(float x, float z) { const int k = kind(x, z); return k < 0 || (k & 16); }
-bool water(float x, float z) { const int k = kind(x, z); return k >= 0 && (k & 7) == 6 && floor(x, z) < city::kWater; }
+bool water(float x, float z) { const int k = kind(x, z); return k >= 0 && (k & 7) == 6 && floor(x, z) < tide::sea(x,z); }
 bool road(float x, float z) { const int k = kind(x, z); return k >= 0 && (k & 8); }
 kit::Mat face(float yaw) {
     kit::Mat m;
@@ -168,17 +191,41 @@ float length(const char* street) {
 std::vector<Rope> across(const char* street, float every, float high, float wide) {
     std::vector<Rope> out;
     const float l = length(street);
+    const float max_r = wide * .65f * 1024.f;
     for (float s = every * .5f; s < l; s += every) {
         float u, v, du, dv;
         if (!along(street, s, u, v, du, dv)) break;
-        float d[2] = {-1, -1};
+        if (u < 2.f || u > float(st.size) - 2.f || v < 2.f || v > float(st.size) - 2.f) continue;
+        const float ox = u * 1024.f, oz = v * 1024.f;
+        const float y = floor(ox, oz) + high;
+        // Ray-intersect perpendiculars against real FACD masonry walls tall enough to anchor at height y.
+        float hit[2] = {1e9f, 1e9f};
         for (int k = 0; k < 2; ++k) {
-            const float nx = k ? dv : -dv, nz = k ? -du : du;
-            for (float r = .5f; r < wide * .7f; r += .125f) if (built((u + nx * r) * 1024, (v + nz * r) * 1024)) { d[k] = r - .06f; break; }
+            const float rx = k ? dv : -dv, rz = k ? -du : du;
+            for (const WallSeg& w : st.wall) {
+                if (y < w.y0 - 60.f || y > w.y1 - 160.f) continue;
+                const float sx = w.x1 - w.x0, sz = w.z1 - w.z0;
+                const float det = rx * sz - rz * sx;
+                if (std::fabs(det) < 1e-3f) continue;
+                const float qx = w.x0 - ox, qz = w.z0 - oz;
+                const float t = (qx * sz - qz * sx) / det;
+                const float f = (qx * rz - qz * rx) / det;
+                if (t > 1200.f && t < max_r && t < hit[k] && f >= -.02f && f <= 1.02f) hit[k] = t;
+            }
         }
-        if (d[0] < 0 || d[1] < 0 || d[0] + d[1] > wide) continue;
-        const float y = floor(u * 1024, v * 1024) + high;
-        out.push_back({{(u - dv * d[0]) * 1024, y, (v + du * d[0]) * 1024}, {(u + dv * d[1]) * 1024, y, (v - du * d[1]) * 1024}});
+        if (hit[0] > max_r || hit[1] > max_r || hit[0] + hit[1] > wide * 1024.f) continue;
+        const float ax = ox - dv * (hit[0] - 25.f), az = oz + du * (hit[0] - 25.f);
+        const float bx = ox + dv * (hit[1] - 25.f), bz = oz - du * (hit[1] - 25.f);
+        // Skip crossings where a street tree crown sits right on the banner/rope span.
+        bool hits_tree = false;
+        const float abx = bx - ax, abz = bz - az, ab2 = abx * abx + abz * abz;
+        if (ab2 > 1.f) for (const auto& tr : st.trees) {
+            const float f = (std::min)(1.f, (std::max)(0.f, ((tr.first - ax) * abx + (tr.second - az) * abz) / ab2));
+            const float dx = ax + abx * f - tr.first, dz = az + abz * f - tr.second;
+            if (dx * dx + dz * dz < 880.f * 880.f) { hits_tree = true; break; }
+        }
+        if (hits_tree) continue;
+        out.push_back({{ax, y, az}, {bx, y, bz}});
     }
     return out;
 }

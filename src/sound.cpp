@@ -1,8 +1,11 @@
 // Acoustic spaces and a small additional mixer on the host's waveOut stream.
 // Game -> audio is a bounded SPSC queue. Banks stay alive until the audio thread acknowledges the next one.
+#include "lamp.h"
 #include "common.h"
+#include "hook.h"
 #include "game_tr1.h"
 #include "sound.h"
+#include "dagger_door.h" // DAGGER door
 #include "mem_note.h"
 #include "sound_mix.h"
 #include "storyboard.h"
@@ -11,6 +14,7 @@
 #include "home_stability.h"
 #include "dialogue_pose.h"
 #include "film_sound.h"
+#include "sea_voice.h"
 #include "speech.h"
 #include "city_game.h"
 #include "machine_hooks.h"
@@ -122,9 +126,15 @@ MMRESULT WINAPI write_hook(HWAVEOUT device, LPWAVEHDR header, UINT size) {
                     g_enabled.load()?g_beds:0.f);
             // The street first, then the machines: whoever shuts the door of a telephone box shuts out all that is in the buffer by then.
             city::mix(reinterpret_cast<int16_t*>(header->lpData), header->dwBufferLength / 4, state.active);
+            if (g_enabled.load()) seavoice::render(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));
+            else seavoice::render(nullptr, 0); // JOY voice: release the whale if sound was switched off during the show
+            if (lamp::link().audio && g_enabled.load()) lamp::link().audio(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));
+            if (hook::link().audio && g_enabled.load()) hook::link().audio(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));
             if (const auto f = machines::hooks().sound.load()) f(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));
             filmsound::render(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));      // while a film runs it is all one hears, but for what is said
+            if (state.active && g_enabled.load()) door::mix(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4)); // DAGGER door
             speech::render(reinterpret_cast<int16_t*>(header->lpData), int(header->dwBufferLength / 4));
+            city::gun_mix(reinterpret_cast<int16_t*>(header->lpData),header->dwBufferLength/4,state.active); // BANG
             city::taped(reinterpret_cast<const int16_t*>(header->lpData), header->dwBufferLength / 4);
         } else g_mixer.silence(state.bank); // still acknowledge banks so acoustics can reload without supported audio
         g_audio_bank.store(g_mixer.bank(), std::memory_order_release);
@@ -195,6 +205,7 @@ void listener() {
     g_state.forward_x = target[0] / 1024.0f - g_state.eye.x;
     g_state.forward_z = target[2] / 1024.0f - g_state.eye.z;
 }
+int gun_amount=0; // BANG
 void reverb_hook(int amount) {
     auto* host = at<uint8_t*>(g_base, tr1::RVA_IFACE_PTR);
     if (!host) return;
@@ -213,6 +224,7 @@ void reverb_hook(int amount) {
         g_type = type;
         log("sound: reverb type %d amount %d (camera room %d)", type, amount, at<int16_t>(g_base, tr1::RVA_CAMERA_ROOM));
     }
+    gun_amount=amount; // BANG
     if (auto fn = at<ReverbFn>(host, 0x288)) fn(amount);
 }
 bool hook_reverb() {
@@ -268,11 +280,12 @@ std::string utf8(const std::wstring& s) {
 bool read_file(const std::wstring& path, std::vector<uint8_t>& bytes, size_t maximum) {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
-    LARGE_INTEGER size; bool ok = GetFileSizeEx(f, &size) && size.QuadPart >= 0 && static_cast<uint64_t>(size.QuadPart) <= maximum;
+    LARGE_INTEGER size{}; bool ok = GetFileSizeEx(f, &size) && size.QuadPart >= 0 && static_cast<uint64_t>(size.QuadPart) <= maximum;
     if (ok) {
         bytes.resize(static_cast<size_t>(size.QuadPart)); DWORD read = 0;
         ok = ReadFile(f, bytes.data(), static_cast<DWORD>(bytes.size()), &read, nullptr) && read == bytes.size();
     }
+    if (!ok) log("sound: %ls refused (%lld bytes, limit %zu bytes)", path.c_str(), size.QuadPart, maximum); // JOY net
     CloseHandle(f); return ok;
 }
 DWORD WINAPI load_worker(void* arg) {
@@ -555,16 +568,26 @@ bool init() {
 }
 
 namespace sound {
+// BANG. Use the active space or the engine's own room amount.
+float gun_decay() {
+    if (!g_state.active || g_state.outside) return 0;
+    if (g_bank && size_t(g_state.space)<g_bank->spaces.size()) {
+        const auto& r=g_bank->spaces[g_state.space];
+        constexpr float seconds[]={0,.48f,.67f,.87f,1.33f,1.95f,3.55f};
+        return seconds[limit(r.type,0,6)]*(.8f+.1f*r.amount);
+    }
+    return g_level==1?3.4f:.72f+.63f*limit(gun_amount,0,4);
+}
 bool outdoors() { return !g_dead && g_session && g_lara_outside; }
 bool open_air() { return g_dead || !g_session || !g_state.active || g_state.outside; }
 bool drowned() { return !g_dead && g_session && g_state.active && g_state.water; }
 float speaking() { return g_dead || !g_session || !g_state.active ? 0.f : g_state.speech; }
 // Publish a line and its optional music together. Followers are single takes with their own bus.
 // Their controls have the same start and stop commands, but never drive subtitle timing.
-static void command(size_t index, int variant, bool playing) {
+static void command(size_t index, int variant, bool playing, float gain = 1) {
     const Entry& lead = g_bank->entries[index];
     const uint32_t serial = ++g_serial;
-    g_state.controls[index] = {serial, variant, playing};
+    g_state.controls[index] = {serial, variant, playing, gain};
     for (size_t i = 0; i < g_bank->entries.size(); ++i) {
         const Entry& part = g_bank->entries[i];
         if (part.level != lead.level || part.follow != lead.id || part.clips.empty()) continue;
@@ -572,7 +595,7 @@ static void command(size_t index, int variant, bool playing) {
     }
     publish();
 }
-bool play(const char* id) {
+bool play(const char* id, float gain) {
     if (!id || !g_bank || !g_session || !g_state.active || !g_enabled.load() || !g_audio_hook) return false;
     for (size_t i = 0; i < g_bank->entries.size(); ++i) {
         const Entry& e = g_bank->entries[i];
@@ -581,7 +604,7 @@ bool play(const char* id) {
         int variant = 0; const int n = static_cast<int>(e.clips.size());
         if (n > 1) { variant = static_cast<int>(g_random % (n - 1)); if (variant >= g_last_variant[i]) ++variant; if (g_last_variant[i] < 0) variant = static_cast<int>(g_random % n); }
         g_last_variant[i] = variant;
-        command(i, variant, true);
+        command(i, variant, true, gain);
         return true;
     }
     log("sound: quest:0: cannot play '%s' in level %d (missing sound or WAV)", id, g_level);

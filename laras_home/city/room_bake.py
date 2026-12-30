@@ -377,7 +377,7 @@ class Bake:
     pass
 
 
-def bake(pieces, copies, things, lamps, box, pictures, side=512, texel=.045, rays=192, say=print, rounds=3, high=False):
+def bake(pieces, copies, things, lamps, box, pictures, side=512, texel=.045, rays=192, say=print, rounds=3, high=False, closed=False):
     """pieces: RoomKit.pieces() of the groups that count, copies: (name, R, o, tint, seed), things: name -> [(tag, p, n, tri)].
     box: (lo, hi) of the room's air. pictures: average colour of a picture."""
     out = Bake()
@@ -486,10 +486,19 @@ def bake(pieces, copies, things, lamps, box, pictures, side=512, texel=.045, ray
     dot, chart_of = np.concatenate(dot), np.concatenate(chart_of)
     nf, ng = len(fP), len(gP)
     L = np.array([(*q.p, *q.c, q.r, *(q.aim or (0, -1, 0)), q.lo, q.hi) for q in lamps], float).reshape(-1, 12)
-    first = _direct(A, N, L, 12, *world, bx, link).astype(np.float64)
+    # Underground the second exposure has only the unswitched lights.
+    permanent = [i for i, q in enumerate(lamps) if not getattr(q, 'group', 0)]
+    samples = 3 if closed and side <= 256 else 12
+    first = _direct(A, N, L, samples, *world, bx, link).astype(np.float64)
     result = []
     for sky in (False, True):
         now = first.copy() if not sky else np.zeros_like(first)
+        if closed and sky:
+            if len(permanent) == len(lamps):
+                result.append(result[0])
+                continue
+            now = _direct(A, N, L[permanent], samples, *world, bx, link).astype(np.float64)
+            sky = False
         base_ = now.copy()
         soft = None
         for step in range(rounds):
@@ -532,16 +541,21 @@ def bake(pieces, copies, things, lamps, box, pictures, side=512, texel=.045, ray
     out.cube = []
     for sky in (0, 1):
         flat = flats[sky].astype(np.float32) if nf else np.zeros((1, 3), np.float32)
-        got = _look(np.tile(eye, (len(D), 1)), D, *world, NT, bx, link, rho, glow, on, inst, layers[sky], flat, 0 if not sky else 2 if high else 1)
-        if not sky:                                         # and the lamps themselves
+        got = _look(np.tile(eye, (len(D), 1)), D, *world, NT, bx, link, rho, glow, on, inst, layers[sky], flat, 0 if closed or not sky else 2 if high else 1)
+        if not sky or closed:                               # and the lamps themselves
             for q in lamps:
+                if (sky and getattr(q, 'group', 0)) or (closed and q.name == 'neck'):
+                    continue
                 v = np.asarray(q.p)-eye
                 far = np.linalg.norm(v)
+                if far < 1e-8:                              # in the middle of a bulb every way leads to it
+                    got = got+np.asarray(q.c, np.float32)*min(6., .25/max(q.r, .06)**2)
+                    continue
                 c = D@(v/far)
                 wide = max(math.atan2(max(q.r, .06), far), .045)
                 k = np.clip((c-math.cos(wide*1.6))/(math.cos(wide*.6)-math.cos(wide*1.6)), 0, 1)
                 got = got+(k[:, None]*np.asarray(q.c)*min(6., .25/max(q.r, .06)**2)).astype(np.float32)
-        out.cube.append(np.minimum(got, 24.).reshape(6, size, size, 3))
+        out.cube.append(np.minimum(got*(.37 if closed else 1.), 24.).reshape(6, size, size, 3))
     out.spread = [float(q.mean()) for q in layers]
     return out
 

@@ -35,7 +35,7 @@ open | Good morning. If you have just got in, good night. Prudence Amery, with t
 open | This is for bakers, milkmen, the night shift, and one gentleman on Weir Lane who cannot sleep. || 빵 굽는 분, 우유 배달하는 분, 야근 마친 분, 그리고 위어 레인에서 잠 못 드시는 한 분께 드리는 방송입니다. || intimate roll call
 talk | They have asked me why we read the ships to people who have no ship. I think it is nice to know where the weather goes when it leaves us. || 배도 없는 사람들한테 왜 배 날씨를 읽어 주느냐고들 하십니다. 우리한테서 떠난 날씨가 어디로 가는지 알아 두면 좋잖아요. || wondering, slow
 talk | A letter from a lighthouse. It is empty now, the light works by itself, but the postman still goes. || 등대에서 편지가 왔습니다. 이제 사람 없이 저 혼자 켜지는 등대지만, 집배원은 여전히 들른다고 하네요. || a little sad, lets it end
-talk | The bakers on Mason Street say the first loaves are out. I can confirm that. The window is open. || 메이슨 스트리트 빵집에서 첫 빵이 나왔답니다. 제가 보증합니다. 창문을 열어 뒀거든요. || matter of fact, comforted by bread
+talk | The bakers on North Road say the first loaves are out. I can confirm that. The window is open. || 노스 로드 빵집에서 첫 빵이 나왔답니다. 제가 보증합니다. 창문을 열어 뒀거든요. || matter of fact, comforted by bread
 talk | If you are fishing from the mole, please wave at the pilot boat. They wave first, and nobody waves back, and they mind. || 방파제에서 낚시하시는 분들은 도선선에 손 좀 흔들어 주세요. 그쪽에서 먼저 흔드는데 아무도 안 받아 준다고 서운해합니다. || quiet reproach to nobody
 talk | The first bus is on Dock Road. I know because he sounds his horn for his mother. || 첫차가 독 로드를 지납니다. 기사님이 어머니 댁 앞에서 꼭 한 번 울리시거든요. || tender about a mother and son
 sign | That's the ships. Now you know as much as they do. || 배 소식이었습니다. 이제 선장님들만큼 아시는 겁니다. || closing a book
@@ -64,7 +64,7 @@ sign | That's that one. There are ten more. || 한 곡 끝났습니다. 열 곡 
 sign | Lunch box. Keys. Other keys. Off you go. || 도시락, 열쇠, 그 다른 열쇠. 다녀오세요. || rattling off a check list
 sign | If you can hear this you haven't left yet, and you should have. || 이 말이 들리시면 아직 안 나가신 거고, 진작 나가셨어야 합니다. || amused scolding
 
-show morning | week | 9-12 | lark | The Morning After, with Toby Lark || 토비 라크의 아침 다음
+show morning | week | 9-12 | lark | The Morning After, with Toby Lark || 토비 라크의 출근 후 아침
 open | Radio Kingsmere. Toby Lark. That was a record, and so is this. || 라디오 킹스미어, 토비 라크입니다. 방금 것은 음반이었고, 다음 것도 음반입니다. || quick, pleased with himself
 open | They've all gone. It's you, me and the washing-up. Toby Lark. || 다들 나갔습니다. 저하고, 듣고 계신 분하고, 설거지만 남았네요. 토비 라크입니다. || settling in with a friend
 open | You're listening to Radio Kingsmere. If you're not, the shop next door is. || 라디오 킹스미어를 듣고 계십니다. 아니라면, 옆 가게가 듣고 있습니다. || cheeky
@@ -80,7 +80,7 @@ talk | The question today: what's in the drawer? You know the drawer. || 오늘�
 + That is the correct answer. It's always the correct answer. || 정답입니다. 늘 그게 정답이에요. || awarding a prize
 talk | The question today: do you wave to trains? || 오늘의 질문, 기차에 손 흔드십니까? || posing a riddle
 + oldman: I drove one. I waved back for thirty-one years. My arm's never been the same. || oldman: 내가 기관사였소. 삼십일 년을 받아 줬지. 팔이 예전 같지 않아요. || retired engine driver, moved by his own memory
-talk | Lost, on the number 14: one umbrella, black. Found, on the number 14: sixty umbrellas, black. Good luck. || 14번 버스에서 우산을 잃어버리셨답니다. 검은색. 14번 버스에서 주운 우산은 예순 개. 전부 검은색. 행운을 빕니다. || numbers, relishing them
+talk | Lost, on the number 4: one umbrella, black. Found, on the number 4: sixty umbrellas, black. Good luck. || 4번 버스에서 우산을 잃어버리셨답니다. 검은색. 4번 버스에서 주운 우산은 예순 개. 전부 검은색. 행운을 빕니다. || numbers, relishing them
 talk | A listener asks whether I am in a room or a cupboard. It has a shelf. I'll say no more. || 방에서 방송하느냐 벽장에서 하느냐고 물으셨는데요. 선반이 있다는 말씀만 드리겠습니다. || evasive, comic
 talk 02-11..02-11 | The pancake race is off at noon. Last year's winner is out with a wrist. The pancake is fine. || 팬케이크 경주가 정오에 출발합니다. 작년 우승자는 손목 때문에 빠집니다. 팬케이크는 괜찮고요. || mock sports news
 talk 06-09..06-20 | It's exams. If you pass the school, walk on your toes. If you're driving, drive on yours. || 시험 기간입니다. 학교 앞에선 발끝으로 걸으세요. 운전 중이시면 발끝으로 밟으시고요. || whispering for the exam
@@ -94,7 +94,7 @@ open | Radio Kingsmere at noon. Ines Holt. Here is what happened, with the dull 
 open | Twelve o'clock by the Minster, and four minutes past by the Harbour Clock. Ines Holt. || 대성당 시계로 열두 시, 항구 시계로는 열두 시 사 분입니다. 이네스 홀트입니다. || exact, deadpan
 open | The Dinner Hour. If you are eating at your desk, I can hear you. || 점심시간입니다. 책상에서 드시는 분, 소리 다 들립니다. || dry, faintly severe
 talk | The council met for three hours last night and agreed on Thursday. || 어젯밤 시의회가 세 시간을 회의하고, 다음 회의가 목요일이라는 데 합의했습니다. || deadpan
-talk | The bench on Hill Street has been painted. Eleven people can tell you what colour. || 힐 스트리트 벤치에 칠을 새로 했습니다. 무슨 색인지는 열한 분이 온몸으로 알고 계십니다. || deadpan, precise
+talk | The bench on Tanners Hill has been painted. Eleven people can tell you what colour. || 태너스 힐 벤치에 칠을 새로 했습니다. 무슨 색인지는 열한 분이 온몸으로 알고 계십니다. || deadpan, precise
 talk | The Lost Property Office asks me to say that it is not a museum. The museum asks me to say the same. || 분실물 보관소에서 자기들은 박물관이 아니라고 전해 달랍니다. 박물관에서도 똑같이 전해 달라네요. || weary of both institutions
 talk | The town clerk has denied that there is a third drawer. It has been photographed. || 시청 서기는 세 번째 서랍이 있다는 말을 부인했습니다. 사진도 있는데요. || deadpan, a revelation
 talk | The seats at the Regent are from nineteen thirty-six. So, I'm told, are some of the sandwiches. || 리젠트 극장 좌석은 1936년산입니다. 샌드위치도 일부는 그렇다고 합니다. || dry on both counts
@@ -135,10 +135,10 @@ open | Home Time. Everybody who went in along the Ringway this morning would lik
 open | Toby Lark. You've done it. Whatever it was. || 토비 라크입니다. 해내셨습니다. 뭐였는지는 몰라도요. || congratulating
 open fri | It's Friday, it's Home Time, and I can hear the pubs from here. || 금요일, 집에 가는 길입니다. 여기까지 술집 소리가 들리네요. || rising, Friday in it
 talk | Whoever is behind the blue van on Dock Road: he's lost. He's rung us. Let him turn round. || 독 로드에서 파란 승합차 뒤에 계신 분, 앞차가 길을 잃었답니다. 전화가 왔어요. 돌아 나오게 좀 봐주세요. || kind to a lost driver
-talk | A listener on the number 9 says she can see this studio from the top deck, and could I please sit up. || 9번 버스 이층에서 저희 방송실이 보인답니다. 똑바로 좀 앉으라고 하시네요. || sitting up quickly
+talk | A listener on the number 11 says she can see this studio from the top deck, and could I please sit up. || 11번 버스 이층에서 저희 방송실이 보인답니다. 똑바로 좀 앉으라고 하시네요. || sitting up quickly
 talk | What's for tea? Ring in. Nobody? You don't know either. || 오늘 저녁은 뭔가요? 전화 주세요. 없으세요? 다들 모르시는군요. || alone in a studio
 talk | If you have five channels tonight, somebody has been to see you. || 오늘 채널이 다섯 개 나오신다면, 누가 다녀간 겁니다. || insinuating, pleased
-talk | The traffic lights on Station Street are thinking it over. || 스테이션 스트리트 신호등이 지금 생각에 잠겨 있습니다. || philosophical about traffic lights
+talk | The traffic lights on Station Parade are thinking it over. || 스테이션 퍼레이드 신호등이 지금 생각에 잠겨 있습니다. || philosophical about traffic lights
 talk | Somebody has left a birthday cake on the roof of a red car. I don't know which red car. Drive gently. || 어느 빨간 차 지붕에 생일 케이크를 올려 두셨답니다. 어느 차인지는 모릅니다. 살살 모세요. || alarmed, tender about a cake
 sign | Lights on, both of them. Mind the bicycles, they're somebody. || 전조등 켜세요, 둘 다요. 자전거 조심하시고요. 다 누군가입니다. || fatherly
 sign | You're nearly there. If you're not, you've got us. || 거의 다 오셨습니다. 아니라면, 저희가 있습니다. || company for the road
@@ -193,7 +193,7 @@ show weekend | sat | 6-9 | marjorie | Toast, at the Weekend || 주말의 토스�
 open | It's Saturday. You needn't be up. But since you are. Marjorie Keel. || 토요일입니다. 일어나실 필요 없어요. 하지만 일어나셨으니까. 마저리 킬입니다. || lazy, happy
 open | Radio Kingsmere, Saturday. The market's putting up its poles. If you heard a clang, that was Barry. || 라디오 킹스미어, 토요일입니다. 시장에서 천막 기둥을 세우고 있네요. 쨍그랑 소리가 났다면, 배리 씨입니다. || Saturday, amused by the noise
 talk | What's good on the market this morning. The strawberries are honest. The melons are a gamble. || 오늘 시장에서 뭐가 좋으냐. 딸기는 정직합니다. 멜론은 도박이고요. || frank market report
-talk | Jumble at the Oddfellows from ten. There's a lamp shaped like a goose. I want it. Please leave it. || 열 시부터 오드펠로스에서 바자회가 있습니다. 거위 모양 스탠드가 하나 나온대요. 제가 살 겁니다. 두고 가 주세요. || possessive about a goose lamp
+talk | Jumble at the Mariners' Guild from ten. There's a lamp shaped like a goose. I want it. Please leave it. || 열 시부터 선원 회관에서 바자회가 있습니다. 거위 모양 스탠드가 하나 나온대요. 제가 살 겁니다. 두고 가 주세요. || possessive about a goose lamp
 talk | A gentleman has lost a ferret near the castle. It answers to Susan, and to cheese. || 성 근처에서 족제비를 잃어버리신 분이 계십니다. 수전이라고 부르면 옵니다. 치즈라고 불러도 오고요. || reading a notice with growing disbelief
 sign | That's you up. I'm going back to bed. || 다 깨우셨으니, 저는 다시 자러 갑니다. || yawning, going
 
@@ -284,8 +284,8 @@ talk 05-05..05-05 | The maypole is up in the market place, and so, I am sorry to
 talk 05-26..05-26 | Two o'clock at the bridge: a thousand rubber ducks, one river. My money's on the river. || 두 시, 다리 앞입니다. 고무 오리 천 마리에 강 하나. 저는 강에 걸겠습니다. || betting, amused
 talk 08-25..08-25 | Sandcastles today, whatever the weather. It's whatever. || 날씨에 상관없이 모래성 대회를 합니다. 상관없는 날씨네요. || shrugging
 talk 12-24..12-24 | It is Christmas Eve, and the wind is moving things about. If you hear hooves on the roof, it is a dustbin. || 크리스마스이브입니다. 바람이 이것저것 옮기고 있어요. 지붕에서 발굽 소리가 나면, 쓰레기통입니다. || excited children's hour, straight face
-talk 12-25..12-25 | A merry Christmas. I am here because I drew the short cracker. || 메리 크리스마스. 사탕 뽑기에서 져서 제가 나왔습니다. || generous loser
-talk 12-26..12-26 | They are going into the sea off the pier at eleven. The sea has been told. || 열한 시에 부두에서 바다에 뛰어드는 행사가 있습니다. 바다에는 미리 말해 뒀습니다. || shivering for them
+talk 12-25..12-25 | A merry Christmas. I am here because I drew the short cracker. || 메리 크리스마스. 크리스마스 크래커 뽑기에서 져서 제가 나왔습니다. || generous loser
+talk 12-26..12-26 | They are going into the sea off the pier at eleven. The sea has been told. || 열한 시에 잔교에서 바다에 뛰어드는 행사가 있습니다. 바다에는 미리 말해 뒀습니다. || shivering for them
 talk 12-01..12-24 | Fenwicke's ask me to say that Father Christmas is on the third floor, and that the queue is on the first. || 펜위크 백화점에서 알려 드립니다. 산타클로스는 삼층에 계시고, 줄은 일층부터입니다. || passing on a message in earnest
 sky dry | No rain where I am. I'm in a cupboard, but there's a window in it. || 제가 있는 곳엔 비가 안 옵니다. 벽장 안이지만 창문은 있어요. || honest
 sky dry | It will stay dry. Bring the washing in anyway. It's not about the washing. || 비는 안 옵니다. 그래도 빨래는 걷으세요. 빨래 문제가 아니니까요. || sensible, a little cross
@@ -299,7 +299,7 @@ sky fog | Fog. If you can see this side of the bridge, you're on it. || 안개�
 sky fog | There's a town in this somewhere. We've sent a man to look. || 이 안개 속 어딘가에 도시가 있습니다. 한 사람을 보내 찾는 중입니다. || calm about a missing town
 sky gale | It's blowing. If your bin's on its way to the sea, it's not alone. || 바람이 붑니다. 쓰레기통이 바다로 가고 있다면, 혼자는 아닙니다. || comforting
 sky gale | Hold on to your hat. I'm holding the aerial. || 모자 꼭 잡으세요. 저는 안테나를 잡고 있습니다. || holding on
-sky hot | Hot. The tar's gone soft on Castle Hill and somebody's lost a shoe to it. || 덥습니다. 캐슬 힐 아스팔트가 녹아서 신발 한 짝이 붙었답니다. || hot, amused
+sky hot | Hot. The tar's gone soft on Tanners Hill and somebody's lost a shoe to it. || 덥습니다. 태너스 힐 아스팔트가 녹아서 신발 한 짝이 붙었답니다. || hot, amused
 sky hot | It'll be hot until it isn't, and then you'll complain about that. || 더위가 가실 때까지 덥겠습니다. 그다음엔 그걸로 또 불평하시겠죠. || prophetic
 sky cold | Frost. It's drawn a fern on my window. It's better than anything I've got on the wall. || 서리가 내렸습니다. 제 창에 고사리를 그려 놨네요. 벽에 걸린 그림보다 낫습니다. || admiring the frost
 sky cold | Cold, and it means it. || 춥습니다. 진심으로 춥습니다. || flat
@@ -334,12 +334,12 @@ wish before 4 | She's picked the slow one. She didn't say why, and I didn't ask.
 wish before 5 | The very slow one. Go and put the kettle on, there's time. || 아주 느린 곡입니다. 물 올리고 오세요. 시간 충분합니다. || comfortable
 wish after | That was chosen by hand. You can tell. || 직접 손으로 고르신 곡이었습니다. 티가 나죠. || satisfied
 wish after | She put it back in the right sleeve. I'd like that noted. || 음반을 제 껍데기에 도로 넣고 가셨습니다. 이건 기록해 둬야 합니다. || impressed
-wish after | If you want one too, the door's on Union Street, and mind the step. || 신청하실 분은 직접 오세요. 문 앞 계단 조심하시고요. || inviting
+wish after | If you want one too, the door's on Station Parade, and mind the step. || 신청하실 분은 스테이션 퍼레이드 문으로 직접 오세요. 문 앞 계단 조심하시고요. || inviting
 ad | fruity: Hobb's Hardware. You came in for a screw. You'll leave with a bucket. Hobb's. || fruity: 홉스 철물점. 나사 하나 사러 왔다가 양동이를 들고 나가는 곳. 홉스. || hearty ironmonger, rolling voice
-ad | bright: Pennington Bakers! Out of the oven at six, out of the shop by ten! After that it's buns! || bright: 페닝턴 빵집! 여섯 시에 굽고 열 시면 동납니다! 그다음은 단팥빵뿐! || breathless excitement
+ad | bright: Pennington Bakers! Out of the oven at six, out of the shop by ten! After that it's buns! || bright: 페닝턴 빵집! 여섯 시에 굽고 열 시면 동납니다! 그다음은 번뿐! || breathless excitement
 ad | sober: Harcourt and Sons. We make very little noise about it. || sober: 하코트 앤드 선스. 저희는 떠들지 않습니다. || undertaker's discretion
 ad | oldman: Trimble and Company, tailors. My father measured your father. He's gone up a size. || oldman: 트림블 양복점. 아버지 치수는 저희 아버지가 쟀습니다. 한 치수 느셨더군요. || dignified old tailor, a little hurt
-ad | bright: Star of Bengal, Quay Street! Mild, medium, hot, and the one we ask you to sign for! || bright: 스타 오브 벵골, 키 스트리트! 순한 맛, 보통, 매운맛, 그리고 서명하고 드시는 맛! || exotic excitement, ends in a warning
+ad | bright: Star of Bengal, High Street! Mild, medium, hot, and the one we ask you to sign for! || bright: 스타 오브 벵골, 하이 스트리트! 순한 맛, 보통, 매운맛, 그리고 서명하고 드시는 맛! || exotic excitement, ends in a warning
 ad | fruity: The Three Herons. Four herons, actually. One's behind the bar. || fruity: 술집 세 마리 왜가리. 사실은 네 마리입니다. 한 마리는 바 안에 있어요. || mock grand, confiding
 ad | woman: Nell's Cafe. It's a cafe. You've been. || woman: 넬스 카페. 카페예요. 와 보셨잖아요. || bored owner
 ad | sober: Kingsmere Savings Bank. Your money is safe with us. We can't get at it either. || sober: 킹스미어 저축은행. 고객님의 돈은 안전합니다. 저희도 못 꺼냅니다. || solid, then honest
@@ -354,7 +354,7 @@ ad | bright: Amber Dry Cleaners! Gravy! Ink! Wedding! Out by Thursday! || bright
 ad | oldman: Quayside Chandlery. Rope. || oldman: 키사이드 선구점. 밧줄. || one word, complete
 ad | woman: Wren Florist. Say it with flowers. Then say it as well, love, they can't tell from the flowers. || woman: 렌 꽃집. 꽃으로 말하세요. 그리고 말로도 하세요. 꽃만 보고는 몰라요. || warm, then practical
 ad | fruity: Papworth Pianos. We deliver. We have a man on the stairs now. || fruity: 팹워스 피아노. 배달해 드립니다. 지금도 한 명이 계단에 있습니다. || plummy, a struggle on the stairs behind him
-ad | sober: Haddon Opticians. If the bus says fourteen and you got on the nine, come and see us. Come and try to see us. || sober: 해든 안경점. 14번인 줄 알고 9번을 타셨다면, 보러 오세요. 보일 때 오세요. || clinical, patient
+ad | sober: Haddon Opticians. If the bus says four and you got on the eleven, come and see us. Come and try to see us. || sober: 해든 안경점. 4번인 줄 알고 11번을 타셨다면, 보러 오세요. 보일 때 오세요. || clinical, patient
 ad | bright: Tolliver's Toys! It lights up! It goes round! You can't turn it off! || bright: 톨리버 장난감! 불이 켜집니다! 빙글빙글 돕니다! 안 꺼집니다! || delighted, then panicking
 ad | oldwoman: Minster Tea Rooms. The scones are where you left them. || oldwoman: 민스터 찻집. 스콘은 지난번 그 자리에 있습니다. || sweet and disapproving
 ad | man: Golden Fry. Fish. Chips. Paper. Any order you like. || man: 골든 프라이. 생선, 감자, 종이. 순서는 마음대로. || bored fryer
@@ -362,9 +362,9 @@ ad | fruity: Mapstone Maps. You are here. || fruity: 맵스톤 지도. 현재 �
 ad | sober: Cobbler's Last. We'll save your sole. I'm not proud of it. || sober: 코블러스 라스트 구둣방. 밑창 인생 살려 드립니다. 저도 부끄럽습니다. || ashamed of the joke
 ad | bright: Fernley Dairy! On your step by six! Mind the step! || bright: 펀리 우유! 여섯 시면 문 앞에! 문 앞 조심! || milk bright
 ad | woman: Nightingale Knits. Ninety-one greens. One of them is yours. || woman: 나이팅게일 털실. 초록만 아흔한 가지. 그중 하나는 찾으시던 색이에요. || whispering about wool
-ad | man: Victory Video. Two films for a pound. Be kind to the next one: wind it back. || man: 빅토리 비디오. 두 편에 1파운드. 다음 분을 위해, 되감아 주세요. || friendly rule of the shop
-ad | sober: Northfield Co-op. It belongs to you. Please put it back where you found it. || sober: 노스필드 생협. 여러분 것입니다. 보신 물건은 제자리에 놓아 주세요. || co operative earnestness
-ad | oldman: Tarn Ales. Brewed in Kingsmere since 1841 by people who had nothing else on. || oldman: 탄 에일. 1841년부터 킹스미어에서, 달리 할 일이 없던 사람들이 빚었습니다. || proud of an idle family
+ad | man: Victory Video. Three nights from a pound. Be kind to the next one: wind it back. || man: 빅토리 비디오. 사흘 대여, 1파운드부터. 다음 분을 위해, 되감아 주세요. || friendly rule of the shop
+ad | sober: Northfield Stores. It belongs to you. Please put it back where you found it. || sober: 노스필드 상점. 여러분 것입니다. 보신 물건은 제자리에 놓아 주세요. || co operative earnestness
+ad | oldman: Tarn Ales. Brewed in Kingsmere since 1861 by people who had nothing else on. || oldman: 탄 에일. 1861년부터 킹스미어에서, 달리 할 일이 없던 사람들이 빚었습니다. || proud of an idle family
 ad 01-02..01-31 | bright: The Fenwicke's sale! It's all got to go! Some of it's been here since the last one! || bright: 펜위크 백화점 세일! 전부 나가야 합니다! 지난번 세일부터 계시던 물건도 있어요! || sale fever
 ad 02-07..02-13 | woman: Wren Florist. The fourteenth is a Friday. We're telling you now. || woman: 렌 꽃집. 14일은 금요일입니다. 미리 말씀드렸어요. || practical, looking at the husbands
 ad 07-24..09-06 | sober: Trimble and Company. Blazers, with room to grow. They all say they won't. || sober: 트림블 양복점. 자라도 입는 교복 재킷. 다들 안 자란다고 하시죠. || dignified, knows boys
@@ -379,7 +379,7 @@ ad 12-10..12-24 | oldman: Whitlock the butcher. Your bird is here. It's got your
 area | The Mole || 방파제 앞
 area | Long Sands || 롱샌즈
 area | Gannet Bank || 개닛 뱅크
-area | The Elbows || 디 엘보스
+area | The Elbows || 엘보스 해역
 area | Outer Mere || 먼 미어
 area | Cape Nought || 케이프 노트
 blow 0 | hardly anything || 바람 거의 없음 || reading the forecast, level and slow

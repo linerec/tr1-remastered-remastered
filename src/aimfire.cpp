@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "city_gunplay.h" // GUNS
 #include "common.h"
 #include "engine.h"
 
@@ -179,6 +180,7 @@ void pick_target(const int16_t* winfo, const double o[3], const double d[3]) {
     }
 }
 
+void lock_arms(const int16_t*, double, double, double);
 // Target angles and arm locks toward the crosshair aim point.
 void aim_at_crosshair(const int16_t* winfo, const double o[3], const double d[3]) {
     uint8_t* lara = tr1::lara_item();
@@ -213,6 +215,12 @@ void aim_at_crosshair(const int16_t* winfo, const double o[3], const double d[3]
         if (t < g_conv_min) t = g_conv_min;
         ax = o[0] + d[0] * t; ay = o[1] + d[1] * t; az = o[2] + d[2] * t;
     }
+    lock_arms(winfo, ax, ay, az);
+}
+void lock_arms(const int16_t* winfo, double ax, double ay, double az) { // GUNS
+    auto* lara=tr1::lara_item();
+    auto* info=tr1::lara_info();
+    const auto gun=gun_point(lara);
     int16_t ang[2] = {0, 0};
     reinterpret_cast<AnglesFn>(g_base + tr1::RVA_VECTOR_ANGLES)(static_cast<int>(ax - gun.x), static_cast<int>(ay - gun.y),
                                                                static_cast<int>(az - gun.z), ang);
@@ -230,8 +238,14 @@ void aim_at_crosshair(const int16_t* winfo, const double o[3], const double d[3]
 
 bool modern(int16_t* winfo) {
     double o[3], d[3];
-    if (!ray(o, d)) return false;
     __try {
+        float p[3]; // GUNS: the town's people have no engine ITEM
+        if (fight::aim(p)) {
+            *reinterpret_cast<uint8_t**>(tr1::lara_info()+tr1::INFO_TARGET)=nullptr;
+            lock_arms(winfo,p[0],p[1],p[2]);
+            return true;
+        }
+        if (!ray(o,d)) return false;
         pick_target(winfo, o, d);
         aim_at_crosshair(winfo, o, d);
         g_ran = true;
@@ -270,7 +284,6 @@ void aimfire_post() {
 
 bool aimfire_init() {
     g_cfg = cfg_int(L"aimmode", L"enabled", 1) != 0 && cfg_int(L"aimmode", L"modern_aim", 1) != 0;
-    if (!g_cfg) return false;
     const double assist = deg(L"assist", L"4", 0.0, 20.0);
     const double fade = deg(L"assist_fade", L"8", assist, 30.0);
     double cone = deg(L"pick_cone", L"10", 1.0, 45.0);

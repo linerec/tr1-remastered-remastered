@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>라라의 집 둘러보기</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="look.css">
+</head>
+<body class="loading">
+<canvas id="view" tabindex="0" aria-label="3차원 화면"></canvas>
+<div id="start" role="status"><div class="plate big"><b id="name">라라의 집</b><span id="load">자료를 읽습니다</span><i id="bar"><u></u></i></div></div>
+<header>
+  <button id="sign" class="plate" aria-expanded="false" aria-controls="places"><b id="where"></b><em id="spot"></em></button>
+</header>
+<section id="places" class="sheet" hidden aria-label="장소">
+  <div id="here"></div>
+  <a id="town" href="/kingsmere/" hidden>킹스미어 (도시와 지하)</a>
+  <div id="all"></div>
+</section>
+<section id="map" class="sheet" hidden aria-label="평면도">
+  <canvas id="plan" aria-label="평면도를 눌러 이동"></canvas>
+  <p>누르면 그 자리로 갑니다. 끌면 움직이고, 휠로 키웁니다.</p>
+</section>
+<footer>
+  <div id="modes" class="plate" role="group" aria-label="다니는 방법">
+    <button data-mode="fly" aria-pressed="true">날기</button><button data-mode="walk" aria-pressed="false">걷기</button><button id="mapbtn" aria-expanded="false" aria-controls="map">평면도</button>
+  </div>
+  <div id="tools" class="plate" role="group" aria-label="보기">
+    <button data-tool="bright" aria-pressed="false">밝게</button><button data-tool="things" aria-pressed="true">사람·물건</button><button data-tool="all" aria-pressed="false">벽 너머까지</button>
+  </div>
+</footer>
+<p id="hint"></p>
+<script type="module" src="look.js"></script>
+</body>
+</html>

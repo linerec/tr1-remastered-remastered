@@ -233,6 +233,7 @@ struct Sky {
     V3 amb{0, 0, 0};    // the sky's mean radiance over the upper half (exposed): a cloud's light from all round
     V3 ring{0, 0, 0};   // the mean of the sky's lowest 4 degrees all round (exposed): the distance's haze
     float exposure = 1.f;
+    V3 low[4], high[4];  // the sun's light at 1.3 and at 8 km (clouds.h), where it stands 1 degree lower, a third, a third higher, 1 higher
 };
 
 // The raw sky (not yet exposed) toward d, sun and moon both, with the eye at the bottom of the air.
@@ -302,6 +303,7 @@ inline float calibrate(const Tables& tb) {
 // One hour, one weather (haze: the Mie density's multiplier). k_photo: calibrate() of the clear air; a_photo: the
 // adaptation light at the photographed hour.
 // moon: where it really stands and how bright; without it the full one across from the sun.
+inline float smooth(float a, float b, float x);
 struct Moon { V3 dir{0.f, -1.f, 0.f}; float light = 1.f; bool real = false; };
 inline void bake(const Tables& tb, float hour, float k_photo, float a_photo, Sky& out, const Moon& moon = {}, float noon = 0.f) {
     out.hour = hour;
@@ -337,9 +339,26 @@ inline void bake(const Tables& tb, float hour, float k_photo, float a_photo, Sky
     }
     out.amb = amb * k;
     out.ring = ring * k;
+    // A night without a moon is not brown under the town's lamps, nor black: the air's own glow and all the stars, a dark blue
+    // grey, somewhat paler low down where one looks through more of it. Under a moon it is lost in the moon's sky.
+    const float glow = smooth(-.10f, -.24f, elevation(out.sun)) * (1.f - smooth(.06f, .60f, moon.light * smooth(-.02f, .20f, elevation(out.moon))));
+    if (glow > 0.f) {
+        const V3 own = V3{.0052f, .0092f, .0190f} * glow;
+        const auto low = [](float el) { return 1.f + 1.1f * std::exp(-(std::max)(0.f, el) * 5.5f); };
+        for (int j = 0; j < kSH; ++j) {
+            const V3 c = own * low(sky_el((j + .5f) / kSH));
+            for (int i = 0; i < kSW; ++i) { float* q = &out.rgba[(j * kSW + i) * 4]; q[0] += c.x; q[1] += c.y; q[2] += c.z; }
+        }
+        out.amb = out.amb + own * 1.25f;
+        out.ring = out.ring + own * 1.95f;
+    }
     // the light of the sun and the moon reaching the eye (exposed: per steradian of the disc, the shader scales it)
     out.sun_c = tb.T(tb.air.eye, -out.sun.y) * k;
     out.moon_c = tb.T(tb.air.eye, -out.moon.y) * kMoonTint * (kMoon * k * moon.light);
+    for (int i = 0; i < 4; ++i) {
+        const float mu = std::sin(elevation(out.sun) + (i * 2.f / 3.f - 1.f) * kDeg);
+        out.low[i] = tb.T(1.3f, mu) * k; out.high[i] = tb.T(8.f, mu) * k;
+    }
 }
 
 // The worker: the render thread asks (want) for an hour and a haze and takes (take) the sky when it is ready; the
@@ -377,7 +396,7 @@ public:
         return true;
     }
     // the whole work at once, on this thread (tests)
-    static void once(float hour, float haze, Sky& out, Sky* at_photo = nullptr, float noon = 0.f) {
+    static void once(float hour, float haze, Sky& out, Sky* at_photo = nullptr, float noon = 0.f, const Moon& moon = {}) {
         Tables clear;
         clear.build(1.f);
         const float k = calibrate(clear);
@@ -386,11 +405,11 @@ public:
         const float a = adapt_light(clear, p.amb * (1.f / p.exposure), p.sun);
         bake(clear, kPhotoHour, k, a, p);
         if (at_photo) *at_photo = p;
-        if (std::fabs(haze - 1.f) < 1e-4f) bake(clear, hour, k, a, out, {}, noon);
+        if (std::fabs(haze - 1.f) < 1e-4f) bake(clear, hour, k, a, out, moon, noon);
         else {
             Tables t;
             t.build(haze);
-            bake(t, hour, k, a, out, {}, noon);
+            bake(t, hour, k, a, out, moon, noon);
         }
     }
 

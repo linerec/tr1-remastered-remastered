@@ -506,6 +506,15 @@ void open() {
 }
 std::atomic<bool> g_auto{false};
 void by_itself(bool yes) { g_auto = yes; }
+bool answers(const char* place) {
+    if (cfg_testing() && !g_auto) return false;
+    for (const Answer& a : kAnswers) {
+        if (strcmp(a.place, place)) continue;
+        const int s = kept(a.film, L"", films::New);
+        return s != films::Own && s != films::Neither && std::find(g_list.begin(), g_list.end(), a.film) != g_list.end();
+    }
+    return false;
+}
 bool ask(const film::Due& d) {
     if (on()) return false;
     if (cfg_testing() && !strcmp(d.place, "home") && !g_auto) return true;       // a turn of a test begins in the house, not over it: `film auto 1`
@@ -640,14 +649,15 @@ void picture(const city::View& v) {
     float ms = 0;
     if (!shot(s, ms) || !cast(all)) return;
     const bool sharp = std::any_of(s.cams.begin(), s.cams.end(), [](const films::Cam& c) { return c.focus[0] > 0; });
-    bool any = s.slit.on || !s.fx.empty() || !s.ropes.empty() || !s.crowds.empty() || sharp;
+    const bool wet = s.pane[0] > 0 || s.pane[1] > 0;
+    bool any = wet || s.slit.on || !s.fx.empty() || !s.ropes.empty() || !s.crowds.empty() || sharp;
     for (auto i = all.begin(); i != all.end();) if (i->kind == "lara") i = all.erase(i); else { any = true; ++i; }        // she is the game's own
     if (!any) return;
     const float part = (std::min)(1.f, (std::max)(0.f, float(*reinterpret_cast<const int32_t*>(g_base + tr1::RVA_FRAME_FRAC)) / 256.f));
     ms = (std::max)(0.f, ms - (1 - part) * 33.3f);
     const filmstage::Scene scene{&s, &all, ms, v.seconds};
     filmstage::draw_live(scene, v, &gl_proc);
-    if (sharp || s.slit.on) { g_deep[0] = v.width; g_deep[1] = v.height; }
+    if (wet || sharp || s.slit.on) { g_deep[0] = v.width; g_deep[1] = v.height; }
 }
 void colours(int w, int h) {
     static bool was = false;                                              // behind a live film its pictures go back, on the thread that has the card

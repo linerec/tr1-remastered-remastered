@@ -7,7 +7,7 @@
  | The old customs house is up for auction today. One lady's bought every seat in the room. || 오늘 옛 세관 건물을 경매에 부친대요. 어떤 여자분이 자리까지 전부 사 버렸고요.
  | There's a lady in a very good coat on {there}. She looks at buildings the way I look at cake. || {there}에 옷 잘 입은 여자분이 있어요. 건물을 케이크 보듯이 봐요.
 == hint_county | amused
- | The county's visiting the Council today. One of them's come in armour. || 오늘 주의회에서 시청에 손님이 왔어요. 한 분은 갑옷을 입고 왔고요.
+ | The county's visiting the Council today. One of them's come in armour. || 오늘 카운티 의회에서 시청에 손님이 왔어요. 한 분은 갑옷을 입고 왔고요.
  | Go past City Hall if you can. The chairman clanks. || 시청 앞에 한번 가 보세요. 의장님이 걸을 때마다 철컥거려요.
 == hint_bells | plain
  | The bell-ringers have monks staying. They travelled three weeks to hear eight bells. || 종지기들 집에 스님이 두 분 와 계세요. 종 여덟 개 들으려고 삼 주를 오셨대요.
@@ -35,7 +35,7 @@ knowsher | You know about old pots. There's a stall on the market you should see
  | The apple van's on the market. The ugly ones are the good ones. || 장터에 사과 트럭이 왔어요. 못생긴 게 맛있어요.
 == hint_castle | amused
  | There's a tourist on {there} looking for a castle. I hadn't the heart to tell him. || {there}에 성을 찾는 관광객이 있어요. 차마 말을 못 해 줬어요.
-knowsher | If a gentleman on {there} asks you the way to a castle, be kind. It's your house he means. || {there}에서 누가 성이 어디냐고 물으면 잘 좀 대해 주세요. 그거 그쪽 집이거든요.
+knowsher | If a gentleman on {there} asks you the way to a castle, be kind. It's your house he means. || {there}에서 누가 성이 어디냐고 물으면 잘 좀 대해 주세요. 그거 댁을 말하는 거거든요.
 == hint_lecture | plain
  | There's a lecture at the library today. It's about ice. There are slides. || 오늘 도서관에서 강연이 있어요. 얼음 얘기래요. 슬라이드도 있고요.
 == hint_regiment | soft

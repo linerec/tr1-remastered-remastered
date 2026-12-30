@@ -92,6 +92,12 @@ def apply(L, say=print):
     sm = list(struct.unpack('<256h', L.soundmap))
     nd, det = L.sounddetails
     det = bytearray(det)
+    # BANG. One variant, full volume, always restart.
+    for sid in (8, 44, 43, 45):
+        if sm[sid] < 0:
+            sm[sid] = nd
+            det += struct.pack('<hhhH', 0, 32767, 0, 5)
+            nd += 1
     for sid, (clips, vol, chance, mode, flags) in sorted(SOUNDS.items()):
         assert sm[sid] == -1, sid
         sm[sid] = nd

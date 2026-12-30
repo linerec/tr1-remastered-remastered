@@ -14,6 +14,7 @@ namespace trmod { namespace city { struct View; } }
 namespace trmod { namespace filmplay {
 void open();                                                  // once, when the mod starts
 bool ask(const film::Due& d);                                 // the hook: true, a film of ours was shown or has begun, or is left out on purpose
+bool answers(const char* place);                              // would one of ours be shown there now (the quests ask before they say a word)
 bool on();                                                    // a film runs: keys shut, nothing over the picture. Any thread
 int expedition();                                             // the clothes of `outfit expedition`, their number
 bool came_by_itself();                                        // the game's own thread: the hook began it, not the menu or a test

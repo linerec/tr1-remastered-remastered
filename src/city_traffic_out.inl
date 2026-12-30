@@ -185,7 +185,7 @@ int Traffic::out_kind(const Scene& w) {
     p[Hatch] = 30; p[Saloon] = 24; p[EstateCar] = 13; p[Cab] = h > 21 || h < 2 ? 14.f : 3.f;
     p[Van] = work ? 14.f : 3.f; p[Lorry] = work ? 4.f : 0.f;
     p[MilkFloat] = h > 4.4f && h < 7.6f && !milk_ ? 60.f : 0.f;
-    p[Coach] = h > 9.8f && h < 17 && w.day != 1 ? (w.month == 7 ? 13.f : w.month == 6 || w.month == 8 ? 3.f : w.month >= 4 && w.month <= 5 ? .8f : 0.f) : 0.f;
+    p[Coach] = h > 9.2f && h < 17.5f && w.day != 1 ? (w.month == 7 ? 14.f : w.month == 5 || w.month == 6 || w.month == 8 ? 5.f : 1.8f) : 0.f;
     float all = 0;
     for (float q : p) all += q;
     float t = dice_.unit() * all;
@@ -474,7 +474,9 @@ void Traffic::her_way(const Scene& w) {
         any = true;
         asks_ += kStep;
         if (x.kind == ZebraX) { if (asks_ > .35f && !n.cross[i].waiting) { n.cross[i].waiting = 1; hers_.push_back({i, 0, true}); } }
-        else n.cross[i].asks = (std::max)(n.cross[i].asks, asks_ * 2.2f);                 // a lady: they do not let her stand there for long
+        else if (x.kind == LightsX && x.joint >= 0 && n.joints[x.joint].pad == prom::crossing) {
+            if (asks_ > .35f && n.lamps[x.joint].part != Walking) n.lamps[x.joint].people = true;
+        } else n.cross[i].asks = (std::max)(n.cross[i].asks, asks_ * 2.2f);                 // a lady: they do not let her stand there for long
     }
     if (!any) asks_ = 0;
 }

@@ -13,7 +13,7 @@
 #include "vehicle_sound_bridge.h"
 
 namespace trmod { namespace sound {
-constexpr size_t kMaxSounds = 256;
+constexpr size_t kMaxSounds = 384;
 constexpr size_t kHead = 4096;   // frames of an Ogg clip decoded at load: loop seams and restarts read them, not the stream
 struct Point { float x = 0, y = 0, z = 0; };
 struct Sector { int floor = -127, above = 255; };
@@ -73,7 +73,7 @@ struct Hold {
     uint64_t since = 0;
     int update(int next, uint64_t now);
 };
-struct Control { uint32_t serial = 0; int variant = -1; bool playing = false; };
+struct Control { uint32_t serial = 0; int variant = -1; bool playing = false; float gain = 1; };
 struct State {
     const Bank* bank = nullptr;
     uint64_t tick = 0;

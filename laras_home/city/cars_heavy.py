@@ -285,7 +285,7 @@ def double_inside(m):
     cube(m, INSIDE, -1190, 700, 3420, -100, 2200, 3450)
     cube(m, INSIDE, -160, 700, 3450, -100, 1500, 4200)
     cube(m, GREY, -110, 1240, 4180, 190, 1560, 4400, '', 14)                               # the ticket machine
-    steering(m, -620, 1330, 4270, 230, 30.)
+    steering(m, -620, 1475, 4240, 235, 46.)
     for x, zz in ((1100, 3440), (100, 3440), (1000, 2900), (-300, 1000), (300, -1200), (300, 1000), (-300, -1200)):
         bar(m, YELLOW, [(x, 700, zz), (x, 2380, zz)], 17, 5, False)
     for s in (-1, 1):
@@ -342,8 +342,8 @@ def bus_double(lod=0):
             c.side(box(a+30, 3330, b-30, 3342), SILVER, 2.)
     c.window(shape((30, 1160), (1130, 1160), (1130, 2060), (30, 2090), r=60), 'front', 24, **k)
     c.window(shape((30, 2790), (1130, 2790), (1100, 3560), (30, 3600), r=60), 'front', 24, **k)
-    c.window(rect(-10, 2800, 960, 3520, 70), 'rear', 24, **k)
-    c.window(rect(-10, 1500, 860, 2050, 70), 'rear', 24, **k)
+    c.window(rect(-90, 2800, 960, 3520, 70), 'rear', 24, **k)
+    c.window(rect(-90, 1500, 860, 2050, 70), 'rear', 24, **k)
     c.front(box(-10, 2210, 800, 2560), HOLE, -2.)
     c.front(shape((-10, 640), (420, 640), (380, 840), (-10, 840)), HOLE, -3.)
     c.lamp(c.on_front(circle(840, 730, 95, 14 if f else 8)), CLEAR, 2.)
@@ -401,7 +401,7 @@ def bus_single(lod=0):
     c.window(rect(3520, 430, 3980, 2440, 40), 'side', 26, HOLE, side=1, **k)
     c.window(rect(4030, 430, 4490, 2440, 40), 'side', 26, HOLE, side=1, **k)
     c.window(shape((-10, 1130), (1140, 1130), (1120, 2320), (-10, 2340), r=0), 'front', 26, HOLE, **k)
-    c.window(rect(-10, 1450, 1020, 2300, 70), 'rear', 26, HOLE, **k)
+    c.window(rect(-90, 1450, 1020, 2300, 70), 'rear', 26, HOLE, **k)
     c.front(box(-10, 2420, 820, 2720), HOLE, -2.)
     c.lamp(c.on_front(rect(700, 640, 1060, 800, 30)), CLEAR, 2.)
     c.lamp(c.round(1080, 4700, 640, 800), AMBER)
@@ -419,16 +419,24 @@ def bus_single(lod=0):
     m = c.one
     if lod < 2:
         c.text(BLIND, -780, 2450, 780, 2690, 'front', False, 4., 6)
+        c.text(BLIND, 510, 2430, -510, 2640, 'rear', False, 4., 2)
     c.number(True, 430, 2, out=9)
     c.number(False, 480, 2, out=9)
     if f:
-        put(m, LINING, [(-1200, 640, -5000), (-1200, 640, 4740), (1200, 640, 4740), (1200, 640, -5000)], .6)
+        tubes = dye(248, 246, 234, .25, False, True)
+        slab(m, dye(52, 54, 60, .92, False, True), -1205, -5000, 1205, 4740, 640, .6)
+        put(m, LINING, [(-1205, 640, -4980), (1205, 640, -4980), (1205, 1455, -4980), (-1205, 1455, -4980)], .7)
+        slab(m, LINING, -1030, -4680, 1030, 4350, 2852, .8)
+        for s in (-1, 1):
+            cube(m, tubes, min(s*570, s*670), 2832, -4550, max(s*570, s*670), 2862, 3900, 'u')
         bus_seats(m, [-4450+i*800 for i in range(9)], 1190, 640, dye(44, 60, 104, .95, False, True))
         seat(m, -620, 4000, 900, 500, 640)
         prism(m, INSIDE, [(4450, 640), (4410, 1180), (4840, 1180), (4840, 640)], -1150, -100)
         cube(m, INSIDE, -1190, 640, 3500, -100, 1700, 3530)
+        cube(m, INSIDE, -160, 640, 3530, -100, 1480, 4300)
+        cube(m, GREY, -110, 1180, 4240, 180, 1500, 4460, '', 14)
         from carbody import steering
-        steering(m, -620, 1280, 4420, 230, 30.)
+        steering(m, -620, 1445, 4330, 235, 46.)
         for x, zz in ((1100, 3440), (100, 3440), (-300, 1000), (300, -1200)):
             bar(m, YELLOW, [(x, 640, zz), (x, 2900, zz)], 17, 5, False)
     c.wipers(((200, 1150), (950, 1560)), ((-950, 1150), (-200, 1560)), r=9.)

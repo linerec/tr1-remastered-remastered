@@ -178,7 +178,7 @@ def gates(k, wide=30., low=-9.):
         k.box(s*(wide/2+6.5)-1.6, 0, 3.6, s*(wide/2+6.5)+1.6, 1., 6.4, (P, GREEN), bevel=.08)
 
 
-def lockhouse(k):
+def lockhouse(k, lit=True):
     """The lock keeper's: eight sides of brick under a slate hat, windows every way, the tide board."""
     n = 8
     a = np.arange(n)*2*math.pi/n+math.pi/8
@@ -201,7 +201,7 @@ def lockhouse(k):
         k.tube([(0, 0, 0), (0, 8.5, 0)], [.12, .07], (G, WHITE), 8 if k.fine else 4)
         for i, c in enumerate((rgb(255, 40, 24), rgb(255, 40, 24), rgb(40, 255, 110))):
             k.box(-.3, 7.4-i*.8, .1, .3, 8.-i*.8, .3, (G, BLACK))
-            k.ngon(disc(0, 7.7-i*.8, .2, 10), .32, ('lamp', c))
+            k.ngon(disc(0, 7.7-i*.8, .2, 10), .32, ('lamp', c) if lit else (G, rgb(26, 24, 24)))
 
 
 def capstan(k):
@@ -212,34 +212,93 @@ def capstan(k):
 # ---------------------------------------------------------------------------------------------------- the lifeboat, the mole, the light
 def lifeboat_house(k, drop=TIDE, run=34.):
     """Weatherboards on a stone foot, big doors to the sea, a slip on piles down into the water."""
+    import boats
     w, l, h = 9.4, 18., 5.6
     red, white = (G, RED), (G, WHITE)
+    trim, iron = ('wood', CREAM), ('metal', rgb(72, 86, 91))
+    boards = ('boards', rgb(80, 120, 150))
     door = arch(0, 0, 5.6, 5.2, .9)
-    k.box(-w/2-.1, -2., -l-.1, w/2+.1, .6, .1, 'rustic', 'du')
-    k.wall(-w/2, 0, w/2, h, 0, ('boards', rgb(70, 104, 140)), [door], .3, open_=True)
+    k.box(-4.8, -2., -18.1, 4.8, .08, .1, 'rustic', 'du')
+    k.wall(-w/2, 0, w/2, h, 0, boards, [door], .3, open_=True, back=True)
     k.around(door, .22, 0, .08, white, 0.)
-    k.box(-w/2+.3, 0, -l+.3, w/2-.3, .1, 0, 'planks', 'd')
+    k.box(-4.65, 0, -17.98, 4.65, .1, 0, 'planks', 'd')
+    with k.at(0, 1.04, -8.7, -90, scale=.89):
+        boats.lifeboat(k)
+    for z in (-12., -9., -6.):
+        k.box(-1.85, .16, z-.15, 1.85, .35, z+.15, 'steel')
+        for s in (-1, 1):
+            k.bars([(1.7*s, .29, z)], [(1.22*s, 1.22, z)], .20, 'planks', caps=True)
     for s in (-1, 1):
+        k.box(s*1.64-.07, .1, -17., s*1.64+.07, .18, .06, 'steel')
         with k.at(s*w/2, 0, -l/2, 90*s):
             hs = [rect(-6.4+i*3.2, 1.5, 1.2, 1.9) for i in range(5)]
-            k.wall(-l/2, 0, l/2, h, 0, ('boards', rgb(70, 104, 140)), hs, .2)
+            k.wall(-l/2, 0, l/2, h, 0, boards, hs, .2, back=True)
+            k.box(-9., -.05, -.22, 9., .62, .12, 'rustic')
+            k.box(-9., .62, -.15, 9., .72, .16, 'sandstone')
+            k.box(-9.1, 4.88, -.04, 9.1, 5.08, .53, trim)
+            k.tube([(-9.43, 5.04, .54), (9.43, 5.04, .54)], .102, iron, 10)
+            for x in (-8.85, 8.85):
+                k.tube([(x, 5., .54), (x, 4.68, .18), (x, .32, .18), (x, .18, .35)], .077, iron, 8)
+            for x in (-8.05, -4.8, -1.6, 1.6, 4.8, 8.05):
+                k.box(x-.092, .72, -.29, x+.092, 4.92, .073, trim)
+                k.bars([(x, 4.4, .04)], [(x, 4.91, .46)], .12, trim)
+                k.bars([(x, 5.45, -.15)], [(x, 8.8, -4.7)], .18, 'planks')
+                k.box(x-.083, 5.1, -4.71, x+.083, 5.29, 0, 'planks')
             for o in hs:
                 k.around(o, .12, 0, .05, white)
-                k.glaze(o, 0, .14, 2, 3)
-        with k.at(s*2.9, 0, .25, s*12):                     # the doors stand open
-            k.box(0 if s > 0 else -2.7, .15, 0, 2.7 if s > 0 else 0, 4.5, .12, red)
+                x = o.c[0]
+                k.box(x-.81, 1.31, -.08, x+.81, 1.43, .17, trim)
+                k.box(x-.83, 3.51, -.06, x+.83, 3.62, .16, trim)
+                if k.fine:                                   # top lights open to the boat shed
+                    k.box(x-.03, 1.49, -.12, x+.03, 3.42, -.04, white)
+                    for y in (2.1, 2.77):
+                        k.box(x-.61, y, -.13, x+.61, y+.064, -.05, white)
+                    k.ngon(rect(x, 1.5, 1.2, .61), -.14, ('port', rgb(100, 88, 59)))
+                    if s < 0 or abs(x) > 6:
+                        k.box(x-.61, 2.1, -.25, x+.61, 3.41, -.19, ('boards', rgb(89, 112, 125)))
+                        for y in np.arange(2.16, 3.4, .14):
+                            k.box(x-.59, y, -.19, x+.59, y+.035, -.14, iron)
+                else:
+                    k.ngon(o, .025, (G, NAVY))
+        with k.at(s*2.87, 0, .12, -s*16, scale=(s, 1, 1)):
+            k.box(0, .15, 0, 2.79, 4.5, .12, ('boards', RED))
+            for x in (0., 1.34, 2.69):
+                k.box(x, .15, -.04, x+.1, 4.5, .17, red)
+            for y in (.36, 2.18, 4.2):
+                k.box(0, y, -.07, 2.79, y+.15, .19, red)
+                k.box(-.10, y+.02, .18, .83, y+.12, .22, iron)
+            k.bars([(.08, .46, .16), (2.72, 2.21, .16)], [(2.72, 2.21, .16), (.08, 4.3, .16)], .13, red)
     with k.at(0, 0, -l, 180):
-        k.wall(-w/2, 0, w/2, h, 0, ('boards', rgb(70, 104, 140)), [], .2)
+        k.wall(-w/2, 0, w/2, h, 0, boards, [], .2, back=True)
+        k.box(-4.77, -.04, -.3, 4.77, .68, .12, 'rustic')
+        k.box(-.98, 0, .08, .98, 2.81, .2, trim)
+        k.box(-.82, .07, .19, .82, 2.66, .24, ('boards', RED))
+        for x in (-2.9, 2.9):
+            k.glaze(rect(x, 1.52, 1.3, 1.86), .12, .08, 2, 3)
     with k.at(0, 0, -l/2, 90):
         k.gable(-l/2, l/2, -w/2, w/2, h, 3.4, 'slate', .5, ('boards', rgb(70, 104, 140)))
+        k.tube([(-9.5, 9., 0), (9.5, 9., 0)], .13, iron, 10)
         for s in (-1, 1):
+            k.poly([(-9.48, 8.84, 0), (9.48, 8.84, 0), (9.48, 5.08, s*5.2), (-9.48, 5.08, s*5.2)][::s], 'planks')
+            k.poly([(s*8.94, h-.1, -4.7), (s*8.94, h-.1, 4.7), (s*8.94, 8.96, 0)][::s], boards)
             for z in (-1, 1):
                 k.bars([(s*(l/2+.52), h-.35, z*(w/2+.5))], [(s*(l/2+.52), h+3.4, 0)], .1, white, .32, up=(1, 0, 0))
-    k.letters('LIFEBOAT', 0, 5.95, .0, .8, white, deep=.05)
-    with k.at(0, h+3.1, -l*.5):                             # a bell turret
-        k.box(-.9, 0, -.9, .9, 1.5, .9, white, 'd')
-        k.lathe([(1.6, 1.5), (.05, 3.), (.05, 4.2)], 4, 'slate', a0=math.pi/4)
-        k.ngon(disc(0, .9, .5, 14), .93, ('lamp', rgb(255, 240, 200)))
+    k.box(-3., 5.73, -.03, 3., 6.96, .14, (G, NAVY))
+    k.letters('LIFEBOAT', 0, 5.95, .15, .8, white, deep=.05)
+    with k.at(0, 9., -9.):
+        k.box(-.94, -.85, -.94, .94, .22, .94, boards)
+        k.box(-1., .15, -1., 1., .33, 1., trim)
+        k.box(-1.1, 1.84, -1.1, 1.1, 2.04, 1.1, trim)
+        for turn in range(0, 360, 90):
+            with k.at(turn=turn):
+                k.box(.72, .29, .72, .94, 1.9, .94, trim)
+                for y in (1.44, 1.62, 1.8):
+                    with k.at(0, y, .83, tilt=32):
+                        k.box(-.78, -.04, -.17, .78, .04, .17, white)
+        k.lathe([(.47, .69), (.47, .76), (.35, .84), (.27, 1.23), (.2, 1.31), (.06, 1.34), (.06, 1.9)], 20 if k.fine else 8, 'gilt')
+        k.lathe([(.055, .48), (.111, .56), (.045, .72)], 10, iron)
+        k.lathe([(1.69, 2.), (1.69, 2.13), (.1, 3.24)], 4, 'slate', a0=math.pi/4)
+        k.lathe([(.14, 3.15), (.18, 3.32), (.05, 3.49), (.035, 4.06)], 8, 'gilt')
 
     def y(z):                                               # the slip
         return -(drop+.4)*z/run

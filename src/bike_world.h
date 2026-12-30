@@ -7,6 +7,7 @@
 
 #include "bike_sim.h"
 #include "world_contacts.h"
+#include "home_yard.h" // JOY ground
 #include "common.h"
 #include "game_tr1.h"
 #include "street_traffic.h"
@@ -75,7 +76,8 @@ public:
             return true;
         }
         double px = 0, pz = 0;
-        if (!contacts::field().push(room_,int(y),x,z,int(kGap),px,pz) &&
+        if (!(room_ == yard::room && yard::get().sides.push(room_,int(y),x,z,int(kGap),px,pz)) && // JOY ground
+            !contacts::field().push(room_,int(y),x,z,int(kGap),px,pz) &&
             !quest_npc_push(x, y, z, street::probeRadius, &px, &pz, vehicleItem, motion, &contactedCar, ignoreFleet)) return false;
         *dx = static_cast<float>(px);
         *dz = static_cast<float>(pz);

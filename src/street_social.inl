@@ -8,6 +8,14 @@ struct Street {
     int line=0,silence=0,speaker=-1,clock=0,nextPair=0;
 } scene;
 void reset(){scene={};}
+// Entered under life::Channel's lock, even when nobody has opened a talk.
+void incident(){
+    dialogue::Scene cast;
+    if(!will::scene(cast))return;
+    if(!_wcsicmp(g_lang,L"ko"))cast.flags|=dialogue::Korean;
+    dialogue::Answered answer{};
+    if(dialogue::exchange_scene(cast,answer))will::answered(answer);
+}
 daily::Identity identity(int i,const Npc& d) {
     static const std::map<std::string,daily::Identity> cast{
 #include "../build/resident_traits.inc"

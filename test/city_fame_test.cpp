@@ -16,6 +16,7 @@
 
 #include "../src/city_citizens.h"
 #include "../src/city_fame.h"
+#include "../src/trek.h"
 #include "../src/year.h"
 
 namespace trmod {
@@ -110,6 +111,30 @@ int main(int argc, char** argv) {
     fame::rehearse(0, World); check(step() == 5 && finished() == bit(Before), "world famous, and nothing told");
     fame::rehearse(kOne, Nobody); check(step() == 0 && finished() == 0 && meetings() == 0, "unknown");
     // ---- no word too early
+    {
+        trek::Life life;
+        auto& trip = life.trips[regions::find("venice")];
+        fame::rehearse(bit(Venice), ByProgress);
+        check(finished(Venice), "native chapter without a trip");
+        trip.state = trek::Away;
+        trek::publish(life);
+        check(!finished(Venice) && !(done() & bit(Venice)), "a waiting trip overrides the native chapter");
+        check(!trek::brought(Venice), "she is still away");
+        fame::rehearse(0, ByProgress);
+        trip.state = trek::Home;
+        trip.brought = 1;
+        trek::publish(life);
+        check(finished(Venice) && (done() & bit(Venice)), "a returned trip is news");
+        check(trek::brought(Venice) && !trek::brought(GreatWall), "and a step of the story");
+        trek::publish({});
+        check(!finished(Venice), "no news of another life");
+        // Done in the games by themselves: fame, and the story is still to be lived.
+        fame::rehearse(bit(Venice) | bit(GreatWall), ByProgress);
+        check((done() & bit(Venice)) && !trek::brought(Venice) && !trek::brought(GreatWall), "the games' own book is no step of a story");
+        const int w = trek::done_flag("wall_done"), v = trek::done_flag("venice_done");
+        check(w >= 0 && v >= 0 && regions::k_regions[w].chapter == GreatWall && regions::k_regions[v].chapter == Venice, "the flags of the regions");
+        check(trek::done_flag("slow_done") < 0 && trek::done_flag("_done") < 0 && trek::done_flag("venice") < 0 && trek::done_flag("a_name_too_long_for_any_region_done") < 0, "no others");
+    }
     fame::rehearse(bit(Peru), ByProgress);
     check(spoils(L"She was in Venice, wasn't she?") && spoils(L"\ub9cc\ub9ac\uc7a5\uc131\uc5d0 \uac14\ub2e4\uba74\uc11c\uc694") && !spoils(L"Qualopec, in Peru.") && !spoils(L"She went out on a boat to see a temple."), "names that give a chapter away");
     for (uint32_t set : {0u, bit(Peru), kOne, bit(Peru) | kTwo, bit(India) | bit(Nevada)}) {

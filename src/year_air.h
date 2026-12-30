@@ -114,30 +114,112 @@ struct Air {
     float fret = 1;                                       // fog that comes in from the sea: how far inland its edge is, 0 out at sea .. 1 everywhere
     float wind = .2f, from[2] = {-.8f, -.6f};             // 0 calm .. 1 storm; where it comes from (east, north)
     float warm = 12;                                      // degrees
+    float dew = 8;                                        // at how many its water would settle
+    float top = 40;                                       // how high the fog reaches, metres over the water
+    float creep = 0;                                      // what hangs over the ground to one's knees: mist of a still night, steam off a wet street
+    uint8_t kind = 0;                                     // of the fog: Fogs
+    float damp() const { return (std::min)(1.f, std::exp(17.63f * dew / (243.f + dew) - 17.63f * warm / (243.f + warm))); }       // relative, 0..1 (Magnus)
 };
 
-inline float fog(int day, float hour) {
-    const auto at = [](int d, float h) {
-        const Word w = word_of(d);
-        if (w.mark != 'F') return 0.f;
-        const int m = almanac::date(d).month;
-        const float gone = m >= 11 || m <= 1 ? 12.5f : 10.2f;                  // the winter sun is long about it
-        const float back = (m >= 11 || m <= 1) && w.wind <= 2 ? .6f * ease((h - 18) / 3) * ease((29 - h) / 4) : 0.f;
-        // November's is the thickest; no two mornings are alike.
-        const float thick = m == 11 ? .82f + .18f * roll(d, 71) : (m == 3 || m == 8) ? .80f + .15f * roll(d, 71) : .52f + .45f * roll(d, 71);
-        return thick * (std::max)(ease((gone - h) / 2.4f) * ease((h + 1) / 2.f), back);
-    };
+// ---- how warm it is, how damp, and the fog that comes of the two.
+// A day's highest and lowest are in its word. The air keeps the water the day has put into it; once the ground has cooled it to its dew point,
+// what it can hold no longer hangs in it. That wants a long night, no cloud, no wind and wet ground: autumn and winter, from the late evening
+// until the sun has warmed the ground again, which is soon in September and not before dinner in December. The other fog is the sea's: mild
+// damp air over water that is still cold, from March to August; it stands off the shore and comes in with the morning.
+struct Sun { float rise, noon, set; };                    // of the wall clock
+inline Sun sun_hours(int day);
+inline float noon_height(int day);
+inline int wrapped(int day) { return ((day % kDays) + kDays) % kDays; }
+inline float high_of(const Word& w) { static const float top[10] = {0, 3, 6, 9, 12, 15, 18.5f, 21.5f, 25, 30}; return top[w.warm]; }
+inline float low_of(const Word& w) { return high_of(w) - (w.mark == 'x' ? 11.f : w.sky == 'c' ? 10.f : w.sky == 'f' ? 8.f : 5.5f); }
+inline float degrees(int day, float hour) {
+    const Word w = word_of(wrapped(day)), next = word_of(wrapped(day + 1)), last = word_of(wrapped(day - 1));
+    // Coldest at six, warmest at three.
+    const float up = hour < 6 ? 0.f : hour < 15 ? ease((hour - 6) / 9) : ease((30 - hour) / 15);
+    return hour >= 15 ? low_of(next) + (high_of(w) - low_of(next)) * up : low_of(w) + ((hour < 6 ? high_of(last) : high_of(w)) - low_of(w)) * (hour < 6 ? .25f * ease((6 - hour) / 6) : up);
+}
+// The Channel off the harbour: seven degrees at the end of February, seventeen at the end of August.
+inline float sea_degrees(int day) { return 12.3f - 4.9f * std::cos(6.2831853f * float(day - 58) / 365.f); }
+struct Fogs {
+    enum Kind : uint8_t { None, Ground, Sea, Frost, Smoke, Murk };
+    float thick = 0;                                      // at its thickest, 0..1
+    float on = 0, gone = 0;                               // from when to when, hours of the day whose morning it is: the evening before is below 0
+    float top = 30;                                       // metres
+    float dew = 8;                                        // the dew point of that day
+    float in = 1;                                         // the sea's: how far it comes
+    uint8_t kind = None;
+};
+inline Fogs fogs_made(int day) {
+    const Word w = word_of(day), last = word_of(wrapped(day - 1));
+    const auto closed = [](char s) { return s == 'c' || s == 't' ? .05f : s == 'f' ? .30f : s == 's' || s == 'h' || s == 'w' || s == 'L' || s == 'm' ? .50f : .90f; };
+    const auto rained = [](char s) { return s == 'r' || s == 'R' || s == 'e' || s == 'd' ? 1.7f : s == 's' || s == 'h' || s == 'm' || s == 't' || s == 'S' || s == 'w' ? 1.1f : s == 'L' ? .6f : 0.f; };
+    const auto d = almanac::date(day);
+    const float rise = sun_hours(day).rise, set = sun_hours(wrapped(day - 1)).set - 24, night = rise - set;      // hours of dark
+    const float wind = .35f * float(last.wind) + .65f * float(w.wind), calm = 1 - ease((wind - 1.5f) / 2.6f);
+    const bool known = w.mark == 'F';                                                                            // it was in the papers
+    const float cloud = known ? .12f : .5f * (closed(last.sky) + closed(w.sky)), low = low_of(w), sea = sea_degrees(day);
+    const float cooled = .42f * night * (1 - .72f * cloud) * calm;                                               // degrees the ground has lost by the morning
+    const float damp = rained(last.sky) + 1.4f * ease((sea - low - 1) / 9);                                      // wet ground; and warm water near by
+    float over = cooled + damp - 4.2f;                                                                           // the degrees below its dew point
+    Fogs o;
+    o.dew = low + (known ? .9f : -.6f + .45f * damp) - (w.sky == 'c' && !known ? .9f : 0.f);
+    const float high_sun = ease((noon_height(day) - .27f) / .85f);                                               // 0 at Christmas .. 1 at midsummer
+    const bool falls_then = w.sky == 'r' || w.sky == 'R' || w.sky == 'm' || w.sky == 'S';
+    if ((known && (d.month == 3 || d.month == 8)) || (!known && d.month >= 4 && d.month <= 8 && (w.sky == 'c' || w.sky == 'f' || w.sky == 't') && w.wind <= 3 && high_of(w) - sea > 4 && roll(day, 73) < .20f)) {
+        o.kind = Fogs::Sea;
+        o.thick = known ? .86f + .14f * roll(day, 71) : .58f + .34f * roll(day, 71);
+        o.on = -1.5f; o.gone = known ? 11.6f : 13.f;
+        o.top = 34 + 26 * roll(day, 74);
+        o.in = known ? 1.f : .22f + .20f * roll(day, 75);                                                        // most only look at the town
+        return o;
+    }
+    if (known) over = (std::max)(over, 1.f) + 1.6f;
+    else if (falls_then) over = 0;
+    if (over <= 0) return o;
+    o.kind = low < 0 ? Fogs::Frost : Fogs::Ground;
+    // Of the days nobody wrote down only a mist.
+    o.thick = known ? (std::min)(1.f, .58f + .22f * ease((over - 2.4f) / 3.4f) + .12f * ease((night - 11) / 4) + .10f * roll(day, 71)) : .36f * ease(over / 2.6f) * (.55f + .45f * roll(day, 71));
+    o.on = set + 1.5f + (night - 5) * (1 - ease(over / 5.5f));
+    o.gone = rise + 1.5f + (known ? 6.2f : 2.4f) * o.thick * (1 - high_sun) + .9f * cloud;
+    // Now and then a winter's day does not get rid of it.
+    if (known && high_sun < .12f && w.wind <= 2 && roll(day, 76) > .55f) o.gone = 25;
+    o.top = 13 + 25 * o.thick + 12 * roll(day, 74);
+    return o;
+}
+inline const Fogs& fogs(int day) {
+    static const struct All { Fogs of[kDays]; All() { for (int i = 0; i < kDays; ++i) of[i] = fogs_made(i); } } all;
+    return all.of[wrapped(day)];
+}
+inline float fog_at(int day, float h) {                   // the fog of one morning; h from the evening before on
+    const Fogs& f = fogs(day);
+    if (f.thick <= 0) return 0;
+    return f.thick * ease((h - f.on) / 3) * ease((f.gone - h) / 2.6f) * (.93f + .07f * std::sin(h * 1.3f + 6 * roll(wrapped(day), 77)));
+}
+struct FogNow { float thick = 0, top = 40; uint8_t kind = 0; int day = 0; };
+inline FogNow fog_now(int day, float hour) {
+    FogNow o;
+    day = wrapped(day);
+    for (int i = -1; i < 2; ++i) {
+        const float h = hour - 24 * float(i), t = fog_at(day + i, h);
+        if (t <= o.thick) continue;
+        const Fogs& f = fogs(day + i);
+        // It grows from the ground, and lifts when it goes.
+        const float grown = f.top * (.5f + .5f * ease((h - f.on) / 8)) + 24 * ease((h - f.gone + 3) / 3);
+        o = {t, grown + (150 - grown) * (1 - ease(t / .30f)), f.kind, wrapped(day + i)};                             // a thin one has no top to be seen
+    }
     // On the fifth of November the town makes its own.
     const float smoke = day == 308 ? .42f * ease((hour - 19.2f) / 2) : day == 309 ? .42f * ease((7 - hour) / 5) : 0.f;
-    return (std::max)((std::max)(at(day, hour), smoke), (std::max)(at(day + 1, hour - 24), at(day - 1, hour + 24)));
+    if (smoke > o.thick) o = {smoke, 48, Fogs::Smoke, day};
+    return o;
 }
+inline float fog(int day, float hour) { return fog_now(day, hour).thick; }
 // How far one sees in it, metres.
-inline float sees(float fog) { return fog < .004f ? 1e6f : 80.f * std::pow(fog, -1.6f); }
-// Sea fret: in March and in August the fog is the sea's; it stands off the shore, comes in with the morning and goes out again.
-inline bool sea_fog(int day) { const int m = almanac::date(((day % kDays) + kDays) % kDays).month; return m == 3 || m == 8; }
+inline float sees(float fog) { return fog < .004f ? 1e6f : 42.f * std::pow(fog, -2.2f); }
+// Sea fret: it stands off the shore, comes in with the morning and goes out again.
+inline bool sea_fog(int day) { return fogs(day).kind == Fogs::Sea; }
 inline float fret(int day, float hour) {
     if (!sea_fog(day)) return 1;
-    return (std::min)(1.f, .10f + .95f * ease((hour - 4.6f) / 2.2f) * ease((11.2f - hour) / 3.4f) + .10f * std::sin(hour * 2.1f) * std::sin(hour * .7f));
+    return (std::min)(1.f, .10f + .95f * fogs(day).in * ease((hour - 4.6f) / 2.2f) * ease((11.2f - hour) / 3.4f) + .10f * std::sin(hour * 2.1f) * std::sin(hour * .7f));
 }
 // Its edge, in blocks from the city's western side: what lies east of it is in it.
 inline float fret_edge(float in) { return 500.f - 560.f * in; }
@@ -145,6 +227,10 @@ inline float in_fret(float in, float u) { return in >= 1 ? 1.f : .10f + .90f * e
 // Mist on the water: after a clear still night, until the sun has looked at it.
 inline float low_mist(int day, float hour) {
     const Word w = word_of(((day % kDays) + kDays) % kDays);
+    if (hour > 14 && w.sky == 'c' && w.wind <= 2) { // JOY mist: cold air settles in the hollows as the sun goes down
+        const float dusk = sun_hours(day).set;
+        return (.28f + .32f * roll(day, 72)) * ease((hour - dusk + 1.1f) / 1.4f) * ease((24 - hour) / 2);
+    }
     const bool still = w.wind <= 3 && (w.sky == 'c' || w.sky == 'f' || w.sky == 't' || w.mark);
     return still ? (.55f + .45f * roll(day, 72)) * ease((hour - 2.5f) / 2.5f) * ease((9.4f - hour) / 2.6f) : 0.f;
 }
@@ -184,7 +270,7 @@ inline Air air(int day, float hour) {
     Air o;
     const Word w = word_of(day), next = word_of(day + 1), last = word_of(day - 1);
     const float dry = .30f + .055f * float(w.warm);                         // of the wet, gone in an hour
-    float near_ = 0;                                                        // a shower's cloud comes before it
+    float near_ = 0, steam = 0;                                             // a shower's cloud comes before it, and after it a warm street steams
     for (int back = -1; back < 2; ++back) {
         Fall_ f[10];
         const int n = falls(day - back, f);
@@ -201,6 +287,7 @@ inline Air air(int day, float hour) {
             if (in > 0) {
                 const float soaked = ease(in / 16) * (std::min)(1.f, q.rate * 2.4f) * (q.snow ? .5f : 1.f);
                 o.wet = (std::max)(o.wet, left > 0 ? soaked : soaked * ease(1 + left / 60 * dry * .5f));
+                if (left <= 0 && !q.snow) steam = (std::max)(steam, soaked * ease(-left / 8) * ease((95 + left) / 70));
             }
         }
     }
@@ -215,7 +302,25 @@ inline Air air(int day, float hour) {
     const float t = (hour - 12) / 24, k = ease((std::fabs(t) - .34f) / .32f);
     o.cloud = sky(w.sky) * (1 - k) + sky(t < 0 ? last.sky : next.sky) * k;
     o.cloud = (std::max)(o.cloud, near_);
-    o.fog = fog(day, hour);
+    o.warm = degrees(day, hour);
+    {
+        const FogNow f = fog_now(day, hour);
+        o.kind = f.kind; o.top = f.top;
+        o.fog = f.thick * (1 - .8f * ease(o.rain / .35f));                      // rain washes it out
+        const float murk = .15f * ease((o.rain - .30f) / .6f) + .24f * ease((o.snow - .12f) / .6f);              // and hangs a curtain of its own
+        if (murk > o.fog) { o.fog = murk; o.top = 220; o.kind = Fogs::Murk; }
+        // Under it the sun does not warm the day.
+        const float cold = low_of(word_of(f.day)) + 1.6f;
+        if (o.warm > cold && (o.kind == Fogs::Ground || o.kind == Fogs::Frost)) o.warm += (cold - o.warm) * .72f * ease(f.thick / .55f);
+        const float b = fogs(day + (t < 0 ? -1 : 1)).dew, there = fogs(day).dew;
+        o.dew = there + (b - there) * std::fabs(t);
+        o.dew = (std::max)(o.dew, o.warm - 14 * (1 - .75f * ease((std::max)(o.wet, o.rain * 2)))); // no desert, and a wet street gives its water back
+        if (o.kind != Fogs::Smoke) o.dew += (o.warm - o.dew) * ease(o.fog / .12f);
+        o.dew = (std::min)(o.dew, o.warm);
+        const float still = 1 - ease((float(w.wind) - 1.5f) / 2.6f);
+        const float knee = still * ease(f.thick / .10f) * (1 - .6f * ease((f.thick - .5f) / .3f));
+        o.creep = (std::max)(f.kind == Fogs::Smoke ? 0.f : knee * .8f, steam * (.35f + .65f * still) * ease((o.warm - 12) / 9));
+    }
     o.fret = fret(day, hour);
     o.low = low_mist(day, hour);
     o.cloud = (std::max)(o.cloud, .8f * ease(o.fog * 1.3f));
@@ -225,12 +330,6 @@ inline Air air(int day, float hour) {
     o.wind = breeze(day, hour, (std::max)(o.rain, o.snow));
     const float az = wind_from(day);
     o.from[0] = std::sin(az); o.from[1] = std::cos(az);
-    static const float top[10] = {0, 3, 6, 9, 12, 15, 18.5f, 21.5f, 25, 30};
-    const auto high = [&](const Word& q) { return top[q.warm]; };
-    const auto low = [&](const Word& q) { return top[q.warm] - (q.mark == 'x' ? 11.f : q.sky == 'c' ? 10.f : q.sky == 'f' ? 8.f : 5.5f); };
-    // Coldest at six, warmest at three.
-    const float up = hour < 6 ? 0.f : hour < 15 ? ease((hour - 6) / 9) : ease((30 - hour) / 15);
-    o.warm = hour >= 15 ? low(next) + (high(w) - low(next)) * up : low(w) + ((hour < 6 ? high(last) : high(w)) - low(w)) * (hour < 6 ? .25f * ease((6 - hour) / 6) : up);
     return o;
 }
 
@@ -244,7 +343,6 @@ inline float clouds_there(int day, float hour) {
 
 // ---- light. The painted day (home_daylight.h, sky_atmo.h) has its sun up at ten past six and down at five past seven, every
 // day. The year's has its own: the clock is stretched so that the painted sun keeps the real one's hours.
-struct Sun { float rise, noon, set; };                    // of the wall clock
 inline Sun sun_hours(int day) {
     day = ((day % kDays) + kDays) % kDays;
     const double jd = almanac::julian(day, 12.);
@@ -286,7 +384,7 @@ struct Leaves { float many, rgb[3]; };
 inline Leaves leaves(int day) {
     static const struct { int day; float many, r, g, b; } key[] = {
         {0, .0f, 1.f, 1.f, 1.f}, {78, .0f, 1.f, 1.f, 1.f}, {100, .28f, 1.25f, 1.45f, .8f}, {124, .82f, 1.18f, 1.32f, .75f}, {152, 1.f, 1.f, 1.05f, .9f},
-        {212, 1.f, .86f, .88f, .85f}, {262, 1.f, 1.f, .92f, .7f}, {284, .92f, 1.75f, 1.05f, .45f}, {304, .62f, 2.3f, 1.05f, .32f}, {322, .22f, 2.1f, .85f, .30f},
+        {212, 1.f, .86f, .88f, .85f}, {262, 1.f, 1.f, .92f, .7f}, {284, .96f, 1.75f, 1.05f, .45f}, {304, .78f, 2.3f, 1.05f, .32f}, {322, .34f, 2.1f, .85f, .30f},
         {338, .03f, 1.7f, .75f, .35f}, {345, 0.f, 1.f, 1.f, 1.f}, {365, .0f, 1.f, 1.f, 1.f}};
     day = ((day % kDays) + kDays) % kDays;
     int i = 0;

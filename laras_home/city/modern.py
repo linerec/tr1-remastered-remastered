@@ -266,8 +266,7 @@ def grand(k):
     fine = k.fine
     ice, pink, row, floors = grand_storeys()
     L, D = 25., 9.
-    bay = 2.9
-    for turn, a, b, n, z in ((0, -18., 18., 10, D), (180, -18., 18., 10, D), (90, -D, D, 5, L), (270, -D, D, 5, L)):
+    for turn, a, b, n, z in ((0, -18., 18., 10, D), (180, -L, L, 14, D), (90, -D, D, 5, L), (270, -D, D, 5, L)):
         with k.at(0, 0, 0, turn):
             if turn:
                 H = storeys(k, a, b, 0, floors, n, ice, z, ice, (G, WHITE))
@@ -278,7 +277,17 @@ def grand(k):
                     storeys(k, c, d, 0, floors[:1], m, ice, z, ice, (G, WHITE))
                 H = storeys(k, a, b, floors[0]['h'], floors[1:], n, ice, z, ice, (G, WHITE))
             if turn:
+                if turn == 180:
+                    for x in (-24.85, -17.9, 17.9, 24.85):
+                        k.box(x-.14, .1, z-.04, x+.14, H, z+.13, ice)
+                    for x in (-14., 14.):
+                        k.tube([(x, .1, z+.24), (x, H-.3, z+.24), (x, H, z+.4)], .067, ('metal', WHITE), 8)
+                        for y in (1., 5.5, 9.8, 13.8, 17.4):
+                            k.box(x-.1, y, z, x+.1, y+.08, z+.32, ('metal', WHITE))
                 continue
+            for s in (-1, 1):
+                with k.at(s*21.5, 0, z):
+                    storeys(k, -3.5, 3.5, 0, floors, 2, ice, 0, ice, (G, WHITE))
             w = (b-a)/n
             for i in (1, 3, 6, 8):                          # canted bays through four floors
                 c = a+w*(i+.5)
@@ -299,10 +308,29 @@ def grand(k):
                 k.box(x-.15, 4.7, z, x+.15, 5.3, z+1.3, ice, 'b')
     ring = [(-L, D), (L, D), (L, -D), (-L, -D)]
     cornice(k, ring, H, 1.2, ice, brackets=.8)
-    mansard(k, -L+.2, L-.2, -D+.2, D-.2, H+1.2, 5.2, 2.4, SLATE, 'copper', dormers=3.6, win=1.3, trim=ice, curve=.05)
+    well = [(-3., -2.), (3., -2.), (3., 2.), (-3., 2.)]
+    roof = H+6.52
+    lead = ('metal', rgb(111, 123, 126))
+    mansard(k, -L+.2, L-.2, -D+.2, D-.2, H+1.2, 5.2, 2.4, SLATE, lead, dormers=3.6, win=1.3, trim=ice, curve=.05, wells=[well])
+    k.slab(well, roof-2., ('concrete', rgb(80, 78, 74)))
+    for turn, a, b in ((0, 3., 2.), (180, 3., 2.), (90, 2., 3.), (270, 2., 3.)):
+        with k.at(0, roof, 0, turn):
+            k.box(-a-.15, -2.1, -b-.24, a+.15, .18, -b, ice)
+            k.box(-a-.18, .18, -b-.31, a+.18, .25, -b+.05, lead)
+    for s in (-1, 1):
+        k.poly([(-3.1, roof+.26, s*2.1), (3.1, roof+.26, s*2.1), (3.1, roof+1., 0), (-3.1, roof+1., 0)][::s], ('port', rgb(250, 212, 144)))
+        k.poly([(s*3.08, roof+.25, 2.1), (s*3.08, roof+.25, -2.1), (s*3.08, roof+1., 0)][::s], lead)
+        for x in np.linspace(-3.1, 3.1, 11 if fine else 3):
+            k.bars([(x, roof+.22, s*2.13)], [(x, roof+1.04, 0)], .085, lead, caps=True)
+    k.tube([(-3.24, roof+1., 0), (3.24, roof+1., 0)], .095, lead)
+    for x in range(-22, 23, 2):
+        if abs(x) > 3:
+            k.box(x-.03, roof-.02, -6.42, x+.03, roof+.05, 6.42, lead, 'd')
     for x in (-13., -4.5, 4.5, 13.):
         for z in (-5., 5.):
             chimney(k, x, z, H+3., H+9.5, 2.4, 1., ice, 6)
+            k.box(x-1.37, roof-.03, z-.68, x+1.37, roof+.12, z+.68, lead, 'd')
+            k.box(x-1.24, roof+.09, z-.54, x+1.24, roof+.32, z+.54, lead, 'd')
     for s in (-1, 1):                                       # the towers
         with k.at(s*(L-3.2), 0, D-2.4):
             r, n = 4.2, 8
@@ -310,16 +338,16 @@ def grand(k):
             o = np.stack([r*np.cos(t), r*np.sin(t)], 1)
             ap, w = r*math.cos(math.pi/n), r*math.sin(math.pi/n)
             for i in range(n):
-                if i in (3, 4, 5):
-                    continue
                 with k.at(0, 0, 0, i*45):
-                    storeys(k, -w, w, 0, [dict(floors[0], w=1.4)]+[dict(f, w=1.3) for f in floors[1:]]+[dict(row, h=4.2, top=2.6, kind='arch', w=1.4)], 1, ice, ap, ice, (G, WHITE))
+                    lower = [] if i in (3, 4, 5) else [dict(floors[0], w=1.4)]+[dict(f, w=1.3) for f in floors[1:]]
+                    storeys(k, -w, w, 0 if lower else H, lower+[dict(row, h=4.2, top=2.6, kind='arch', w=1.4)], 1, ice, ap, ice, (G, WHITE))
             for y in (5.4, H):
                 k.sweep(o, [(0, y-.3), (.3, y-.15), (.3, y+.1), (0, y+.15)], ice)
             y = H+4.2
-            k.sweep(o, [(0, H), (0, y)], ice) if not fine else None
+            k.slab(o, y+.06, ice)
             cornice(k, o, y, 1., ice, brackets=.7)
             dome(k, 0, y+1., 0, r+.1, 5.6, 'copper', 8, True, 24, ice)
+            k.lathe([(4.37, y+.86), (4.37, y+1.05), (4.3, y+1.14)], 24, lead, cap=False)
             k.tube([(0, y+10., 0), (0, y+14.5, 0)], .06, (G, WHITE), 6)
             for f in (1, -1):
                 k.poly([(0, y+12.6, 0), (2.2, y+12.8, .3), (2.2, y+14.1, .3), (0, y+14.2, 0)][::f], ('cloth', rgb(170, 40, 36) if s < 0 else rgb(40, 70, 130)))

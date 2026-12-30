@@ -3,6 +3,7 @@
 // it; the game asks it about the place where she stands: is she shut in, and where is the nearest street?
 // City units, y up. Nothing here moves or pushes anything.
 #pragma once
+#include "tide_bay.h" // JOY tide
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -11,7 +12,7 @@
 #include "city_physics.h"
 
 namespace trmod { namespace foot {
-constexpr float kWaterY = -2560, kStepUp = 384, kProp = 110, kLeap = 170, kTall = 760, kVault = 1900, kOut = 500, kDeadly = 5000;
+constexpr float kWaterY = -2560, kStepUp = 384, kProp = 110.75f, kLeap = 170, kTall = 760, kVault = 1900, kOut = 500, kDeadly = 5000;
 struct Spot { float x = 0, y = 0, z = 0; bool swims = false; };
 
 inline float floor_of(float x, float feet, float z, float climb) {
@@ -27,11 +28,11 @@ inline float below(float x, float feet, float z) {
         y -= 500;
         const float g = floor_of(x, y, z, kProp);
         if (g > f) f = g;
-        if (y < kWaterY - 3000) break;
+        if (y < tide::sea(x,z) - 3000) break;
     }
     return f;
 }
-inline bool wet(float x, float z, float feet) { return cityphys::ground(x, feet + 100, z) < kWaterY - 60; }
+inline bool wet(float x, float z, float feet) { return cityphys::ground(x, feet + 100, z) < tide::sea(x,z) - tide::wade; }
 inline cityphys::Walk step_(const float* p, float dx, float dz, float climb, float tall) {
     cityphys::Walk w;
     w.from[0] = p[0]; w.from[1] = w.to[1] = p[1]; w.from[2] = p[2];
@@ -52,15 +53,16 @@ inline bool go(const Spot& a, int d, float cell, Spot& to, char& how) {
     how = 'w';
     for (int s = 0; s < steps; ++s) {
         cityphys::Walk w = step_(p, dx * len, dz * len, swims ? 0.f : kProp, swims ? 260.f : kTall);
-        if (swims) w.from[1] = w.to[1] = kWaterY - 130;
+        if (swims) w.from[1] = w.to[1] = tide::sea(p[0],p[2]) - 130;
         const cityphys::Stand t = cityphys::slide(w);
         const float nx = t.pos[0], nz = t.pos[2];
         if (t.stuck || std::hypot(nx - p[0], nz - p[2]) < len * .25f) return false;
         if (swims) {
-            const float f = cityphys::ground(nx, kWaterY + 762, nz);
+            p[1]=tide::sea(nx,nz);
+            const float f = cityphys::ground(nx, p[1] + 762, nz);
             p[0] = nx; p[2] = nz;
-            if (f <= kWaterY - 60) continue;
-            if (f > kWaterY + kOut) return false;           // a quay: too high from the water
+            if (f <= p[1] - tide::wade) continue;
+            if (f > p[1] + kOut) return false;           // a quay: too high from the water
             p[1] = f; swims = false; how = 'o';
             break;
         }
@@ -74,7 +76,7 @@ inline bool go(const Spot& a, int d, float cell, Spot& to, char& how) {
             p[0] = u.pos[0]; p[1] = floor_of(u.pos[0], f, u.pos[2], kProp); p[2] = u.pos[2]; how = 'v';
             break;
         }
-        if (wet(nx, nz, p[1])) { p[0] = nx; p[1] = kWaterY; p[2] = nz; swims = true; how = 's'; break; }
+        if (wet(nx, nz, p[1])) { p[0] = nx; p[1] = tide::sea(nx,nz); p[2] = nz; swims = true; how = 's'; break; }
         if (p[1] - f > kDeadly) return false;
         if (p[1] - f > kStepUp) how = 'f';
         p[0] = nx; p[1] = f; p[2] = nz;
@@ -97,7 +99,8 @@ inline bool leap(const Spot& a, int d, Spot& to) {
         if (t.over < q[1] + kTall) { q[1] = (std::max)((std::min)(was, q[1]), t.over - kTall - 4); vy = (std::min)(vy, -1.f); }
         if (t.on > q[1] && vy <= 0) q[1] = t.on;
         if (vy > 0) continue;
-        if (q[1] <= kWaterY && wet(q[0], q[2], kWaterY)) { to = {q[0], kWaterY, q[2], true}; return true; }
+        const float sea=tide::sea(q[0],q[2]);
+        if (q[1] <= sea && wet(q[0], q[2], sea)) { to = {q[0], sea, q[2], true}; return true; }
         const float f = floor_of(q[0], (std::max)(q[1], was - 200), q[2], kLeap);
         if (q[1] > f) continue;
         if (a.y - f > kDeadly || f > was + kLeap + 200) return false;

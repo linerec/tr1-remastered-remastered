@@ -718,7 +718,7 @@ def _(a):
         a.disc(x+.018, .65, .008, BLACK)
 
 
-@film('snowman', 'SNOWMAN ON\nTHE No. 14', 'Two stops. No heating.', 'CHILDREN', 'U', 26, face='fat', ink=WHITE, edge=(40, 80, 160), at=(.06, .07, .94, .42), tagc=(30, 60, 130), tagf='print')
+@film('snowman', 'SNOWMAN ON\nTHE No. 4', 'Two stops. No heating.', 'CHILDREN', 'U', 26, face='fat', ink=WHITE, edge=(40, 80, 160), at=(.06, .07, .94, .42), tagc=(30, 60, 130), tagf='print')
 def _(a):
     a.sky((160, 190, 220), (226, 234, 244))
     a.box(0, 1.28, 1, 1.8, (244, 246, 250))

@@ -47,6 +47,7 @@
 #include <vector>
 #include <sstream>
 
+#include "city_gunplay.h" // GUNS
 #include "common.h"
 #include "film_menu.h"
 #include "home_story.h"
@@ -56,6 +57,7 @@
 #include "report.h"
 #include "update_net.h"
 #include "road_checks.h"
+#include "warps.h"
 #include "testctl.h"
 
 extern "C" IMAGE_DOS_HEADER __ImageBase;
@@ -107,6 +109,15 @@ const FeatureDef kFeatures[] = {
      L"A tactical flashlight mounted on Lara's chest. It is off when the game starts: press the key to switch it on or "
      L"off while exploring dark caves; the beam cuts through mist and reflects off animal eyes in the dark.",
      {L"Key", nullptr}, {L"%s (toggle on / off)", nullptr}, L"flare", L"F"},
+    {"lamp", L"Lamp everywhere", kExplore, true,
+     L"Take the guard's lamp into the original levels once it is yours. Hold Action to raise it.",
+     {L"Wheel", nullptr}, {L"Lamp", nullptr}, nullptr, nullptr},
+    {"quiet_underground", L"Quiet underground", kExplore, false,
+     L"Keep the lights on underground and the passengers still. No figure at the edge of the lamp.",
+     {nullptr, nullptr}, {nullptr, nullptr}, nullptr, nullptr},
+    {"hook", L"Line thrower everywhere", kExplore, true,
+     L"Once found, take the hook into the original levels too. Switch off to keep it at Home and in Kingsmere.",
+     {L"Quick shot", L"Wheel"}, {L"%s", L"Hook"}, L"hook", L"J"},
     {"wheel", L"Weapon Wheel", kCombat, true,
      L"Hold the wheel key, point at a slot and let go: she takes that gun or uses that medipack, without the ring "
      L"inventory. The game waits while it is open.",
@@ -170,10 +181,13 @@ Mod* g_cheat[8];
 const wchar_t* g_cheat_name[8];
 int g_nc = 0;
 bool g_give = false;   // Give rows (giveall.cpp is there)
-bool g_roads = false;
+enum { CHEATS, WARPS, ROADS };
+int g_page = CHEATS;
 bool show_roads() { return roads::available().load() && !eng::two(); }
-int road_row() { return g_nc + int(story::state().installed) + (g_give ? 2 : 0); }
-int cheat_rows() { return g_roads ? roads::count : road_row() + int(show_roads()); }
+bool show_warps() { return warps::available().load() && !eng::two(); }
+int warp_row() { return g_nc + int(story::state().installed) + (g_give ? 2 : 0); }
+int road_row() { return warp_row() + int(show_warps()); }
+int cheat_rows() { return g_page == ROADS ? roads::count : g_page == WARPS ? warps::count : road_row() + int(show_roads()); }
 
 // The TRR menu (F11): its rows, in this order. key: the key that opens it from there (null: the Customize key).
 enum HubEntry { HUB_FEATURES, HUB_GRAPHICS, HUB_WORLD, HUB_WEATHER, HUB_TOWN, HUB_FILMS, HUB_AI, HUB_CHEATS, HUB_UPDATES, HUB_REPORT, HUB_N };
@@ -241,6 +255,7 @@ int g_cross_size = 24;     // pixels at a 1080-pixel-high game window
 bool g_cross_shown = false;
 RECT g_cross_rect = {};
 int g_cross_px = 25;       // size of the cross itself; the window is bigger to leave room for the hit marker
+bool g_marker_only = false; // GUNS: also acknowledge a hit without aim mode
 int g_marker_drawn = 0;    // hit marker in the last paint (0 none, 1 hit, 2 kill)
 HWND g_game_cache = nullptr;
 ULONGLONG g_game_cache_ms = 0;
@@ -300,7 +315,7 @@ void marker_paint(HDC dc, int c, int n, int kind) {
     const bool head = kind >= 3;
     const double r0 = n * (kind >= 2 ? 0.42 : 0.40), r1 = n * (kind >= 2 ? 0.95 : 0.78);
     const int w = (n >= 40 ? 3 : 2) + (head ? 1 : 0);
-    const COLORREF col = head ? g_col_head : (kind == 2 ? g_col_kill : g_col_hit);
+    const COLORREF col = kind==2 && fight::spread(n)>0 ? RGB(255,64,49) : head ? g_col_head : (kind == 2 ? g_col_kill : g_col_hit);
     for (int pass = 0; pass < 2; ++pass) {
         HPEN pen = CreatePen(PS_SOLID, pass == 0 ? w + 2 : w, pass == 0 ? RGB(0, 0, 0) : col);
         HGDIOBJ old = SelectObject(dc, pen);
@@ -316,6 +331,7 @@ void marker_paint(HDC dc, int c, int n, int kind) {
 }
 
 // Four short bars around a centre dot, white with a black outline so it reads on any background.
+int g_gap_drawn = 0; // GUNS
 void cross_paint(HWND h) {
     PAINTSTRUCT ps;
     HDC dc = BeginPaint(h, &ps);
@@ -328,9 +344,12 @@ void cross_paint(HWND h) {
     const int c = rc.right / 2;
     g_marker_drawn = hit_marker();
     if (g_marker_drawn) marker_paint(dc, c, n, g_marker_drawn);
+    if (g_marker_only) { EndPaint(h, &ps); return; }
     const int t = n >= 36 ? 2 : 1;            // bar thickness
-    const int gap = n / 6 > 2 ? n / 6 : 2;    // empty space around the centre
-    const int len = n / 2 - gap - 1;          // bar length
+    const int baseGap = n / 6 > 2 ? n / 6 : 2;
+    g_gap_drawn = fight::spread(n);
+    const int gap = baseGap + g_gap_drawn;
+    const int len = n / 2 - baseGap - 1;          // bar length
     HBRUSH black = CreateSolidBrush(RGB(0, 0, 0));
     HBRUSH white = CreateSolidBrush(RGB(255, 255, 255));
     for (int pass = 0; pass < 2; ++pass) {
@@ -360,7 +379,10 @@ void aspect_tick() {
 
 void cross_tick() {
     if (!g_cross) return;
-    bool want = g_cross_cfg && aim_crosshair_wanted() && game_focused() && !wheel_is_open() && !map_is_open() &&
+    const bool scope = aim_crosshair_wanted();
+    const bool changed = g_marker_only == scope;
+    g_marker_only = !scope;
+    bool want = g_cross_cfg && (scope || (hit_marker() && fight::spread(25))) && game_focused() && !wheel_is_open() && !map_is_open() &&
                 g_screen == ui::S_NONE;
     RECT r{};
     if (want) {
@@ -376,7 +398,7 @@ void cross_tick() {
             sz = sz < 11 ? 11 : (sz > 121 ? 121 : sz);
             sz |= 1;   // odd, so there is a centre pixel
             g_cross_px = sz;
-            const int win = sz * 2 + 1;   // room for the hit marker around the cross
+            const int win = sz * (fight::spread(sz) ? 10 : 2) + 1;   // room for the hit marker around the cross
             const int cx = o.x + (cr.right - cr.left) / 2, cy = o.y + (cr.bottom - cr.top) / 2;
             r = RECT{cx - win / 2, cy - win / 2, cx - win / 2 + win, cy - win / 2 + win};
         }
@@ -390,7 +412,7 @@ void cross_tick() {
         SetWindowPos(g_cross, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(g_cross, nullptr, FALSE);
         g_cross_shown = true;
-    } else if (hit_marker() != g_marker_drawn) {
+    } else if (changed || hit_marker() != g_marker_drawn || (!g_marker_only && g_gap_drawn != fight::spread(g_cross_px))) {
         InvalidateRect(g_cross, nullptr, FALSE);   // hit marker appears / goes
     }
 }
@@ -651,7 +673,7 @@ void open_screen(ui::Screen s, const char* why) {
 }
 
 void close_menu(const char* why) {
-    g_roads=false;
+    g_page = CHEATS;
     edit_end(false);
     const int s = g_screen;
     g_screen = ui::S_NONE;
@@ -680,7 +702,7 @@ void open_customize(int from, const char* why) {
 }
 
 void open_cheats(const char* why) {
-    g_roads = false;
+    g_page = CHEATS;
     g_cheat_sel = 0;
     open_screen(ui::S_CHEATS, why);
 }
@@ -929,13 +951,14 @@ void start_choose(bool trr) {
 }
 
 void cheat_activate(bool sideways) {
-    if (g_roads) {
-        if (!sideways && show_roads() && roads::request(g_cheat_sel)) {
-            g_roads = false;
-            close_menu("driving checkpoint");
-        }
+    if (g_page == ROADS) {
+        if (!sideways && show_roads() && roads::request(g_cheat_sel)) close_menu("driving checkpoint");
+    } else if (g_page == WARPS) {
+        if (!sideways && show_warps() && warps::request(g_cheat_sel)) close_menu("a place of Kingsmere");
+    } else if (show_warps() && g_cheat_sel == warp_row()) {
+        if (!sideways) { g_page = WARPS; g_cheat_sel = 0; }
     } else if (g_cheat_sel >= road_row()) {
-        if (show_roads() && !sideways) { g_roads = true; g_cheat_sel = 0; }
+        if (show_roads() && !sideways) { g_page = ROADS; g_cheat_sel = 0; }
     } else if (g_cheat_sel < g_nc) {
         Mod* m = g_cheat[g_cheat_sel];
         m->on = !m->on;
@@ -1049,10 +1072,10 @@ void handle(Key k) {
             else if (k == K_DOWN) g_cheat_sel = (g_cheat_sel + 1) % n;
             else if (k == K_ENTER) cheat_activate(false);
             else if (k == K_LEFT || k == K_RIGHT) cheat_activate(true);
-            else if (k == K_ESC && g_roads) { g_roads = false; g_cheat_sel = show_roads() ? road_row() : 0; }
+            else if (k == K_ESC && g_page != CHEATS) { g_cheat_sel = g_page == WARPS ? warp_row() : road_row(); g_page = CHEATS; g_cheat_sel = (std::min)(g_cheat_sel, cheat_rows() - 1); }
             else if (k == K_ESC) open_hub("back from Cheats");
-            else if (k == K_CHEATS) { g_roads=false; close_menu("closed"); }
-            else if (k == K_OPTIONS && g_nf > 0) { g_roads=false; hub_open(HUB_FEATURES, "key in Cheats"); }
+            else if (k == K_CHEATS) close_menu("closed");
+            else if (k == K_OPTIONS && g_nf > 0) { g_page = CHEATS; hub_open(HUB_FEATURES, "key in Cheats"); }
             break;
         }
     }
@@ -1091,14 +1114,20 @@ void build_view(ui::View& v) {
         v.c[v.cheat_n++] = ui::Cheat{L"All weapons and ammo", false, true};
         v.c[v.cheat_n++] = ui::Cheat{L"All items in this level", false, true};
     }
-    v.roads = g_roads && g_screen == ui::S_CHEATS;
-    if (v.roads) {
+    v.cheat_page = g_screen == ui::S_CHEATS ? g_page : CHEATS;
+    if (v.cheat_page == WARPS) {
+        v.cheat_n = 0;
+        for (const auto& p : warps::places)
+            v.c[v.cheat_n++] = ui::Cheat{p.label,false,true,p.kind == warps::Again ? L"RESTART" : L"GO",p.group};
+    } else if (v.cheat_page == ROADS) {
         v.cheat_n = 0;
         for (const auto& p : roads::points)
             v.c[v.cheat_n++] = ui::Cheat{p.label,false,true,L"GO"};
-    } else if (show_roads() && v.cheat_n < ui::kMaxCheats) {
-        v.c[v.cheat_n++] = ui::Cheat{L"Driving checkpoints",false,true,L"OPEN"};
+    } else {
+        if (show_warps()) v.c[v.cheat_n++] = ui::Cheat{L"Go to a place in Kingsmere",false,true,L"OPEN"};
+        if (show_roads()) v.c[v.cheat_n++] = ui::Cheat{L"Driving checkpoints",false,true,L"OPEN"};
     }
+    static_assert(warps::count <= ui::kMaxCheats && roads::count <= ui::kMaxCheats, "the rows of a page");
     v.cheat_sel = g_cheat_sel;
     v.cheat_key = g_key_cheats;
     v.hub_n = 0;

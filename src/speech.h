@@ -10,6 +10,8 @@
 namespace trmod { namespace speech {
 // ---- which line. A story's: the first eight bytes of sha256 of "who|words", the words as they stand in the .quest file (UTF-8).
 uint64_t key(const char* who, const char* words);
+// JOY sound. Optional city wall test, simulation thread only.
+inline bool (*blocked)(const float*, const float*) = nullptr;
 // ---- simulation thread
 enum Kind : int { Face, Herself, Telephone };             // face to face; half aloud, dry, a little lower; through a receiver
 void ready(uint64_t key);                                 // it may be wanted soon. A dozen or so are kept, the one longest unasked goes first
@@ -26,7 +28,7 @@ void quiet();                                             // another level: sile
 // The loudspeaker of a room: a horn's narrow sound and the room's echo, which goes on after the last word. It has a lane of its own: an
 // announcement neither stops who is speaking nor is stopped by it. at: the horn, level units; full level up to 6500 of them, gone at
 // 10400. echo: 1 a station's hall, .3 a room for twenty people, 0 none. Gives the length in milliseconds, 0: there is no recording.
-int announce(uint64_t key, const float* at, float echo);
+int announce(uint64_t key, const float* at, float echo, bool horns = false);
 void hush_hall(int fade_ms);                              // she leaves the room. May be called at any time, also after close()
 std::string story();                                      // for the log and the test channel
 
@@ -37,7 +39,7 @@ State find(float hertz, float size, const std::wstring& words, Clip& out);      
 void expect(float hertz, float size, const std::wstring& words);
 
 // ---- once
-void open(const wchar_t* file);                           // when the mod starts; no file: everything is None
+void open(const wchar_t* file, void (*report)(const char*, ...) = nullptr); // JOY net                           // when the mod starts; no file: everything is None
 void close();
 void tick(bool paused, float volume);                     // simulation thread, every step: a menu or the map stops a line where it is
 void ears(const float* at, float forward_x, float forward_z);                               // simulation thread: who hears it, level units

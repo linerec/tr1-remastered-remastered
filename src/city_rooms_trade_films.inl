@@ -32,7 +32,7 @@ constexpr Film kFilms[] = {
      L"Do not wear wool. K.", L"\ud138\uc637 \uc785\uace0 \ubcf4\uc9c0 \ub9c8\uc138\uc694. K.",
      L"She will not be hanging her coat up for a day or two.", L"\uba70\uce60\uc740 \uc678\ud22c\ub97c \uc637\uac78\uc774\uc5d0 \uac78\uace0 \uc2f6\uc9c0 \uc54a\uc744 \uac83 \uac19\ub2e4."},
     {"vicars", "TWO VICARS|DOWN TANNERS HILL", 0x3E7A3A, 1958, 87, L"PG",
-     L"COMEDY", L"\ucf54\ubbf8\ub514", L"\ud0dc\ub108\uc2a4 \ud790\uc744 \ub0b4\ub824\uac00\ub294 \ub450 \ubaa9\uc0ac",
+     L"COMEDY", L"\ucf54\ubbf8\ub514", L"\ud0dc\ub108\uc2a4 \ud790\uc744 \ub0b4\ub824\uac00\ub294 \ub450 \uc2e0\ubd80",
      L"One parish, one hill, and one brake between them.",
      L"\uad50\uad6c \ud558\ub098, \uc5b8\ub355 \ud558\ub098, \uadf8\ub9ac\uace0 \ub458\uc774 \ub098\ub220 \uc4f0\ub294 \ube0c\ub808\uc774\ud06c \ud558\ub098.",
      L"My mum's favourite. She knew the bicycle. K.", L"\uc800\ud76c \uc5b4\uba38\ub2c8\uac00 \uc81c\uc77c \uc88b\uc544\ud558\uc138\uc694. \uadf8 \uc790\uc804\uac70\ub97c \uc544\uc2e0\ub300\uc694. K.",

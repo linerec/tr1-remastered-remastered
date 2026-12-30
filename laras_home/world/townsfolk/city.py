@@ -891,7 +891,7 @@ class City:
 
 
 # Everyday words for places that have a name of their own.
-PLACES = [('minster,cathedral,대성당,성당', 'minster'), ('library,도서관', 'city library'), ('hospital,infirmary,casualty,병원', 'infirmary'), ('police,police station,경찰서,경찰', 'police'), ('town hall,city hall,council,시청', 'council'), ('museum,박물관', 'museum of kingsmere'),
+PLACES = [('museum,박물관', 'toll house museum'), ('minster,cathedral,대성당,성당', 'minster'), ('library,도서관', 'city library'), ('hospital,infirmary,casualty,병원', 'infirmary'), ('police,police station,경찰서,경찰', 'police'), ('town hall,city hall,council,시청', 'council'), ('museum,박물관', 'museum of kingsmere'),
           ('station,railway station,train station,trains,기차역,역', 'railway'), ('bank,은행', 'kingsmere savings bank'), ('post office,우체국', 'post office'), ('cinema,pictures,영화관,극장', 'sovereign cinema'), ('theatre,연극', 'halcyon theatre'), ('hotel,호텔', 'grand hotel'), ('baths,swimming pool,pool,수영장', 'baths'),
           ('pier,amusements,부두 놀이터,놀이터', 'pier'), ('yard,shipyard,조선소', "straker's yard"), ('port,docks,항구,항만', 'port'), ('football ground,stadium,weir park,축구장,경기장', 'city rovers'), ('college,전문학교', 'technical college'), ('power station,발전소', 'weir lane power station'), ('ferry,여객선,페리', 'night star ferries'),
           ('pub,a drink,술집', 'pub'), ('cafe,coffee,tea,카페,커피', 'cafe'), ('chemist,pharmacy,약국', "chemist's"), ('bakery,bread,빵집', "baker's"), ('butcher,정육점', "butcher's"), ('bookshop,books,서점,책방', 'bookshop'), ('records,record shop,음반', 'record shop'), ('chips,fish and chips,chip shop,피시 앤드 칩스', 'chip shop'),

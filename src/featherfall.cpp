@@ -66,6 +66,6 @@ void featherfall_tick() {
 }  // namespace
 
 Mod featherfall_mod = {"featherfall", "Feather Fall (no fall damage)", featherfall_init, featherfall_tick, featherfall_tick,
-                       nullptr, false, false, BOTH_ON_FOOT};
+                       nullptr, false, false, BOTH_ON_FOOT, true};
 
 }  // namespace trmod

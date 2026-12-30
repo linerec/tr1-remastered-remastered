@@ -80,12 +80,40 @@ enum Act : uint8_t {
     // two or three steps back. Then: looks back over that shoulder; shows the way, after you. Goes on: holds the bag close.
     ActAsideLeft, ActAsideRight, ActJostledLeft, ActJostledRight, ActJostledBack, ActJostledFront, ActStaggered,
     ActLooksAfterLeft, ActLooksAfterRight, ActLetsThrough, ActHoldsBag,
+    // At the stations, in the order of deep_acts.py.
+    ActFlowers, ActRehearse, ActLetter, ActComic, ActLunchBox, ActStrap,
+    ActWhistle, ActDrowse, ActTouchGlass, ActFeedTicket, ActSuitcase, ActHangGlove,
+    ActLightBulb, ActCountHeads, ActSortKeys, ActShutter, ActScarf, ActGatherPapers,
+    ActDropChange, ActHum, ActTicket, ActTurnRing, ActNecktie, ActWarmCup,
+    ActCrossword, ActKnit, ActParcel, ActCricket, ActTuckHair, ActPostcard,
+    ActSpectacles, ActCamera, ActTieParcel, ActReceiver, ActStreetMap, ActFan,
+    ActWarmHands, ActHeadphones, ActZipBag, ActInspectBoot, ActBrushSleeve, ActViolinCase,
+    ActBread, ActLiftCap, ActWringCloth, ActLeanWall, ActSlump, ActWristwatch,
+    ActTiptoe, ActSitFloor, ActBeg, ActGuitar, ActFiddle, ActAccordion,
+    ActWeep,
+    ActFrontChips, ActFrontCast, ActFrontPoint, ActFrontPhoto, ActFrontCount, ActFrontPaint, ActFrontHat,
     kActs
 };
 // How somebody walks, stands, waits, talks and listens; the other acts are the same for all.
 enum Manner : uint8_t {
     MannerPlain, MannerBrisk, MannerTired, MannerLow, MannerCross, MannerMerry, MannerNervous, MannerDrunk,
     MannerLimping, MannerStrolling, MannerOld, kManners
+};
+// What people do at the sea, over and above the acts: PersonState::beach. `act` beside it says what the rest of the town takes
+// it for (ActStand, ActSitFloor, ActKneel ...), so nothing else has to know these. Made by laras_home/city/beach_acts.py, in
+// this order; a bank without them shows `act`. Kneels, sits, lies and swims: the ground says nothing to the feet.
+enum Beach : uint8_t {
+    BeachNone,
+    BeachDig, BeachPat, BeachScoop, BeachSpade, BeachPaddle, BeachCold, BeachSplash, BeachHopWave, BeachThrow, BeachCatch,
+    BeachKick, BeachBowl, BeachBat, BeachRacket, BeachKite, BeachTowel, BeachDry, BeachMallet, BeachUnfold, BeachIce,
+    BeachSkim, BeachTelescope, BeachShade, BeachGust, BeachBreast, BeachCrawl, BeachTread, BeachFloat, BeachSitBack, BeachKnees,
+    BeachRecline, BeachCrab, BeachDetector, BeachRow, BeachWinch, BeachHaul, BeachStrum, BeachBeckon,
+    BeachAstride, BeachHorn, BeachHoist, BeachGaze, BeachCheer,     // a seat with the legs apart (the place is the seat); a cornet; a crane's hand; up at the sky
+    // Winter, night and far off, in the order of folk_acts.py. Skating, the torch, the tray and the sack go along; the slip, the
+    // vault, the cast, the toss and the yawn are once; down a chute the place is the ground he sits on.
+    FolkSkate, FolkStride, FolkSlip, FolkChute, FolkVault, FolkTorch, FolkTray, FolkHose, FolkCast, FolkLampWork, FolkWaveFar,
+    FolkToss, FolkDance, FolkYawn, FolkLookDown, FolkLowerRope, FolkSackRun,
+    kBeach
 };
 // The face. The first are minds::Feeling + 1.
 enum Mien : uint8_t {
@@ -114,6 +142,7 @@ struct PersonState {
     uint8_t manner;         // Manner
     uint8_t mien;           // Mien
     uint8_t felt;           // how much of that face, 0 to 255; it comes in .4 s and goes in 1.5 s by itself
+    uint8_t chat = 0;
     uint8_t loud;           // of what is being said just now
     // How much of the manner, 1 to 255; 0 is all of it, too. Below 160 they do what everybody does and only bear
     // themselves that way: at 64 one sees it from three metres and not from ten.
@@ -124,14 +153,20 @@ struct PersonState {
     // the right one ahead, the eyes stay on the way. sway: the upper body knocked to the right and ahead. Grown-ups only.
     int8_t turned = 0, sway[2] = {0, 0};
     float motion[4] = {}, injury[4] = {};
+    // How far a train or a moving stair has taken them in all, city units along x and z: their feet stay on that, not on the ground under it.
+    float rides[2] = {};
+    uint8_t beach = 0;      // Beach: what the body really does, if not 0
 };
-enum : uint8_t { SignAway = 1 };
+enum : uint8_t { SignAway = 1, SignFade = 2 };          // upper seven bits of signs: fraction to fade, 0..127
 struct Person {
     PersonState was, now;   // the last two steps of whoever moves them
     uint8_t before;         // the act this one came from
     uint8_t before_manner;  // and its manner; since starts anew when either changes
     uint16_t look;          // people_look()
     uint16_t wears;         // people_wears(); 0: what goes with the look
+    uint8_t outfit = 0;     // outdoors: automatic, mid-season, summer, winter
+    uint8_t winter = 0;     // closed line: 1 wet, 2 in shadow, 3 teller, 4 lifting his hat, 5 in carriage
+    uint64_t owner = 0;     // JOY folk: stable across list reordering, zero for unnamed extras
 };
 
 // people.trp and people.tex; after city::open
@@ -147,13 +182,18 @@ void people(const Person* list, unsigned n, float between);                // co
 // year, one sooner and one later, and in a room (kIndoors of city_rooms.h) most have their coats off: the number of the
 // look stays, and with it all else.
 unsigned people_look(const char* kind, uint32_t seed);
+// Of the one who does `act` within a step of p (as drawn last): how many rows into that clip, and how large the figure.
+bool people_beat(int act, const float* p, float& row, float& tall);
 // In whose clothes: those of another look of the same kind, for the same seed always the same ones. Face, hair, height
 // and build stay those of the look, so that a few hundred looks of a kind are many thousand people.
+uint16_t beach_look(const char* kind, uint32_t seed);
+uint16_t people_beach_wears(unsigned look, uint32_t seed);
 uint16_t people_wears(unsigned look, uint32_t seed);
 // metres a second at which this one looks natural in that act; 0 in one place. bears: as in PersonState
 float people_pace(unsigned look, Act act, Manner manner = MannerPlain, uint8_t bears = 0);
 float people_height(unsigned look);              // metres
 float people_lasts(unsigned look, Act act);      // seconds of what happens once; 0 for what goes on
+float people_beach_lasts(unsigned look, Beach b);    // the same of those; below 0: this bank has it not
 // How far one has come since such an act began, from where and as he stood then: metres ahead and to the right, radians
 // to add to his yaw. For ActStepBack, ActTurned and ActAsideLeft to ActStaggered, whose shoes stay where they step if
 // whoever moves them does this.
@@ -178,5 +218,5 @@ bool people_there();
 Stats people_count();                    // asks the card and waits: for tests
 void people_frame(const PeopleView& v);
 void people_cast(const float* cast);
-void people_draw();
+void people_draw(bool squares = false);     // squares: the picture of rates is bound (city_rate.inl)
 } }

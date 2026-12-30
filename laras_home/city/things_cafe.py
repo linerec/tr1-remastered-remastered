@@ -341,9 +341,14 @@ def ck_lemon(k):
     k.poly([g[0][i] for i in range(7)], ('cloth', rgb(250, 214, 120)))
     k.poly([g[-1][i] for i in range(6, -1, -1)], ('cloth', rgb(206, 146, 64)))
     k.sheet(np.array([[(x, y+.002, z*.86) for x, y, z in q[2:5]] for q in g]), SNOW, flip=True)
-    for x, t in ((-.125, 14), (-.158, 24)):
-        with k.at(x, .004, 0, roll=70+t):
-            k.poly([(z, y, 0) for _, y, z in g[0]], ('cloth', rgb(250, 214, 120)))
+    for x, t in ((-.090, 12), (-.119, 20)):
+        with k.at(x, .004, 0, roll=t):
+            shape = [(0, y, z) for _, y, z in g[0]]
+            left = [(-.014, y, z) for _, y, z in shape]
+            crumb = ('cloth', rgb(250, 214, 120))
+            k.poly(shape, crumb)
+            k.poly(left[::-1], crumb)
+            k.quads([[a, c, d, b] for a, b, c, d in zip(shape, shape[1:]+shape[:1], left, left[1:]+left[:1])], ('cloth', rgb(201, 136, 63)))
 
 
 @thing

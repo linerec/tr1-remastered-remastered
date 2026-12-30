@@ -1,0 +1,87 @@
+; 탑 아래층 실측
+
+[talk door_ring]
+prompt = 현장 소장
+say = foreman: 크로프트 아가씨? 탑에 세 명을 올려 보냈습니다. 저까지 치면 넷이고요.
+say = lara: 몇 명이나 내려왔죠?
+say = foreman: 넷 다요! 그놈의… 길이가 문제입니다. 밖은 열세 걸음인데 안은 열한 걸음이에요.
+say = foreman: 도면대로 지었습니다. 직접 재 보세요. 절벽 쪽 빨간 말뚝부터요.
+do = note 산 위 페루 입구 왼쪽. 절벽 쪽 빨간 말뚝에 분필로 표시하자.
+
+[talk door_early]
+say = lara: 배수로까지 그대로 만들었네.
+
+[talk door_outside]
+prompt = 절벽 쪽에 표시하기
+
+[talk door_inside]
+prompt = 안쪽 모서리에 표시하기
+
+[talk door_wall]
+prompt = 끝 벽을 두드리기
+
+[talk door_sound]
+say = lara: 두 군데서 빈 소리가 나. 내 두 걸음이 여기 있었군.
+say = lara: 이 문 탁본 마흔일곱 장 값을 냈지. 그것도 세어 봐야겠어.
+do = note 박물관 조명 탁자 서랍에 든 탁본을 세어 보자.
+
+[talk door_drawer]
+prompt = 탁본 세기
+say = lara: 마흔다섯, 마흔여섯. 그리고 아주 깨끗한 압지 한 장.
+say = lara: 영수증에 판매자 이름이 없어. 생선 부두의 브렌다가 경매 장부를 갖고 있지.
+do = note 마흔여섯 번째 탁본을 판 사람은 누구지? 생선 부두의 브렌다에게 묻자.
+
+[talk door_early_glass]
+prompt = 표지 읽기
+say = lara: 성문 실측도. 석공들이 또 꺼내 봤군.
+
+[talk door_missing]
+prompt = 마지막 탁본 찾기
+say = lara: 아직 한 장이 모자라.
+
+[talk door_lay]
+prompt = 46번 위에 47번 놓기
+
+[talk door_read]
+say = lara: 빗자루 자루부터 꽂고 가운데서 시작해. 왼쪽, 오른쪽으로 갈수록 넓게 쓸어.
+say = lara: 해가 지면 모형 탑에서 해 봐야지. 인부도, 구경꾼도 없을 테니.
+do = note 어두워지면 탑으로. 서재 의자에서 밤 아홉 시까지 눈을 붙일 수 있다.
+
+[talk door_again]
+prompt = 쓸어 갈 순서 다시 보기
+
+[talk door_night]
+prompt = 밤에 돌아오기
+say = lara: 어두워진 다음에. 아홉 시까지 서재에서 좀 쉬면 되겠어.
+
+[talk door_key]
+prompt = 빗자루 자루 끼우기
+
+[talk door_lunch]
+say = lara: 어머. 샌드위치에 쪽지가 붙어 있네.
+say = lara: ‘도면대로 두 걸음. 제가 먼저 왔다는 증거로 샌드위치를 둡니다.’
+say = lara: 한 수 앞서셨네. 파빌리온에 가서 셴 선생님을 찾아야겠어.
+do = note 파빌리온 무대에 상자를 들고 계신 셴 선생님을 찾아가자.
+
+[talk door_note]
+prompt = 연필로 쓴 쪽지 읽기
+say = -: 도면대로 두 걸음. 제가 먼저 왔다는 증거로 샌드위치를 둡니다.
+
+[talk door_cross]
+prompt = 만리장성으로 건너가기
+
+[talk door_count]
+say = lara: 하나.
+say = lara: 둘.
+say = lara: 셋.
+say = lara: 넷.
+say = lara: 다섯.
+say = lara: 여섯.
+say = lara: 일곱.
+say = lara: 여덟.
+say = lara: 아홉.
+say = lara: 열.
+say = lara: 열하나.
+say = lara: 열둘.
+say = lara: 열셋.
+say = lara: 이참에 기록도 재 볼까?

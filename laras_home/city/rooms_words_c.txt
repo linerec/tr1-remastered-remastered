@@ -15,8 +15,8 @@ lt_penny_run|{t} at once. The whole shelf sighs.|한꺼번에 {t}개. 선반이 
 lt_penny_token|A brass whelk on a ring. Nobody needs one. She keeps it.|고리에 달린 놋쇠 고둥. 아무 쓸모 없지만 챙긴다.
 lt_penny_out|She gives the {t} left to a boy who has been watching.|남은 {t}개는 구경하던 꼬마에게 준다.
 lt_penny_end|All of it is on the shelf now, where it always was.|동전은 모두 선반 위에 있다. 원래 그랬듯이.
-lt_change_1|Fifty pence of twos? Mind the tub, love, it has a hole in it.|2펜스짜리로 오십 펜스어치요? 통 조심해요, 바닥에 구멍이 났거든.
-lt_change_2|The crane? It closes one time in nine. I did not tell you that.|인형 뽑기요? 아홉 번에 한 번 꽉 잡아요. 나한테 들었다고 하지 말고.
+lt_change_1|Fifty pence of twos? Mind the tub, love, it has a hole in it.|2펜스짜리로 오십 펜스어치요? 통 조심해요, 바닥에 구멍이 났거든요.
+lt_change_2|The crane? It closes one time in nine. I did not tell you that.|인형 뽑기요? 아홉 번에 한 번 꽉 잡아요. 저한테 들었다고 하시면 안 돼요.
 lt_change_3|He has been at the Cove since the Easter before last. We dust him.|저분은 재작년 부활절부터 저 기계 앞에 있어요. 먼지는 우리가 털어 주죠.
 lt_change_4|Highest score of the summer gets a goldfish. The goldfish is called Kevin.|이번 여름 최고 점수에는 금붕어를 줘요. 금붕어 이름은 케빈이고요.
 # The launderette
@@ -43,17 +43,17 @@ ballantyne|Ballantyne|밸런타인 이발소
 do_barber_chair|Sit in the chair|의자에 앉기
 do_barber_card|Look at the card of styles|머리 모양 안내판 보기
 do_barber_talk|Ask the barber|이발사에게 말 걸기
-barber_1|Hot towel first. It stops people telling me what they want.|뜨거운 수건 먼저요. 그래야 손님이 주문을 못 하거든.
+barber_1|Hot towel first. It stops people telling me what they want.|뜨거운 수건 먼저요. 그래야 손님이 주문을 못 하시거든요.
 barber_2|Just the ends? They all say just the ends.|끝만요? 다들 끝만이라고 하지.
-barber_3|I cut your sort of plait once. Nineteen sixty-eight. We were both sorry.|이렇게 땋은 머리는 한 번 잘라 봤어요. 육십팔년에. 둘 다 후회했지.
-barber_4|Going anywhere nice? No, do not tell me. Somewhere with snakes.|어디 좋은 데 가요? 아니, 말 안 해도 돼요. 뱀 나오는 데겠지.
+barber_3|I cut your sort of plait once. Nineteen sixty-eight. We were both sorry.|이렇게 땋은 머리는 한 번 잘라 봤어요. 육십팔년에. 둘 다 후회했죠.
+barber_4|Going anywhere nice? No, do not tell me. Somewhere with snakes.|어디 좋은 데 가요? 아니, 말 안 해도 돼요. 뱀 나오는 데겠죠.
 barber_5|Rovers. Do not talk to me about Rovers.|로버스요? 내 앞에서 로버스 얘기는 하지 마요.
 barber_6|My father cut hair in this chair. The hair is still behind the skirting.|아버지도 이 의자에서 머리를 잘랐어요. 그 머리카락이 아직 걸레받이 뒤에 있고.
-barber_7|There. Nobody will notice. That is the art of it.|자. 아무도 모를 거예요. 그게 기술이지.
+barber_7|There. Nobody will notice. That is the art of it.|자. 아무도 모를 거예요. 그게 기술이죠.
 barber_8|Three pounds fifty. For you, three pounds fifty.|삼 파운드 오십. 손님한테는 특별히, 삼 파운드 오십.
 card_1|Twelve styles, all from 1974. Number nine has been crossed out, twice.|열두 가지, 전부 1974년 것이다. 구 번에는 줄이 그어져 있다. 두 번이나.
 card_2|Number four is called The Executive. It has a fringe.|사 번 이름은 '중역'이다. 앞머리가 있다.
 card_3|Somebody has pencilled in a thirteenth: As You Were.|누가 연필로 열세 번째를 적어 놓았다. '그냥 그대로'.
 talk_1|No appointments. You sit, you wait, you learn something about football.|예약은 안 받아요. 앉아서 기다리다 보면 축구를 좀 배우게 되죠.
 talk_2|The left chair is for talkers. The right one is for people I like.|왼쪽 의자는 말 많은 손님 자리. 오른쪽은 내가 좋아하는 손님 자리.
-talk_3|That pole has turned since 1931. We oil it at Whitsun.|저 간판은 1931년부터 돌아요. 기름은 오순절에 치고.
+talk_3|That pole has turned since 1931. We oil it at Whitsun.|저 이발소 회전등은 1931년부터 돌아요. 기름은 오순절에 치고요.

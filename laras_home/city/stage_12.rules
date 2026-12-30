@@ -1,0 +1,35 @@
+# Section I
+enter kc_walk first : beast inspector 1
+enter kc_halt first : lamps kc_halt 0
+near ring_here 3 if !rang : sound kc_phone at bell ; beast rat 1 ; set rang
+enter kc_cable first : lamps kc_cable 0 ; sound kc_hum at hum
+use sw_bolt if !unbolted needs fuse : work kw_latch 1 for 2.4 ; set boltfree
+near kw_catch 1.07 if boltfree & !unbolted : work kw_latch 1 ; work kw_net 1 ; set unbolted
+use sw_fusebox if unbolted needs fuse spends : lamps kc_halt 1 ; lamps kc_cable 1 ; work ke_feed 1 ; work ke_arc 1 ; set power
+near spark 3 if power : sound kc_spark at spark
+use sw_signal if power & !cabin : work ke_out 1 for 2.3 ; set released
+near ke_catch .93 if released & !cabin : work ke_out 1 ; work kh_lock 1 ; set cabin
+use sw_points if cabin : work kh_step 1 ; set points ; sound kc_pass
+use sw_kiosk if points needs kioskkey spends : work kh_wire 1
+take token1 : lamps kc_halt 0 ; beast rat 2 ; beast coat 1
+use sw_run if !gate1 needs token1 : work kh_stop 1 for 10
+use sw_inside needs token1 : work kh_stop 1
+use sg_1 needs token1 : work kg_1 1 ; work kh_stop 1 ; gate 1
+
+# Section II
+enter kc_shed first : lamps kc_shed 1 ; beast inspector 1
+near bt_coat_2 7 : beast coat 1 2
+near bt_coat_3 6 : beast coat 3 4
+enter kc_pits first : beast rat 1 2
+use sw_drain if !drained : level kp_main .12 ; work kp_dam 1 for 6 ; set draining
+near kp_catch 1.02 if draining & !drained : work kp_dam 1 ; set drained
+use sw_pitbolt if drained needs crank : work kb_low 1 ; set pitbolt
+use sw_table if pitbolt needs crank spends : work kc_table .333333 ; set bridge
+use sw_hoist if bridge & !under : work kc_table .666667 ; work kb_lift 1 ; set under
+use sw_rail if under & !loft : work kb_high 1 for 3.4 ; set lifted
+near kb_catch 1.03 if lifted & !loft : work kb_high 1 ; set loft
+use sw_crane if under needs accu spends : work kc_crane 1 ; set charged
+use sw_trolley if charged & !hood : work kc_trolley 1 ; work kc_table 1 ; work kb_flue 1 ; set hood
+use sw_skylight if hood & !dark2 : work kb_glass 1 for 9
+take token2 : work kb_glass 1 ; lamps kc_shed 0 ; beast brolly 1 2 3 4 5 6 ; work kc_table 0 ; work kb_return 1 ; set dark2
+use sg_2 needs token2 : work kg_2 1 ; gate 2

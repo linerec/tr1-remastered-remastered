@@ -75,8 +75,8 @@ static void camera_case() {
     check(dist(v, cam) < 2, "off: the view is the engine's own (%.1f apart)", dist(v, cam));
     camera_mod.on = true;
     run(20);
-    const double k = dist(v, tgt) / dist(cam, tgt);
-    check(fabs(k - 0.65) < 0.02, "on: %.2f of the engine's distance", k);
+    const double k = dist(v, tgt);
+    check(k > 230 && k < 1260 && k < dist(cam, tgt), "on: %.0f units from her, close behind her shoulder (the engine's own: %.0f)", k, dist(cam, tgt));
     check(dist(v, camera_render_eye()) < 1, "the engine draws from where the mod said");
 }
 

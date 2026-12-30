@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <vector>
+#include "city_data.h"
 
 namespace trmod { namespace errand {
 constexpr float kMetre = 434.f, kTick = 1 / 30.f;
@@ -123,22 +124,31 @@ class Guide : public Mover {
 public:
     size_t next = 0;
     bool there = false, waiting = false;
-    void put(const P3& at, float turn) { p = at; yaw = turn; next = 0; there = waiting = false; gait = Gait::Stands; walked = 0; }
+    int paused = 0;
+    void put(const P3& at, float turn) { p = at; yaw = turn; next = 0; paused = 0; there = waiting = false; gait = Gait::Stands; walked = 0; }
     // way: x z .. in units; waits: metres. The height is the game's business.
-    void step(const std::vector<double>& way, const P3& her, float waits, const Pace& pace) {
+    void step(const std::vector<double>& way, const P3& her, float waits, const Pace& pace,
+              bool hurry = false, int pause = 0, float facing = 0) {
         const float d = flat(p, her);
         if (next * 2 + 1 >= way.size()) {
             gait = Gait::Stands;
-            yaw = turned(yaw, toward(p, her), .08f);
-            there = there || d < (std::min)(waits, 5.f);
+            if (pause) {
+                yaw = turned(yaw, facing, .08f);
+                if (paused < pause) ++paused;
+                there = paused >= pause && (!waits || d < waits);
+            } else if (!waits) there = true;
+            else {
+                yaw = turned(yaw, toward(p, her), .08f);
+                there = there || d < (std::min)(waits, 5.f);
+            }
             return;
         }
-        waiting = waiting ? d > waits * .55f : d > waits;
+        waiting = waits > 0 && d > waits * (waiting ? .55f : 1.f);
         if (waiting) { gait = Gait::Stands; yaw = turned(yaw, toward(p, her), .08f); return; }
         const P3 to = {float(way[next * 2]), p.y, float(way[next * 2 + 1])};
         const float left = flat(p, to);
         if (left < .12f) { ++next; return; }
-        gait = Gait::Walks;
+        gait = hurry && pace.hurry > pace.walk ? Gait::Hurries : Gait::Walks;
         const float u = (std::min)(1.f, speed(pace) * kTick / left);
         go({p.x + (to.x - p.x) * u, p.y, p.z + (to.z - p.z) * u}, toward(p, to), pace);
     }
@@ -167,11 +177,28 @@ private:
     bool rides_ = false, known_ = false;
 };
 
-// Does he see her: ahead of him, near enough; what stands between them is the caller's to find out. Close by he hears her.
-inline bool in_view(const P3& eye, float yaw, const P3& her, float metres) {
+// Chest and LAMP are both in city units (y up). Use the strongest pool, narrowing its fringe
+// for recognition. At noon everybody gets full range. lamps is the calendar's dusk blend.
+inline float sight_scale(const P3& chest, const city::Lamp* list, size_t count, float lamps, bool window, bool shade) {
+    if (lamps <= 0) return 1;
+    float light = window ? 1.f : 0.f;
+    for (size_t i = 0; i < count && light < 1 && !shade; ++i) {
+        const auto& l = list[i];
+        if (l.reach <= 0 || !l.power) continue;
+        const float x = l.x - chest.x, z = l.z - chest.z, y = l.y - chest.y;
+        const float k = 1 - (x*x + y*y + z*z) / (l.reach*l.reach);
+        if (k > 0) light = (std::max)(light, k*k*k*k * std::fabs(l.power));
+    }
+    const float night = shade ? .24f : .36f + .64f * (std::min)(1.f, light);
+    return 1 - (std::min)(1.f, lamps) * (1 - night);
+}
+
+// A shop window adds a narrow cone straight behind him. Walls are still the caller's business.
+inline bool in_view(const P3& eye, float yaw, const P3& her, float metres, bool glass = false) {
     const float d = flat(eye, her);
     if (std::fabs(eye.y - her.y) > 3.2f * kMetre) return false;
-    return d < 1.6f || (d < metres && std::fabs(std::remainder(toward(eye, her) - yaw, 6.2831853f)) < 1.05f);
+    const float off = std::fabs(std::remainder(toward(eye, her) - yaw, 6.2831853f));
+    return d < 1.6f || (d < metres && (off < 1.05f || (glass && off > 2.86f)));
 }
 
 // How long somebody needs to read a line that goes by, in ticks: Korean says more in a letter.

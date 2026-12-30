@@ -80,10 +80,12 @@ struct Fade { bool in = true; int length = 600; float rgb[3] = {}; int block = -
 // Many of one model: soldiers far off. They stand in rows or anywhere in a rectangle and may all go one way.
 struct Crowd { std::string id, model, clip; int count = 0, rows = 0; float box[4] = {}, yaw = 0, go[2] = {}, loose = .3f; uint32_t seed = 1; int block = -1; };
 struct Flat { std::string who; float rgb[3] = {}, much = 1; int block = -1; };         // one colour instead of his own: a figure against the light
+struct Glass { float a, b; int block; };
 struct Shot {
     int number = 0, length = 0, lead = 0, line = 0;                         // line: of the file, for complaints
     std::string set; Air air; Grade grade; Slit slit; float pane[2] = {}; bool expose = false; float exposure[2] = {1, 1}; float key[4] = {};
     Conds when;
+    std::vector<Glass> glass;
     std::vector<Conds> blocks;
     std::vector<Path> paths; std::vector<Act> acts; std::vector<Face> faces; std::vector<Look> looks; std::vector<Hold> holds; std::vector<Show> shows;
     std::vector<Furrow> furrows; std::vector<Spin> spins; std::vector<Rope> ropes; std::vector<Fx> fx; std::vector<Light> lights; std::vector<Sound> sounds; std::vector<Caption> captions;
@@ -562,7 +564,11 @@ private:
             }
             return;
         }
-        if (k == "pane") { q.pane[0] = q.pane[1] = w.want("how wet, 0 to 1"); if (w.take(">")) q.pane[1] = w.want("how wet"); return; }      // rain on a window right before the lens
+        if (k == "pane") {
+            const float wet = w.want("how wet, 0 to 1");
+            q.glass.push_back({wet, w.take(">") ? w.want("how wet") : wet, block()});
+            return;
+        }
         if (k == "expose") { q.expose = true; q.exposure[0] = q.exposure[1] = w.want("exposure"); if (w.take(">")) q.exposure[1] = w.want("exposure"); return; }
         if (k == "key") { if (!detail::colour(w.next(), q.key)) throw std::string("key rrggbb strength"); q.key[3] = w.want("strength"); return; }
         throw "unknown word \"" + k + "\"";
@@ -619,6 +625,9 @@ inline std::vector<Shot> resolve(const Film& film, const World& world, const Voi
         const auto keep = [&](auto& list) {
             list.erase(std::remove_if(list.begin(), list.end(), [&](const auto& e) { return e.block >= 0 && !holds(s.blocks[size_t(e.block)], world); }), list.end());
         };
+        keep(q.glass);
+        for (const auto& g : q.glass) { q.pane[0] = g.a; q.pane[1] = g.b; }
+        q.glass.clear();
         keep(q.paths); keep(q.acts); keep(q.faces); keep(q.looks); keep(q.holds); keep(q.shows); keep(q.spins); keep(q.furrows); keep(q.ropes); keep(q.fx); keep(q.lights); keep(q.sounds);
         keep(q.captions); keep(q.lines); keep(q.cams); keep(q.shakes); keep(q.fades); keep(q.crowds); keep(q.flats); keep(q.shines);
         if (q.cams.empty()) continue;

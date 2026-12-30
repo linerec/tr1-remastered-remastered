@@ -122,3 +122,5 @@ int main() {
     printf("%s\n", errors ? "RESULT FAIL" : "ALL PASS");
     return errors != 0;
 }
+
+#include "stubs_section.h"

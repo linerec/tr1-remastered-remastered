@@ -181,7 +181,7 @@ class Chat:
             if scene.get('thought'):                        # two marks: the rules for everybody, the sheet for this one
                 cut = scene['rules']
                 body['system'] = [{'type': 'text', 'text': s, 'cache_control': {'type': 'ephemeral'}} for s in (system[:cut], system[cut:]) if s]
-                if self.model.endswith('-5-5'):             # a line in the street wants no long thinking
+                if self.model.endswith(('-5-5', '-5-6')):           # a line in the street wants no long thinking
                     body['output_config'] = {'effort': 'low'}
                     if 'haiku' in self.model:
                         body['thinking'] = {'type': 'disabled'}
@@ -190,7 +190,9 @@ class Chat:
                 headers['Authorization'] = 'Bearer ' + self.key
             body['messages'].insert(0, {'role': 'system', 'content': system})
             if self.kind == 'gemini':
-                body.update(reasoning_effort='low', response_format={'type':'json_object'})
+                body['reasoning_effort'] = 'low'
+                if not scene.get('plain'):
+                    body['response_format'] = {'type':'json_object'}
         return headers, body
 
     def __call__(self, scene):
@@ -233,11 +235,15 @@ class ClaudePlan:
                 and info.get('apiProvider') == 'firstParty' and info.get('subscriptionType')):
             raise ProviderError('Claude 구독 계정으로 Claude Code에 로그인하세요.')
 
-    def _run(self, args, data=''):
+    @staticmethod
+    def env():
         # Do not inherit an alternate API endpoint or unrelated credentials.
         keep = {'PATH','HOME','USERPROFILE','HOMEDRIVE','HOMEPATH','SYSTEMROOT','WINDIR','APPDATA',
                 'LOCALAPPDATA','TEMP','TMP','LANG','PATHEXT','PROGRAMFILES','COMSPEC','USER','USERNAME'}
-        env = {k:v for k,v in os.environ.items() if k.upper() in keep}
+        return {k:v for k,v in os.environ.items() if k.upper() in keep}
+
+    def _run(self, args, data=''):
+        env = self.env()
         with tempfile.TemporaryDirectory(prefix='trr-chat-') as folder:
             try:
                 result = subprocess.run([self.exe, *args], cwd=folder, env=env, input=data.encode('utf-8'),

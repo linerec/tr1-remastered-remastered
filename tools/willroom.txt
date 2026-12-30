@@ -1,0 +1,10 @@
+# Run every eligible list entry to completion, refuse every invitation.
+all
+refuse
+walk take_her_there
+walk fetch_tea
+bar sit_with_her
+bar fetch_tea
+bar turn_back_again
+personal
+minutes 10000

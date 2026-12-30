@@ -25,7 +25,7 @@ const std::vector<Spot_>& tag_spots() {
     static std::vector<Spot_> s;
     if (s.empty()) s = {
         by_door("St Agnes Road", 9, 420, 330),               // 0 a video recorder on a kitchen chair
-        here(194.2f, 291.1f, .35f),                          // 1 a wooden gauge with two slots, on the fruit stall's corner
+        here(198.2f, 293.0f, .55f),                          // 1 a wooden gauge with two slots, clear of market stalls by the cross
         here(372.6f, 302.4f, 2.6f),                          // 2 a telephone card, on a post by the Dock Road boxes
         here(264.4f, 403.4f, 0),                             // 3 the railway's old sign
         here(331.0f, 47.3f, 1.55f),                          // 4 a sweet jar of plastic sea creatures, at a beach hut

@@ -259,6 +259,7 @@ vec3 rk_wet_road(vec3 c,vec3 p,vec3 v,float dist) {
 // Thin planes fixed to the world, sampled only up to the first solid
 // surface. The distribution is constant per cell as drops pass the camera.
 float rk_drops(vec3 eye,vec3 dir,float dist) {
+    if(uOverAt.z>0. && eye.z>480.*1024.) return 0.; // Kingsmere draws its own wind-angled precipitation
     bool east=abs(dir.x)>abs(dir.z);
     float travel=east?dir.x:dir.z;
     if(abs(travel)<.12)return 0.;
@@ -289,6 +290,7 @@ float rk_drops(vec3 eye,vec3 dir,float dist) {
 }
 // Snow: soft flakes on planes fixed to the world, drifting down and sideways.
 float rk_flakes(vec3 eye,vec3 dir,float dist) {
+    if(uOverAt.z>0. && eye.z>480.*1024.) return 0.; // Kingsmere draws its own wind-angled precipitation
     bool east=abs(dir.x)>abs(dir.z);
     float travel=east?dir.x:dir.z;
     if(abs(travel)<.12)return 0.;

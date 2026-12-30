@@ -192,7 +192,7 @@ public:
         if (px < 20) return;                                  // on the desk one reads no more than that; in her hand there is the rest
         for (float ln = y + px * 1.2f; ln < px * 19; ln += px * 2.1f) c.line(w * .06f, ln, w * .94f, ln, 0x5090A8C0, 1.5f);
         c.turn(-2.f, w * .5f, px * 21);
-        c.text(k ? L"\ub113\uce58\uba74 \ub274\uc2a4\ub97c \uc904\uc77c \uac83. \ub274\uc2a4\ub294 \ubd88\ud3c9\uc774 \uc5c6\ub2e4." : L"If we overrun, shorten the news. It never complains.", hand(), px * .95f, 0xFF3A58B0, w * .10f, px * 19.6f, w * .80f);
+        c.text(k ? L"\ub118\uce58\uba74 \ub274\uc2a4\ub97c \uc904\uc77c \uac83. \ub274\uc2a4\ub294 \ubd88\ud3c9\uc774 \uc5c6\ub2e4." : L"If we overrun, shorten the news. It never complains.", hand(), px * .95f, 0xFF3A58B0, w * .10f, px * 19.6f, w * .80f);
         c.text(k ? L"\uc804\ubd80 \uc815\uac01. \uc2dc\uacc4\uac00 \ud2c0\ub838\uc744 \ub54c\ub9cc \ube7c\uace0." : L"Everything on time, except the clock.", hand(), px * .95f, 0xFFB04030, w * .30f, px * 21.8f, w * .62f, Canvas::RIGHT);
         c.turn(0, 0, 0);
         c.ring(w * .84f, px * 15.f, px * 2.6f, 0x30906A40, px * .3f);                                   // where a mug has stood

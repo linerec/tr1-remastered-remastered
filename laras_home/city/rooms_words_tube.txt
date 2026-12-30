@@ -1,0 +1,18 @@
+kt_1|Tramway bore|전차 터널
+kt_2|Market Bank|시장 비탈
+kt_3|Battery Road|축전지 기관차 측선
+kt_4|Under the harbour|항구 아래
+kt_5|North Works|북쪽 공사장
+do_tr_find1|Take the worn tramway token|닳은 전차 토큰 줍기
+do_tr_find2|Take the enamel plate|법랑 표지판 줍기
+do_tr_find3|Take the driver's whistle|기관사 호루라기 줍기
+do_tr_find4|Take the green lamp glass|녹색 램프 유리 줍기
+do_tr_find5|Take the unissued poster|미발행 포스터 줍기
+do_tr_key|Take the cabin key|작업실 열쇠 줍기
+do_tr_lock|Open the platelayers' cabin|선로 작업실 열기
+do_tr_points|Throw the siding points|측선 전환기 당기기
+tr_locked|A brass tag reads “Spare in No. 03”.|황동 꼬리표에 ‘예비 열쇠는 03번’이라고 적혀 있다.
+tr_kept|For the Lantern Line shelf at the museum.|박물관의 등불선 전시대에 놓아야겠다.
+tr_got|The tag says Market Bank.|꼬리표에 시장 비탈이라고 적혀 있다.
+tr_open|The lock gives.|자물쇠가 풀렸다.
+tr_clear|The siding is clear.|측선이 열렸다.

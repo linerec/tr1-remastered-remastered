@@ -32,14 +32,18 @@ struct Body {
     World& w;
     const Tuning& t;
     const State& s;
+    Probe probe(int i) const {
+        const float size = t.tyre > 0 ? (s.axle + t.tyre) / 480.f : 1.f;
+        return {kProbes[i].x * (t.tyre > 0 && s.axle < 240 ? .83f : 1.f), kProbes[i].z * size};
+    }
     float ref[kCount];       // the height each probe rides at
     bool skip[kCount];       // in something already: it may move on (out of it)
 
     Body(World& w_, const Tuning& t_, const State& s_, const Pose& old) : w(w_), t(t_), s(s_) {
         for (int i = 0; i < kCount; ++i) {
             float x, z;
-            old.at(kProbes[i], &x, &z);
-            const float y = s.y() + (s.yf - s.yr) * kProbes[i].z / (2 * s.axle);
+            old.at(probe(i), &x, &z);
+            const float y = s.y() + (s.yf - s.yr) * probe(i).z / (2 * s.axle);
             const Ground g = w.at(x, y, z);
             skip[i] = g.wall || g.floor < y - 2 * t.climb;
             // the higher of the bike and its ground: a wheel still rising onto a step counts from the step
@@ -56,7 +60,7 @@ struct Body {
     bool fits(const Pose& p) const {
         for (int i = 0; i < kCount; ++i) {
             float x, z, px, pz;
-            p.at(kProbes[i], &x, &z);
+            p.at(probe(i), &x, &z);
             if ((!skip[i] && blocked(i, x, z)) || w.solid(x, ref[i], z, &px, &pz)) return false;
         }
         return true;
@@ -137,7 +141,7 @@ void axle(float& y, float& vy, bool& on, const Ground& g, const Tuning& t, float
         if (!on && vy > 14) *landed = std::max(*landed, vy);
         if (f < y) {
             // up a slope at once; up a step over a few ticks, as the tyre climbs it
-            const float lift = 34 + speed * 0.8f;
+            const float lift = t.tyre > 0 ? t.climb : 34 + speed * 0.8f;
             y = std::max(f, y - lift);
         } else {
             y = f;
@@ -159,7 +163,55 @@ float wrap(float a) {
     return a;
 }
 
-float State::pitch() const { return std::atan2(yr - yf, 2 * axle); }
+float State::pitch() const { return std::atan2(yr - yf, 2 * (reach > 0 ? reach : axle)); }
+
+// The contact leaves the bottom of a tyre before its centre reaches a kerb.
+// Sweep both ways so walking it backwards and rolling down use the same edge.
+Ground wheel(World& w, const State& s, const Tuning& t, bool front) {
+    const float sn = std::sin(s.yaw), cs = std::cos(s.yaw);
+    const float d = (front ? 1.f : -1.f) * (s.reach > 0 ? s.reach : s.axle);
+    const float x = s.x + sn*d, z = s.z + cs*d, y = front ? s.yf : s.yr;
+    Ground g = w.at(x, y, z);
+    if (g.wall || t.tyre <= 0) return g;
+    const float base = g.floor;
+    for (float side : {-1.f, 1.f}) {
+        const float r = side * t.tyre;
+        const auto at = [&](float u) { return w.at(x + sn*r*u, y, z + cs*r*u); };
+        const Ground end = at(.99f);
+        if (!end.wall && std::fabs(base - end.floor) < 4) continue;
+        // Follow the upper envelope even when a step meets a slope. Using
+        // only the height at the far edge missed the crest on short treads.
+        float last = base;
+        for (int i=1; i<=6; ++i) {
+            float u = i*.165f;
+            const Ground p = i==6 ? end : at(u);
+            if (p.wall || base-p.floor>t.climb) break;
+            if (last-p.floor>8) {
+                float a=u-.165f, b=u;
+                for (int j=0; j<3; ++j) {
+                    const float mid=.5f*(a+b);
+                    const Ground q=at(mid);
+                    if (!q.wall && q.floor < .5f*(last+p.floor)) b=mid; else a=mid;
+                }
+                u=b;
+            }
+            g.floor = std::min(g.floor, p.floor + t.tyre*(1-std::sqrt(1-u*u)));
+            last = p.floor;
+        }
+    }
+    return g;
+}
+
+void resettle(State& s, World& w, const Tuning& t) {
+    // The street sweep can shorten a step or displace it sideways. Do not
+    // apply gravity twice or cancel a hop while correcting its contacts.
+    for (int i=0; i<2; ++i) {
+        if (!(i ? s.gf : s.gr)) continue;
+        const Ground g=wheel(w,s,t,i!=0);
+        float& y=i?s.yf:s.yr;
+        if (!g.wall && std::fabs(g.floor-y)<=t.climb) y=g.floor;
+    }
+}
 
 void place(State& s, World& w, float x, float y, float z, float yaw, float axle) {
     s = State();
@@ -253,8 +305,8 @@ void step(State& s, const Input& raw, World& w, const Tuning& t, float idle_lean
         const float sn = std::sin(p.yaw), cs = std::cos(p.yaw);
         for (int i = 0; i < kCount; ++i) {
             float ox, oz, nx, nz, dx = 0, dz = 0;
-            from.at(kProbes[i], &ox, &oz);
-            p.at(kProbes[i], &nx, &nz);
+            from.at(body.probe(i), &ox, &oz);
+            p.at(body.probe(i), &nx, &nz);
             if (!body.skip[i] && body.blocked(i, nx, nz)) shift_out(body, i, ox, oz, nx, nz, &dx, &dz);
             float px = 0, pz = 0;
             if (w.solid(nx, body.ref[i], nz, &px, &pz)) {
@@ -316,10 +368,22 @@ void step(State& s, const Input& raw, World& w, const Tuning& t, float idle_lean
     s.yaw = p.yaw;
 
     // the axles
-    const float dx = std::sin(s.yaw) * s.axle, dz = std::cos(s.yaw) * s.axle;
     const float v = std::fabs(s.speed);
-    axle(s.yf, s.vf, s.gf, w.at(s.x + dx, s.yf, s.z + dz), t, v, &s.landed);
-    axle(s.yr, s.vr, s.gr, w.at(s.x - dx, s.yr, s.z - dz), t, v, &s.landed);
+    Ground f = wheel(w, s, t, true), r = wheel(w, s, t, false);
+    if (t.tyre > 0 && s.gf && s.gr && !f.wall && !r.wall) {
+        // The distance between hubs stays constant. On the harbour ramps
+        // projecting a flat wheelbase would leave the lower tyre in the air.
+        for (int i = 0; i < 3; ++i) {
+            const float dy = .5f * (f.floor - r.floor);
+            const float span = std::max(.62f*s.axle, std::sqrt(std::max(0.f, s.axle*s.axle - dy*dy)));
+            const float last = s.reach > 0 ? s.reach : s.axle;
+            if (std::fabs(last-span) < 1) break;
+            s.reach = .5f*(last+span);
+            f = wheel(w, s, t, true); r = wheel(w, s, t, false);
+        }
+    }
+    axle(s.yf, s.vf, s.gf, f, t, v, &s.landed);
+    axle(s.yr, s.vr, s.gr, r, t, v, &s.landed);
     const float most = 2 * s.axle * 0.8f;                               // the frame: one end hangs from the other
     if (s.yf - s.yr > most) { s.yf = s.yr + most; s.vf = std::min(s.vf, s.vr + 10); }
     if (s.yr - s.yf > most) { s.yr = s.yf + most; s.vr = std::min(s.vr, s.vf + 10); }

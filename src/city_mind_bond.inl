@@ -83,7 +83,7 @@ int told_of(uint32_t c, const Person& p, double minute, Told* out) {
         for (int s = 0; s < kNewsRooms; ++s) {
             const Word* w = told[c] >> s & 1 ? word_in(s, c) : nullptr;
             const Row* r = w ? row_of(room[size_t(s)].deed) : nullptr;
-            if (r && double(w->when) / 8 <= minute) out[n++] = {r->number, as_who(w->from), &r->d, double(w->when) / 8, WasTold, w->hops, w->twist};
+            if (r && double(w->when) / 8 <= minute) out[n++] = {r->number, w->pad & 256 ? kLara : as_who(w->from), &r->d, double(w->when) / 8, uint8_t(w->pad & 256 ? ToldBy : WasTold), w->hops, w->twist};
         }
     for (int k = 0; k < (std::min)(naired, kAired); ++k) {
         const Aired& a = aired[k];

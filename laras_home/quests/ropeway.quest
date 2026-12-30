@@ -1,0 +1,110 @@
+; The cable car of the garden festival: one attendant at each of its three stations.
+[quest]
+level = 0
+
+[npc cable_wilf]
+looks = railway.m 41
+name = Wilf Ackers
+bears = old
+look = 5
+
+[npc cable_rita]
+looks = railway.f 6
+name = Rita Moss
+bears = merry
+look = 5
+
+[npc cable_des]
+looks = railway.m 12
+name = Des Kelleher
+bears = merry
+look = 5
+
+[occasion cable_park_place]
+title = One summer only
+cast = cable_wilf 125.581 886.628 180 stand 1909
+
+[occasion cable_isle_place]
+title = The yellow line
+cast = cable_rita 64.663 782.658 0 stand -565
+
+[occasion cable_pier_place]
+title = The five o'clock
+cast = cable_des 210.000 583.169 150 stand 1866
+
+; ---- the park
+[talk cable_roof_prints]
+on = talk cable_wilf
+when = cable_roof
+once = yes
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Wilf
+say = cable_wilf: There are boot prints on the roof of number twelve.
+say = lara: Small ones?
+say = cable_wilf: Very small. It carries four hundred and eighty kilos, inside or on top. I looked it up, so you don't have to.
+
+[talk cable_why]
+on = talk cable_wilf
+once = yes
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Wilf
+say = lara: When does it stop?
+say = cable_wilf: It doesn't. You just walk in.
+say = cable_wilf: It went up for one summer, the garden festival. Nobody had the money to take it down.
+say = cable_wilf: And nobody dares turn it off. She might not start again.
+say = lara: Nine years. Have you ever been up in it?
+say = cable_wilf: God, no.
+do = note The festival cable car never stops · Park, Market Hall, pier
+
+[talk cable_round_again]
+on = talk cable_wilf
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Wilf
+say = cable_wilf: Pier's four minutes. Mind the step, it minds nobody.
+
+; ---- over the traffic island
+[talk cable_string]
+on = talk cable_rita
+once = yes
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Rita
+say = cable_rita: Stand on the yellow line, love. Let it come to you.
+say = lara: One of your doors is tied open with string.
+say = cable_rita: Number eight. That was me. Mum's eighty-one, and she likes the wind in her face.
+say = cable_rita: You never saw it.
+
+[talk cable_handle]
+on = talk cable_rita
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Rita
+say = cable_rita: The doors shut themselves. There's a handle, if you want some air. I'd want a good reason.
+
+; ---- the pier
+[talk cable_five]
+on = talk cable_des
+once = yes
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Des
+say = lara: Who do I pay?
+say = cable_des: It was free in eighty-eight. Nobody's told me any different.
+say = cable_des: Go at five. The sun comes in behind the Minster, and the whole town goes gold. I've seen men propose to the wrong woman.
+
+[talk cable_waltz]
+on = talk cable_des
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Des
+say = cable_des: That tune's the only tape we've got. After a week you hate it. After a year you hum.

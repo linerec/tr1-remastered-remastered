@@ -321,12 +321,14 @@ inline std::shared_ptr<Model> load(const std::wstring& root, const std::wstring&
     m->moves_row = row;
     std::vector<uint16_t> pictures;
     if (name == "LARA") {
-        if (!body(one + L"\\ITEM\\" + wide(outfit.empty() ? "OUTFIT_TR1_CLASSIC" : outfit) + L".TRM", *m, pictures, -1, nullptr, 0, true)) { why = "no outfit " + outfit; return none; }
+        // OUTFIT_X__EDGE: the same with another pair of her hands (the game has REST, RUN, EDGE and GRAB).
+        const size_t cut = outfit.find("__");
+        const std::string dressed = outfit.empty() ? "OUTFIT_TR1_CLASSIC" : outfit.substr(0, cut), hands = cut == std::string::npos ? "REST" : outfit.substr(cut + 2);
+        if (!body(one + L"\\ITEM\\" + wide(dressed) + L".TRM", *m, pictures, -1, nullptr, 0, true)) { why = "no outfit " + outfit; return none; }
         if (m->bone.size() == filmmodel::kCollar) m->extra = filmmodel::kBraid - filmmodel::kCollar;
         body(one + L"\\ITEM\\HEAD_IDLE.TRM", *m, pictures, 14, nullptr, m->extra ? int(filmmodel::kFace) : 0);
         // Fingerless gloves with most of what she wears, as 0x6E7C0 has it: a bit for each outfit without them.
-        const bool bare = gloveless(outfit.empty() ? "OUTFIT_TR1_CLASSIC" : outfit);
-        if (!body(one + (bare ? L"\\ITEM\\HAND_BARE_REST.TRM" : L"\\ITEM\\HAND_GLOVES_REST.TRM"), *m, pictures, -1)) body(one + L"\\ITEM\\HAND_BARE_REST.TRM", *m, pictures, -1);
+        if (!body(one + (gloveless(dressed) ? L"\\ITEM\\HAND_BARE_" : L"\\ITEM\\HAND_GLOVES_") + wide(hands) + L".TRM", *m, pictures, -1)) body(one + L"\\ITEM\\HAND_BARE_REST.TRM", *m, pictures, -1);
         // Her braid: five links of its own behind the rest, z along each (film_braid.h knows where they are).
         const size_t from = m->v.size();
         if (m->extra && body(one + L"\\ITEM\\OUTFIT_HAIR.TRM", *m, pictures, -1)) {

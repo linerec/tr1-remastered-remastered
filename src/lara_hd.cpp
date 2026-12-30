@@ -12,6 +12,8 @@
 
 #include "common.h"
 #include "game_tr1.h"
+#include "engine.h"
+#include "hand_contact.h"
 #include "posture_skin.h"
 #include "wide_tex.h"
 
@@ -134,6 +136,25 @@ void lara_hd_holds_over(bool armed) {
     g_gear_lent = false;
     memcpy(ifc + tr1::IFACE_HANDS, g_gear_was, sizeof g_gear_was);
     if (armed && !g_gear_was[0] && !g_gear_was[1] && !g_gear_was[2]) ifc[tr1::IFACE_HANDS + 2] = ifc[tr1::IFACE_HANDS + 3] = 1;
+}
+
+void lara_hd_hands(int shape) {
+    static uint8_t mine[2] = {};
+    uint8_t* const ifc = iface();
+    if (!ifc) return;
+    const int outfit = *reinterpret_cast<int32_t*>(ifc + tr1::IFACE_OUTFIT);
+    if (shape == 1 && both::level()) shape = 2;                           // only the Home and the town have the closing hands
+    int slot = shape ? shape + (outfit >= 0 && outfit <= 32 && (0x1F8FFC084ull >> outfit & 1) ? 0 : 5) : 0;     // without gloves, with
+    if (slot && !*reinterpret_cast<void**>(hand_slot(slot) + tr1::HD_SLOT_DATA)) slot = 0;
+    uint8_t* const g = ifc + tr1::IFACE_HANDS;
+    bool lent = false;
+    for (int i = 0; i < 2; ++i) {
+        if (g_gear_lent || (g[i] && g[i] != mine[i])) { mine[i] = 0; continue; }     // a film's, or a gun
+        if (g[i] != slot) g[i] = uint8_t(slot);
+        mine[i] = uint8_t(slot);
+        lent |= slot != 0;
+    }
+    contactpose::lent() = lent ? shape : 0;
 }
 
 // A new level session: forget what was loaded (the level loaded its own models).

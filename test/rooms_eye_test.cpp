@@ -6,21 +6,38 @@
 #include <sstream>
 #include <string>
 #include "../src/city_rooms_eye.h"
+#include "../src/city_sight.h"
 #include "../src/city_rooms_unseen.h"
 using namespace trmod::city::roomeye;
 static int failed = 0;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); ++failed; } } while (0)
+namespace sight = trmod::city::sight;
 static bool in_wall(const Frame& f, const V& e) { return e.z > -.36f && e.z < .01f && std::fabs(e.x - f.door) > f.half - .05f; }
 static bool in_air(const Frame& f, const V& e) {
-    return e.z > 0 || (std::fabs(e.x) < f.w * .5f && e.z > -.35f - f.d && !in_wall(f, e) && !(f.cut[3] > 0 && e.x * f.cut[0] + e.z * f.cut[1] > f.cut[2] - .35f));
+    return e.z > 0 || (std::fabs(e.x) < f.w * .5f && e.z > -.35f - f.d && e.y < f.h && !in_wall(f, e) && !(f.cut[3] > 0 && e.x * f.cut[0] + e.z * f.cut[1] > f.cut[2] - .35f));
 }
-// She walks from the pavement through the door, turning by yaw at the end; the game's camera hangs 2.9 m behind her.
-static void walk(const Frame& f0, float lean, float bend, bool print) {
+// As city::eye has it, in metres of the room. Returns how far the lens is from her; the view must not have turned.
+static float lens(const Frame& f, const V& her, sight::V& e, sight::V& look, sight::State& s) {
+    const auto units = [](const sight::V& v) { return v * sight::kM; };
+    const sight::V d0 = (look - e) * (1 / sight::len(look - e)), t{her.x, her.y, her.z};
+    sight::V a = units(e), b = units(look);
+    const float r = sight::behind(units(t), a, b, s, 1 / 30.f, most(f, her, sight::len(e - t)) * sight::kM, [&](const sight::V& p, const sight::V& q) {
+        const float k = 1 / sight::kM;
+        return clear(f, {p.x * k, p.y * k, p.z * k}, {q.x * k, q.y * k, q.z * k});
+    });
+    const sight::V d1 = (b - a) * (1 / sight::len(b - a));
+    CHECK(sight::len(d1 - d0) < .004f);
+    e = a * (1 / sight::kM); look = b * (1 / sight::kM);
+    return r / sight::kM;
+}
+// She walks from the pavement through the door, turning by yaw at the end; the game's camera hangs 2.9 m behind her. armed: it looks over her
+// shoulder at a point well before her, which may lie in the wall.
+static void walk(const Frame& f0, float lean, float bend, bool armed) {
     Frame f = f0;
-    State s;
-    V was;
+    sight::State s;
+    sight::V was;
     bool first = true;
-    float x = f.door + std::sin(lean) * 1.2f, z = .9f, yaw = lean, cam = lean, high = 0, near_ = 9, jump = 0;
+    float x = f.door + std::sin(lean) * 1.2f, z = .9f, yaw = lean, cam = lean, near_ = 9, out_ = 0;
     for (int i = 0; i < 150; ++i) {
         if (z < -2.2f && bend != 0) yaw += (std::max)(-.09f, (std::min)(.09f, bend - yaw));
         cam += (yaw - cam) * .16f;
@@ -29,25 +46,21 @@ static void walk(const Frame& f0, float lean, float bend, bool print) {
         if (f.cut[3] > 0 && x * f.cut[0] + z * f.cut[1] > f.cut[2] - .65f && z < -.4f) x = (f.cut[2] - .65f - z * f.cut[1]) / f.cut[0];
         f.open = z > -3.4f && i < 100;
         const V t{x, 1.22f, z};
-        V e{x + std::sin(cam) * 2.9f, 1.95f, z + std::cos(cam) * 2.9f};
+        const float c = std::cos(cam), n = std::sin(cam);
+        sight::V e{x + n * 2.9f, 1.95f, z + c * 2.9f}, look{x, 1.22f, z};
+        if (armed) { e = {x + n * .92f + c * .5f, 1.4f, z + c * .92f - n * .5f}; look = e + sight::V{-n * 2.36f, -.2f, -c * 2.36f}; }
         if (z < -.15f) {
-            e = place(f, t, e, s);
-            const float flat = std::hypot(e.x - t.x, e.z - t.z);
-            if (!in_air(f, e)) printf("    step %d: she %.2f %.2f, the camera %.2f %.2f, turn %.2f\n", i, x, z, e.x, e.z, s.turn);
-            CHECK(in_air(f, e));
-            near_ = (std::min)(near_, flat);
-            high = (std::max)(high, e.y - t.y);
+            const float off = lens(f, t, e, look, s);
+            if (!in_air(f, {e.x, e.y, e.z})) printf("    step %d: she %.2f %.2f, the camera %.2f %.2f %.2f\n", i, x, z, e.x, e.y, e.z);
+            CHECK(in_air(f, {e.x, e.y, e.z}));
+            near_ = (std::min)(near_, off);
+            if (!first) out_ = (std::max)(out_, std::hypot(e.x - x, e.z - z) - std::hypot(was.x, was.z));
+            was = {e.x - x, 0, e.z - z};
+            first = false;
         }
-        if (!first) jump = (std::max)(jump, std::hypot(e.x - was.x, e.z - was.z));
-        if (print && i % 9 == 0) printf("%s copper_kettle %.2f %.2f %.2f %.0f %.0f 13 fov=66 lamps=.7 leaf=%d folk=16   # she %.2f %.2f\n", ("abcdefghijklmnopq" + i / 9)[0] ? "" : "", e.x, e.y, e.z,
-                                             std::atan2(t.x - e.x, t.z - e.z) * 57.29578f, std::atan2(t.y - e.y, std::hypot(t.x - e.x, t.z - e.z)) * 57.29578f, f.open ? 1 : 0, x, z);
-        was = e;
-        first = false;
     }
-    if (!print) printf("  lean %5.2f bend %5.2f: never nearer than %.2f m, never higher than %.2f m over her neck, %.2f m a step\n", lean, bend, near_, high, jump);
-    CHECK(near_ > .80f);
-    CHECK(high < .95f);
-    CHECK(jump < .40f || (lean < -.4f && f0.cut[3] > 0));     // there she goes right through the open leaf
+    printf("  lean %5.2f bend %5.2f%s: never nearer than %.2f m, out again by %.2f m a step at the most\n", lean, bend, armed ? ", armed" : "", near_, out_);
+    CHECK(out_ < .20f);
 }
 // ---- drawn or not
 struct Her {                                        // the game round it: steps of 33 ms, a picture after every one of them or after several
@@ -112,7 +125,7 @@ static void unseen() {
     const size_t shut = rooms.find("void rooms_close() {");
     CHECK(shut != std::string::npos && rooms.find("unseen_.clear()", shut) < rooms.find("\n}\n", shut));
 }
-int main(int argc, char**) {
+int main() {
     unseen();
     Frame kettle;
     kettle.w = 18.8f; kettle.d = 10.6f; kettle.h = 3.85f; kettle.door = 2.05f; kettle.half = .45f;
@@ -122,26 +135,27 @@ int main(int argc, char**) {
     nells.w = 6; nells.d = 9; nells.h = 2.9f; nells.door = 1.9f;
     for (const Frame& f : {kettle, nells}) {
         printf("room %.0f by %.0f\n", f.w, f.d);
-        for (const float lean : {0.f, .3f, -.3f, .5f, -.5f}) for (const float bend : {0.f, 1.4f, -1.4f}) walk(f, lean, bend, false);
+        for (const float lean : {0.f, .3f, -.3f, .5f, -.5f}) for (const float bend : {0.f, 1.4f, -1.4f}) for (const bool armed : {false, true}) walk(f, lean, bend, armed);
     }
-    if (argc > 1) walk(kettle, 0, 1.2f, true);
-    // Standing anywhere, the game's camera anywhere round her: never in a wall, never on her head where there is a side to go to.
-    int many = 0, over = 0;
-    for (const Frame& f0 : {kettle, nells}) for (int o = 0; o < 2; ++o) for (float x = -f0.w * .5f + .35f; x < f0.w * .5f - .3f; x += .31f) for (float z = -.65f; z > -f0.d; z -= .37f) {
+    // Standing anywhere, the mouse anywhere: never in a wall, and it looks where it looked (lens() has an eye on that).
+    int many = 0, close = 0;
+    for (const Frame& f0 : {kettle, nells}) for (int o = 0; o < 2; ++o) for (float x = -f0.w * .5f + .35f; x < f0.w * .5f - .3f; x += .31f) for (float z = -.65f; z > .35f - f0.d - .35f; z -= .37f) {
         Frame f = f0;
         f.open = o != 0;
         const V t{x, 1.22f, z};
         if (f.cut[3] > 0 && x * f.cut[0] + z * f.cut[1] > f.cut[2] - .7f) continue;
-        for (int a = 0; a < 24; ++a) {
-            State s;
-            const V e = place(f, t, {x + std::sin(a * .2618f) * 2.9f, 1.95f, z + std::cos(a * .2618f) * 2.9f}, s);
-            CHECK(in_air(f, e));
+        for (int a = 0; a < 24; ++a) for (const float high : {-.9f, .73f, 2.2f}) {
+            sight::State s;
+            sight::V e{x + std::sin(a * .2618f) * 2.9f, 1.22f + high, z + std::cos(a * .2618f) * 2.9f}, look{x, 1.22f, z};
+            const float off = lens(f, t, e, look, s);
+            CHECK(in_air(f, {e.x, e.y, e.z}) && e.y > 0);
             ++many;
-            over += std::hypot(e.x - x, e.z - z) < .6f;
+            close += off < .48f;
         }
     }
-    printf("%d places, %d of them close over her head\n", many, over);
-    CHECK(over * 200 < many);
+    printf("%d views, %d of them from her own shoulder\n", many, close);
+    CHECK(close * 8 < many);
+    CHECK(most({62, 62, 27}, {0, 1.2f, -30}, 2.9f) > 2.89f && most(nells, {0, 1.2f, -5}, 2.9f) < 2.16f);        // a hall is seen as a hall
     printf(failed ? "%d FAILED\n" : "rooms_eye: all good\n", failed);
     return failed != 0;
 }

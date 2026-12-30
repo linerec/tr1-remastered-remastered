@@ -64,6 +64,7 @@ def said():                             # what the menus can show
     out += literals(part('menu.cpp', 'void hub_status(', 'void start_choose'))
     out += literals(part('menu.cpp', 'void build_view(', '// The shaders\' progress as last drawn'))
     out += literals(read('road_checks.h'))
+    out += [x for x in literals(read('warps.h'))]
     out += literals(read('menu_draw.cpp'))
     wheel = read('wheel.cpp')
     for a, b in (('const KindDef kKinds', '};'), ('const wchar_t* name_of(', 'enum Button'), ('const ButtonDef kButtons', '};'), ('void slot_count_text(', '// Middle of ring slot'), ('            wchar_t state[32];', 'wchar_t title[64]')):

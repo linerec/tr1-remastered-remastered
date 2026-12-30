@@ -22,6 +22,7 @@
 //     it waits, or she is walked or turned, the game reads no input;
 //   * Lara's HD gun hands in Lara's Home, which the level does not load (lara_hd.cpp).
 // Flags and played talks live as long as the level session. The overlay reads a QuestUi published from here.
+#include "tide_bay.h" // JOY tide
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -31,37 +32,62 @@
 #include <string>
 #include <vector>
 
+#include "lamp.h"
 #include "action_key.h"
+#include "city_play.h"
+#include "dagger_play_story.h" // DAGGER play
+#include "city_pier.h"
+#include "city_sound.h"
+#include "lara_moves.h"
+#include "hook_model_story.h"
+#include "lamp_kept.h"
 #include "pace.h"
 #include "grip.h"
 #include "city_tool_pose.h"
 #include "city_bus.h"
 #include "shortage_say.h"
 #include "city_life.h"
+#include "city_hum.h"
+#include <array>
 #include "city_market.h"
+#include "city_dialogue.h"
+#include "city_will.h"
 #include "city_thought.h"
 #include "city_small.h"
+#include "city_tops.h"
 #include "city_fame.h"
+#include "museum_play.h"
+#include "strip_link.h" // JOY strip
 #include "city_press.h"
 #include "year_post.h"
 #include "year_show.h"
 #include "country_floor.h"
 #include "world_contacts.h"
+#include "home_yard.h" // JOY ground
 #include "common.h"
 #include <imm.h>
 #pragma comment(lib,"imm32.lib")
 #include "game_tr1.h"
 #include "junctions.h"
 #include "quest.h"
+#include "account.h" // JOY account
+#include "shore_life.h" // JOY flats
+#include "own_things_demo.h" // JOY counter
+#include "dagger_roofs.h" // DAGGER roofs
+#include "keep.h" // DAGGER roofs
+#include "lara_moves.h" // DAGGER roofs
 #include "quest_away.h"
 #include "quest_logic.h"
 #include "home_objectives.h"
+#include "dagger_shen_news.h" // DAGGER shen
+#include "dagger_shen_light.h" // DAGGER shen
+#include "sea_play.h"
 #include "occasions.h"
 #include "wait_hour.h"
 #include "skip_drive.h"
 #include "road_checks.h"
 #include "stage_set.h"
-#include "spar.h"
+#include "spar_pose.h"
 #include "fight_style.h"
 #include "driver_pose.h"
 #include "vehicle_exchange.h"
@@ -89,18 +115,25 @@
 #include "kept_file.h"
 #include "machines.h"
 #include "city_rooms.h"
+#include "city_rides.h"
+#include "city_wild.h"
 #if __has_include("city_rooms_cafe.h")
 #include "city_rooms_cafe.h"
 #define STAGE_HOUSE 1                       // the cafe can be reserved and hushed
 #endif
 #include "city_gl.h"
+#include "city_game.h"
 #include "city_physics.h"
 #include "foot_search.h"
 #include "city_mind_play.h"
+#include "city_brawl.h" // BRAWL
+#include "city_last_train.h"
+#include "city_citizens.h"
 #include "home_weather.h"
 #include "weather.h"
 #include "year.h"
 #include "stages.h"
+#include "trek_gate.h" // JOY trek
 #include "town_memory.h"
 #include "pose_bank.h"
 #include "home_motion.h"
@@ -118,9 +151,20 @@
 #include "sound.h"
 #include "home_score.h"
 #include "vehicle_rt.h"
+#include "boat.h" // JOY boat
+#include "ropeway.h" // JOY rope
+#include "dagger_door.h" // DAGGER door
+#include "parlour_record.h" // VENICE
+#include "plane.h" // VENICE
+#include "dive.h" // JOY dive
+#include "venice.h" // VENICE
+#include "rig.h" // RIG
+#include "lara_moves.h" // DAGGER door
 
 namespace trmod {
 
+namespace dialogue { bool exchange_scene(const Scene&,Answered&); }
+bool map_talk_mark(float x,float z);
 void map_journal_test(UINT key);
 void lara_hd_session();
 bool lara_hd_outfit(int outfit);
@@ -154,6 +198,7 @@ T& at(uint8_t* p, uint32_t off) {
 // ------------------------------------------------------------------------------------------- state (game thread)
 
 Script g_script;
+namespace destinations { void read(const Script&); } // DAGGER shen
 wchar_t g_dir[MAX_PATH] = L"";
 wchar_t g_lang[16] = L"en";
 bool g_lang_auto = true;          // [quests] language=auto: the game's own text language
@@ -213,6 +258,7 @@ struct Session {
 struct Scene {
     bool on = false;
     int talk = -1, npc = -1, line = 0;
+    int quotedBalance = -1; // JOY account
     ULONGLONG start_ms = 0;
     int still=-1;
     double peerStride=-1;
@@ -302,6 +348,21 @@ uint8_t* anim_at(int a) {
 }
 int carried(int object) { return reinterpret_cast<RequestFn>(g_base + tr1::RVA_INV_REQUEST)(object); }
 
+int item_nearest(int object, bool by_spot, double x, double z, const std::set<int>& skip);
+// The door of the gallery behind the library: the lever at the top of St Bride's opens it (laras_home/extras.py place()).
+bool gallery_open() {
+    constexpr int DOOR = 57;                            // the panelled door; the dressing room has another, a sector and a half away
+    constexpr double X = 43.5, Z = 47.5;
+    static int door = -1;
+    const auto there = [&](int i) {
+        uint8_t* it = item_at(i);
+        return at<int16_t>(it, tr1::ITEM_OBJECT) == DOOR && std::abs(at<int32_t>(it, tr1::ITEM_POS_X) - int(X * kBlock)) < 300 &&
+            std::abs(at<int32_t>(it, tr1::ITEM_POS_Z) - int(Z * kBlock)) < 300;
+    };
+    if (g_sess.level != 0) { door = -1; return false; }
+    if (door < 0 || !there(door)) { door = item_nearest(DOOR, true, X, Z, {}); if (door < 0 || !there(door)) { door = -1; return false; } }
+    return at<int16_t>(item_at(door), tr1::ITEM_STATE) == 1 || at<int16_t>(item_at(door), tr1::ITEM_GOAL) == 1;
+}
 // One of the pairs of Unfinished Business: in this life, or in one of the player's own saves.
 bool been_to(fame::Chapter c) {
     const int first = c == fame::Cat ? 16 : 18;
@@ -309,31 +370,79 @@ bool been_to(fame::Chapter c) {
 }
 namespace roadside { bool offered(uint8_t* lara, bool act, std::wstring& prompt); }                                     // roadside.inl
 namespace stock { bool stands(const std::string& id); void order(const std::string& id, const std::string& what); }      // quest_errands.inl
+bool doorStory=false; // DAGGER door
 struct GameWorld : World {
     bool flag(const std::string& n) const override {
         auto& s=story::state();
+        if(n.compare(0,3,"sj_")==0)return city::playground::occasion(n.c_str());
+        if(n.compare(0,8,"shen_by_")==0){ // DAGGER shen: keep distant witnesses off the guest roster. Their map pins stay.
+            const int i=g_script.zone_index(n);
+            if(i<0 || !s.inHome || !g_sess.lara)return false;
+            const auto& z=g_script.zones[i];
+            auto p=reinterpret_cast<const int32_t*>(g_sess.lara+tr1::ITEM_POS_X);
+            const double x=p[0]/1024.-(z.x0+z.x1)*.5, y=p[2]/1024.-(z.z0+z.z1)*.5;
+            return x*x+y*y < 18*18;
+        }
+        if(n.compare(0,5,"line_")==0){
+            if(n.compare(5,5,"near_")==0 && g_sess.lara){
+                auto p=reinterpret_cast<const int32_t*>(g_sess.lara+tr1::ITEM_POS_X);
+                return n==hook_model::nearest(p[0]/1024.f,p[2]/1024.f);
+            }
+            if(n=="line_inside"){                       // under the roof of St Bride's, or in its tower
+                if(!s.inHome || !g_sess.lara)return false;
+                auto p=reinterpret_cast<const int32_t*>(g_sess.lara+tr1::ITEM_POS_X);
+                return p[0]>110*1024 && p[0]<124*1024 && p[2]>81*1024 && p[2]<86*1024;
+            }
+            if(hook_model::flag(n))return true;
+        }
+        if(n=="beacon_met")return lasttrain::book.lady!=0;
+        if(n=="beacon_log")return lasttrain::book.free();
+        if(n=="beacon_home")return lasttrain::restored();
+        if(n=="beacon_kept")return lasttrain::book.gift==lasttrain::Museum;
+        if(n=="lamp_left")return lamp_kept::has(lamp_kept::Left);
+        if(n=="lamp_taken")return lamp_kept::has();
         if(n=="journeys")return journeys().go.load()!=nullptr;
         if(n=="way_home")return journeys().go.load()!=nullptr && journeys().home.load();
         // Atlantis lies behind her, or the player's own saves say that she has been in one of the two.
         if(n=="unfinished_business")
             return s.inHome && (finished(3) || been_to(fame::Cat) || been_to(fame::Hive));
+        if(n=="door_story")return doorStory && !s.cheat.load(); // DAGGER door
         if(n=="campaign")return s.inHome;
+        if(n=="museum_open")return s.inHome && gallery_open();
+        if(n=="relic_due"){
+            static constexpr const char* there[]={"relic_peru","relic_greece","relic_egypt","relic_island"};
+            for(int k=0;s.inHome && k<4;++k)if(finished(k) && !g_flags.count(there[k]))return true;
+            if(s.inHome && g_flags.count("rig_home") && !g_flags.count("relic_rig"))return true;      // the winged one from the wreck
+            return s.inHome && g_flags.count("venice_home") && !g_flags.count("relic_venice");       // the two halves of the ticket, once the record has been heard
+        }
+        if(n=="telephone_film")return filmplay::answers("study");
         if(n=="tr1_complete")return s.inHome && s.unlocked();
         if(n=="prologue")return s.inHome && !s.unlocked();
         if(n=="gate_open" && s.inHome && s.unlocked())return true;
-        if(n=="door_open")return !s.inHome || s.unlocked() || g_flags.count("town_clothes")!=0;
-        if(n=="contract")return !s.inHome || s.unlocked() || (s.watched && g_flags.count("hired"));
+        if(n=="door_open")return !s.inHome || s.unlocked() || !g_flags.count("called") || g_flags.count("town_clothes")!=0;      // (before the call: to the church and back)
+        if(n=="contract")return !s.inHome || s.unlocked() || s.watched;
         if(n.compare(0,4,"car_")==0)return stock::stands(n.substr(4));      // a stalled car of the script stands where it should
+        if(const int row=trek::done_flag(n.c_str());row>=0) {               // wall_done, venice_done
+            const auto& r=regions::k_regions[row];
+            if(cfg_testing() && g_flags.count(n))return true;               // town set wall_done
+            if(r.game==1)return finished(r.chapter);
+            if(trek::brought(r.chapter))return true;
+            // The Wall as a game of its own ([stages] great_wall=0) leaves nothing but the game's own book, and that counts from the day the story sends her.
+            return n=="wall_done" && !cfg_int(L"stages",L"great_wall",1) && g_flags.count("wall_go") && finished(r.chapter);
+        }
         if(n=="mines_done")return finished(3) || stages::finished(13);       // the first of the last chapter's three stages
         return g_flags.count(n) != 0;
     }
+    int owns(const std::string& n) const override { return account::store().book.step(n); } // JOY account
+    int money() const override { return account::money(); }
     bool has(int o) const override { return carried(o) > 0; }
     bool seen(const std::string& t) const override { return g_seen.count(t) != 0; }
     bool is(const std::string& what) const override;                    // quest_errands.inl
     bool finished(int chapter) const override {     // the first four are Tomb Raider's own; what she did in this life counts before it is saved
+        if (chapter < 0 || chapter >= fame::Before) return false; // JOY trek
         static constexpr int last[4] = {4, 9, 12, 15};
         // (the ferry sells also to somebody whom the player wants nobody to know: fame::done)
-        return ((chapter < 4 ? fame::done() : fame::finished()) >> chapter & 1u) || (chapter < 4 && (story::state().unlocked() || stages::finished(last[chapter])));
+        return ((fame::done() >> chapter) & 1u) || (chapter < 4 && (story::state().unlocked() || stages::finished(last[chapter])));
     }
 };
 
@@ -1256,6 +1365,7 @@ void fade_to(float to, int ms) {
 }
 
 }  // namespace
+namespace boat { void note(const wchar_t* line) { ui_note(line); } } // JOY boat
 void quest_blink() {
     g_ui.blink_ms = GetTickCount64();
     ui_dirty();
@@ -1282,6 +1392,15 @@ void voice_stop() {
 }
 
 #include "cinema.inl"
+// JOY account. A sale needs an explicit second press even with fast text or recorded lines.
+const std::string* sale_item(const Talk& t){
+    for(auto& a:t.actions)if(a.kind==Action::kBuy)return &a.arg;
+    return nullptr;
+}
+void quote_sale(const std::string& id){
+    g_scene.quotedBalance=account::money();
+    set_wstr(g_ui.counter,96,account::quote(id,quest_in_korean(),false));
+}
 void show_line() {
     const Talk& t = g_script.talks[g_scene.talk];
     const Line& l = t.lines[g_scene.line];
@@ -1314,6 +1433,11 @@ void show_line() {
     g_ui.complete = stage || g_scene.dub_pending;
     g_ui.box = !g_scene.reveal_ms && (!stage || stage->reveal>=0);
     g_ui.more = g_scene.line + 1 < static_cast<int>(t.lines.size());
+    g_ui.counter[0]=0; // JOY account
+    if(!g_ui.more)if(auto id=sale_item(t)){
+        quote_sale(*id);
+        g_ui.complete=true;g_ui.line_ms=now;
+    }
     g_cam_shot = line_shot(t, g_scene.line);
     g_scene.gesture = l.speaker == "lara" ? l.gesture : "";
     const int speaker=g_script.npc_index(l.speaker);
@@ -1407,7 +1531,9 @@ void end_talk(bool skipped) {
     g_ui.box = false;
     ui_dirty();
     log("quest: talk %s over%s", g_script.talks[ti].id.c_str(), skipped ? " (skipped)" : "");
-    runner_start(ti, depth);
+    g_ui.counter[0]=0; // JOY account
+    if(skipped && sale_item(g_script.talks[ti]))g_seen.erase(g_script.talks[ti].id);
+    else runner_start(ti, depth);
     gate_update();
 }
 
@@ -1438,11 +1564,25 @@ bool run_action(const Action& a, const char* talk) {
             }
             if(a.arg=="caves" && stages::on_foot(1))return false;   // (Caves lies behind the passage: she walks there, Home does not end)
             const bool wall=a.arg=="wall";
-            if(wall && state.unlocked() && stages::to_the_wall())return false;   // ([stages] great_wall: a gate, not another game)
+            const bool commissioned=wall && g_flags.count("dagger_wish"); // DAGGER door
+            if(wall && doorStory && !commissioned && !state.cheat.load())return false;
+            if (wall) { // JOY trek
+                const auto access = trek::wall_access(state.unlocked(), true);
+                if (access != trek::Ready && access != trek::Standalone) {
+                    ui_note(trek::offer(access, quest_in_korean(), trek::waiting()));
+                    return false;
+                }
+            }
+            if(wall && (commissioned || state.unlocked()) && stages::to_the_wall()){
+                if(commissioned)quest_set_flag("wall_go",true);
+                return false;
+            }
+            if (wall && cfg_int(L"stages", L"great_wall", 1)) { ui_note(trek::offer(trek::Off, quest_in_korean(), false)); return false; }
             const bool cleared=state.unlocked();
-            const bool admitted=cleared || (g_flags.count("gate_open") && g_flags.count("hired") &&
+            const bool admitted=cleared || (g_flags.count("gate_open") &&
                 g_flags.count("dressed") && state.watched && carried(item_object("pistols"))>0);
             if(state.depart(wall?story::Exit::wall:story::Exit::caves,admitted)){
+                if(commissioned)quest_set_flag("wall_go",true); // DAGGER door
                 // The same level completion request made by an end-of-level floor sector.
                 *reinterpret_cast<int32_t*>(g_base+0x126284)=1;
                 log("story: Home exit via %s",a.arg.c_str());
@@ -1472,7 +1612,11 @@ bool run_action(const Action& a, const char* talk) {
             camera_look(a.x * kBlock, a.y, a.z * kBlock, a.seconds);
             return false;
         case Action::kSet:
-            g_flags.insert(a.arg);
+            if(a.arg=="beacon_met")lasttrain::book.lady=1;
+            else if(a.arg=="beacon_vale")lasttrain::give(lasttrain::MrsVale,int(minds::clock()));
+            else if(a.arg=="beacon_keep")lasttrain::give(lasttrain::Museum,(year::count()-citizens::day_of_year(0))*1440+int(year::hour()*60));
+            else if(a.arg=="lamp_take")lamp::link().take=true;
+            else if(!hook_model::award(a.arg))g_flags.insert(a.arg);
             log("quest: flag %s set", a.arg.c_str());
             return false;
         case Action::kClear:
@@ -1578,9 +1722,18 @@ bool run_action(const Action& a, const char* talk) {
         case Action::kNote:
             ui_note(a.text);
             return false;
+        case Action::kRecord:
+            if (const auto book = journeys().book.load()) {
+                const std::wstring line = book(a.arg.c_str(), !_wcsicmp(g_lang, L"ko"));
+                if (!line.empty()) ui_note(line);
+            }
+            return false;
         case Action::kPay:
-            veh_rt::earn(a.count * 100);
-            log("quest: %d pounds", a.count);
+            account::reward(g_flags,talk,a.count*100); // JOY account
+            return false;
+        case Action::kBuy:
+            if(account::purchase(a.arg,quest_in_korean())==account::Short)
+                g_run.play=g_script.talk_index("shop_short");
             return false;
         case Action::kBefriend: {
             if (k < 0 || size_t(k) >= folk::cast.size() || folk::cast[size_t(k)].citizen == ~0u || !minds::ready()) return false;
@@ -1855,6 +2008,7 @@ void skip_scene(uint8_t* lara) {
                         }
                     }
                     return;
+                case Action::kBuy: g_seen.erase(t.id); return; // JOY account: skip never agrees to a sale
                 case Action::kFilm: return;                 // (nobody holds a key down to see one)
                 case Action::kChapter:
                     if (a.arg == "cafe") {
@@ -1888,6 +2042,7 @@ void skip_scene(uint8_t* lara) {
     g_ui.scene = false;
     g_ui.box = false;
     g_ui.skip_hold = 0.0f;
+    g_ui.counter[0]=0; // JOY account
     g_ui.fade_from = g_ui.fade_to = 0.0f;
     g_ui.fade_len = 0;
     if (sink.moved) { g_ui.fade_from = 1.0f; g_ui.fade_ms = GetTickCount64(); g_ui.fade_len = 450; }
@@ -1994,6 +2149,16 @@ void scene_tick(uint8_t* lara) {
     if (!g_scene.gesture.empty() && lara_gesture(g_scene.gesture)) g_scene.gesture.clear();   // once she stands
     if (skip) {
         end_talk(true);
+        return;
+    }
+    if(g_ui.counter[0]){ // JOY account: speech finishing never takes money
+        if(keys::down(keys::Back))end_talk(true);
+        else if(g_scene.quotedBalance!=account::money()){
+            // A late commission can change "Ask Dora" to "Buy". Let her see it first.
+            if(auto id=sale_item(g_script.talks[g_scene.talk]))quote_sale(*id);
+            ui_dirty();
+        }else if(press && (game_focused() || cfg_testing()) && g_ui.box)end_talk(false);   // (a test's window has no focus)
+        else dub_tick();
         return;
     }
     if (!press && !dub_tick()) return;
@@ -2119,6 +2284,7 @@ bool bus_tick(uint8_t* lara, bool act, std::wstring& prompt) {
 
 // Whatever has wheels (bike.cpp): what the action key would do with it, or that done. Off it, only when it has the key.
 void bike_tick(uint8_t* lara, bool act, std::wstring* prompt) {
+    if (auto line=boat::offer(lara,act,quest_in_korean())) { actkey::within(actkey::Vehicle); *prompt=line; return; } // JOY boat
     auto& fleet=street::state();
     if(fleet.blocked){
         if(fleet.blocked==2)ui_note(!_wcsicmp(g_lang,L"ko")?L"\uc6b4\uc804\uc790\uac00 \uc544\uc9c1 \ub0b4\ub9b4 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4":L"Driver still inside");
@@ -2183,9 +2349,19 @@ namespace wayOut {void tick(uint8_t* lara,bool free,bool act,std::wstring& promp
 namespace carriedOff {void lift(uint8_t* lara,bool free,bool act,std::wstring& prompt);}
 namespace waitHere {void tick(uint8_t* lara,bool free,bool act,std::wstring& prompt);void reset();}
 namespace phone {bool ringing();int at_place(uint8_t* lara);void answer(uint8_t* lara);}
+namespace survey {bool offer(uint8_t*,bool);void reset();} // DAGGER door
+#include "shore_use.inl" // JOY flats
 void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
     act = act && !cityTalk::resting();                      // the press that ended a talk, or one more in haste
+    if (!level && dive::offer) if (auto line=dive::offer(act,quest_in_korean())) { ui_prompt(line); return; } // JOY dive
+    if(level==0 && doorStory && survey::offer(lara,act))return; // DAGGER door
+    static int airs = 0;                                    // a kerb or a stair under her boots is no leap: what is offered stays
+    uint16_t& flags = at<uint16_t>(lara, tr1::ITEM_FLAGS);
+    airs = flags & tr1::ITEM_AIRBORNE ? airs + 1 : 0;
+    const uint16_t kept = flags;
+    if (airs > 0 && airs <= 6) flags &= uint16_t(~tr1::ITEM_AIRBORNE);
     const bool free = lara_free(lara);
+    flags = kept;
     const bool outside = sound::outdoors();
     for (int i = 0; i < 2; ++i) {
         const char* place = i == 0 ? "outdoors" : "indoors";
@@ -2270,11 +2446,20 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
     if (spot >= 0) {
         actkey::claim(actkey::Story, spot, 0, 0, actkey::Marked);
         if (actkey::mine(actkey::Story, spot)) {
+            // JOY trek: show the route and any refusal before accepting the action.
+            const wchar_t* travel = nullptr;
+            for (const auto& a : g_script.talks[spot_talk].actions) if (a.kind == Action::kChapter && a.arg == "wall") {
+                const auto access = trek::wall_access(story::state().unlocked(), act);
+                travel = trek::offer(access, quest_in_korean(), trek::waiting());
+                if (access != trek::Ready && access != trek::Standalone) { ui_prompt(travel); return; }
+            }
             if (act) {
+                for(const auto& a:g_script.talks[spot_talk].actions) // JOY counter
+                    if(a.kind==Action::kBuy)account::inspect(a.arg);
                 start_talk(spot_talk, 0);
                 return;
             }
-            prompt = g_script.talks[spot_talk].prompt.empty() ? g_script.ui_examine : g_script.talks[spot_talk].prompt;
+            prompt = travel ? travel : g_script.talks[spot_talk].prompt.empty() ? g_script.ui_examine : g_script.talks[spot_talk].prompt;
         }
     }
     if (free && social::apology_target(lara) >= 0) {        // she stands and holds Walk before somebody she has wronged
@@ -2284,8 +2469,8 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
             return;
         }
     }
-    // NPCs in reach (and in front of her): on = talk
-    if (free) {
+    // NPCs in reach (and in front of her): on = talk. With a gun out the same key fires it.
+    if (free && at<int16_t>(tr1::lara_info(), tr1::INFO_GUN_STATUS) < 2) {
         const int lx = at<int32_t>(lara, tr1::ITEM_POS_X), lz = at<int32_t>(lara, tr1::ITEM_POS_Z);
         const int16_t lyaw = at<int16_t>(lara, tr1::ITEM_ROT_Y);
         int best = -1;
@@ -2296,7 +2481,8 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
             const double dx = at<int32_t>(it, tr1::ITEM_POS_X) - lx, dz = at<int32_t>(it, tr1::ITEM_POS_Z) - lz;
             const double d = std::hypot(dx, dz);
             const int16_t off = static_cast<int16_t>(yaw_to(dx, dz) - lyaw);
-            if (d > g_script.npcs[k].reach * kBlock || std::abs(static_cast<int>(off)) > 0x3000 || d >= best_d) continue;
+            const bool held = actkey::mine(actkey::Story, People + int(k));      // whoever has the key keeps it a little beyond its reach
+            if (d > g_script.npcs[k].reach * kBlock * (held ? 1.15 : 1.) || std::abs(static_cast<int>(off)) > (held ? 0x3a00 : 0x3000) || d >= best_d) continue;
             best = static_cast<int>(k);
             best_d = d;
         }
@@ -2304,7 +2490,8 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
             if (!folk::here(k) || folk::cast[k].rides || g_script.npcs[k].reach <= 0) continue;
             const double dx = folk::cast[k].x - lx, dz = folk::cast[k].z - lz, d = std::hypot(dx, dz);
             const int16_t off = static_cast<int16_t>(yaw_to(dx, dz) - lyaw);
-            if (d > 1.05 * kBlock || std::fabs(folk::cast[k].y - at<int32_t>(lara, tr1::ITEM_POS_Y)) > 700 || std::abs(static_cast<int>(off)) > 0x2800 || d >= best_d) continue;
+            const bool held = actkey::mine(actkey::Story, People + int(k));
+            if (d > (held ? 1.35 : 1.15) * kBlock || std::fabs(folk::cast[k].y - at<int32_t>(lara, tr1::ITEM_POS_Y)) > 700 || std::abs(static_cast<int>(off)) > (held ? 0x3400 : 0x2800) || d >= best_d) continue;
             const std::string& id = g_script.npcs[k].id;
             if (g_script.chat_index(id) < 0 && pick(g_script, level, Trigger::kTalk, id, w) < 0) continue;
             best = static_cast<int>(k);
@@ -2337,6 +2524,7 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
         }
     }
     // A stall that trades, a step beside its keeper: something small for small change (city_market.cpp).
+    if (level==0 && free && !bike_riding() && shore_offer(lara,act,prompt)) { ui_prompt(prompt); return; } // JOY flats
     market::Sale sale;
     if (level == 0 && free && !bike_riding() &&
         market::offer(float(at<int32_t>(lara, tr1::ITEM_POS_X)), float(at<int32_t>(lara, tr1::ITEM_POS_Y)), float(at<int32_t>(lara, tr1::ITEM_POS_Z)),
@@ -2348,7 +2536,10 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
             const bool ko = quest_in_korean();
             if (act) {
                 int health = 0;
-                if (!machines::pay(sale.pence)) ui_note(market::short_of(ko));
+                if (!machines::pay(sale.pence)) {
+                    if(account::money()>=0 && account::money()<sale.pence)ui_note(market::short_of(ko)); // JOY account
+                    else account::trouble();
+                }
                 else {
                     ui_note(market::bought(sale, ko, health));
                     int16_t& hp = at<int16_t>(lara, tr1::ITEM_HITPOINTS);
@@ -2364,7 +2555,17 @@ void triggers_tick(uint8_t* lara, int level, const World& w, bool act) {
         ui_prompt(act && mindplay::takes() ? L"" : prompt);
         return;
     }
+    // The wheel, the gallopers and the helter-skelter on the front.
+    if (level == 0 && (free || rides::aboard()) && rides::offer(act, quest_in_korean(), prompt)) {
+        ui_prompt(prompt);
+        return;
+    }
     if (level == 0 && bus_tick(lara, act, prompt)) {
+        ui_prompt(prompt);
+        return;
+    }
+    // A bench or a door in one of the cable car's cabins.
+    if (level == 0 && free && rope::offer(lara, act, quest_in_korean(), prompt)) {
         ui_prompt(prompt);
         return;
     }
@@ -2407,9 +2608,13 @@ void set_stage() {
 void load_script(const char* why) {
     Script s;
     load_dir(g_dir, g_lang, s);
+    for(auto& t:s.talks)if(auto id=sale_item(t)){ // JOY account
+        if(t.prompt.empty())t.prompt=s.ui_examine;
+        t.prompt+=account::quote(*id,quest_in_korean(),true);
+    }
     int shown = 0;
     for (const std::string& p : s.problems)
-        if (shown++ < 40) log("quest: %s", p.c_str());
+        if (shown++ < 40 || p.find("]: refused,") != std::string::npos) log("quest: %s", p.c_str()); // JOY lists
     if (s.files == 0) {
         log("quest: no .quest files in %ls (%s)", g_dir, why);
     } else {
@@ -2437,7 +2642,10 @@ void load_script(const char* why) {
     for(auto& actor:bodies)actor.routine={};
     social::reset();
     habits::jobs::reset();
+    survey::reset(); // DAGGER door
     g_script = s;
+    doorStory=g_script.talk_index("door_ring")>=0; // DAGGER door
+    destinations::read(g_script); // DAGGER shen
     set_stage();
     g_npc.assign(g_script.npcs.size(), NpcRun());
     for (size_t i = 0; i < g_npc.size(); ++i) {
@@ -2479,13 +2687,16 @@ void language_tick() {
 #include "guest_talk.inl"
 #include "city_aside.inl"
 #include "quest_errands.inl"
+#include "dagger_roofs_quest.inl" // DAGGER roofs
 #include "roadside.inl"
 #include "wait_here.inl"
+#include "dagger_door.inl" // DAGGER door
 #include "skip_drive.inl"
 #include "town_editor.inl"
 
 // Home objectives have the same lifetime as the quest script. Keep item indices
 // on the simulation thread, and publish only copied coordinates and names.
+#include "dagger_shen_map.inl" // DAGGER shen
 int g_beach_guns = -1;
 void publish_objectives(uint8_t* lara, const GameWorld& w) {
     if (g_sess.level != 0 || !story::state().inHome) return;
@@ -2495,6 +2706,8 @@ void publish_objectives(uint8_t* lara, const GameWorld& w) {
     const bool show = !g_scene.on && !g_run.on && !g_ui.bicycle && !g_ui.fade_to &&
                       g_cam_t <= 0 && !fight.busy && !town_editing() && at<int16_t>(lara,tr1::ITEM_HITPOINTS)>0;
     auto place = [&](Goal goal, const char* id) {
+        if (goal == Goal::Wall && trek::waiting()) return; // JOY trek
+        if(goal==Goal::Wall && doorStory && !story::state().cheat.load())return; // DAGGER door
         if (page.count >= capacity) return;
         Pin mark;
         mark.goal = goal;
@@ -2518,13 +2731,15 @@ void publish_objectives(uint8_t* lara, const GameWorld& w) {
             // Handset, not the middle of the much wider use zone.
             mark.x = 38822; mark.y = -2100; mark.z = 48720;
             break;
-        case Goal::StudyExit: case Goal::Town: case Goal::Outfit: case Goal::Inn: case Goal::Cave: case Goal::Wall: {
+        case Goal::Bell: case Goal::Gallery: case Goal::Case: case Goal::Rest:
+        case Goal::StudyExit: case Goal::Town: case Goal::Outfit: case Goal::Inn: case Goal::Cave: case Goal::Wall:
+        case Goal::Greece: case Goal::Egypt: case Goal::Island: {
             const int k = g_script.zone_index(id);
             if (k < 0) return;
             const auto& zone = g_script.zones[k];
             mark.x = int((zone.x0+zone.x1)*kBlock*.5);
             mark.z = int((zone.z0+zone.z1)*kBlock*.5);
-            mark.y = (goal == Goal::Inn ? guests::height_at(mark.x/kBlock,mark.z/kBlock) : goal == Goal::StudyExit || goal == Goal::Town || goal == Goal::Outfit ? -1280 : -19200) - 770;
+            mark.y = goal < Goal::Phone ? zone.y1 - 700 : (goal == Goal::Inn || goal == Goal::Greece || goal == Goal::Egypt || goal == Goal::Island ? guests::height_at(mark.x/kBlock,mark.z/kBlock) : goal == Goal::StudyExit || goal == Goal::Town || goal == Goal::Outfit ? -1280 : -19200) - 770;
             break;
         }
         case Goal::Key:
@@ -2582,6 +2797,10 @@ void publish_objectives(uint8_t* lara, const GameWorld& w) {
             mark.visible = show && to < 11500 && std::abs(car.y - at<int32_t>(lara,tr1::ITEM_POS_Y)) < 4100;
         }
     }
+    trek::pins(page); // JOY trek
+    if(doorStory && !trek::waiting())survey::pin(page); // DAGGER door
+    page.seas = seaplay::list(page.sea, int(sizeof page.sea / sizeof *page.sea), !_wcsicmp(g_lang, L"ko"));
+    destinations::add(page,w); // DAGGER shen
     page.favours = int(g_script.errands.size());
     for (const auto& e : g_script.errands) {
         const int step = errand_step(e, w), count = int(e.steps.size());
@@ -2619,6 +2838,7 @@ void publish_objectives(uint8_t* lara, const GameWorld& w) {
         const double distance = std::hypot(mark.x-at<int32_t>(lara,tr1::ITEM_POS_X), mark.z-at<int32_t>(lara,tr1::ITEM_POS_Z));
         if (!step && distance > 12288) continue;    // found by walking past; what she has taken on is shown everywhere
         mark.visible = show && distance < 6800 && std::abs(mark.y-at<int32_t>(lara,tr1::ITEM_POS_Y)) < 4000;
+        if (e.id=="roofs_run") mark.visible=false; // DAGGER roofs: paper map only
         page.pins[page.count++] = mark;
     }
     channel().publish(page);
@@ -2639,6 +2859,7 @@ void without_having_been() {
 Away g_away;                   // (quest_away.h)
 
 void session_reset(int level, const char* why) {
+    pursuit::clear(); // DAGGER roofs
     guests::drop(false);
     g_beach_guns = -1;
     objectives::channel().publish({});
@@ -2667,6 +2888,7 @@ void session_reset(int level, const char* why) {
     carriedOff::back = carriedOff::Back();
     wayOut::reset();
     waitHere::reset();
+    survey::reset(); // DAGGER door
     skipDrive::reset();
     lara_go_cancel();
     g_skip.reset();
@@ -2688,6 +2910,7 @@ void session_reset(int level, const char* why) {
     chapter.reset(level==0 && chapter.installed && g_script.talk_index("natla_call")>=0 &&
                   roomCount>=199);
     dressing::loadScenery(chapter.inHome);
+    museum::chapter(chapter.inHome);
     notebook::begin(chapter.inHome);
     if(level==0 && cfg_testing())log("story: Home rooms %d prologue %d",roomCount,int(chapter.inHome));
     if (level == 0 && g_away.back && !g_away.set) begun_in_peru(g_away);
@@ -2699,6 +2922,9 @@ void session_reset(int level, const char* why) {
         log("quest: she is home again: %zu flags, %zu talks as they were", g_flags.size(), g_seen.size());
         without_having_been();
     }
+    // JOY account. A game begun in Peru needs its name before the first stage save.
+    if (level) account::resume(g_away.flags,!g_away.set);
+    else if (!chapter.resuming) account::resume(g_flags,!g_away.back);
     if (level == 0) g_away = Away();
     doorway::fresh = true;
     if (chapter.inHome && cfg_int(L"quests", L"original_briefing", 0)) g_flags.insert("original_briefing");
@@ -2720,8 +2946,65 @@ void session_reset(int level, const char* why) {
     if (!g_script.talks.empty() || !g_script.npcs.empty()) log("quest: level %d (%s)", level, why);
 }
 
+#include "hook_model_bell.inl"
+#include "dagger_play.inl" // DAGGER play
+// What the parts of the other half have seen happen becomes a flag, and the flags tell them how far the story is. VENICE
+void venice_tick(bool anew) {
+    static venice::Book book;
+    const auto on = [](const char* f) { return g_flags.count(f) != 0; };
+    // A homecoming from where the story never sent her: until 12-28 the games' own book counted for it. It is still before her.
+    struct Homecoming { const char *home, *sent, *done; };
+    if (anew) for (const auto& h : {Homecoming{"wall_home", "wall_go", "wall_done"}, Homecoming{"venice_home", "venice_go", "venice_done"}}) {
+        if (!on(h.home) || on(h.sent) || GameWorld{}.flag(h.done)) continue;
+        g_flags.erase(h.home);
+        if (h.home[0] == 'v') for (const char* later : {"venice_paid", "relic_venice"}) g_flags.erase(later);
+        for (const char* t : {"shen_welcome", "shen_answer", "venice_back", "venice_record", "venice_deposit"}) if (t[0] == (h.home[0] == 'v' ? 'v' : 's')) g_seen.erase(t);
+        log("quest: %s taken back: she was never sent there", h.home);
+    }
+    venice::now = book.step(g_flags, anew, [](const char* mark) { log("quest: %s", mark); });
+    if (rope::rode_on_top() && g_flags.insert("cable_roof").second) log("quest: cable_roof");
+
+    // Her record goes round once, when Signora Bassi has it.
+    static bool heard = false;
+    if (on("venice_home") && !heard && !anew) parlour::play();
+    heard = on("venice_home");
+    // The aeroplane has gone up with her: the expedition begins. Behind it she comes down on the strip again, however it ended.
+    static bool away = false;
+    if (anew) away = false;
+    const int there = regions::find("venice");
+    venice::may_leave = +[] {
+        if (venice::visiting(venice::Aboard)) return true;                  // a flight over the town and home again
+        const auto found = trek::access(regions::find("venice"), true);
+        if (found == trek::Ready) return true;
+        ui_note(trek::offer(found, quest_in_korean(), false));
+        return false;
+    };
+    if (plane::away()) {
+        away = !venice::visiting(venice::Aboard) && stages::depart(there, -1, false);
+        if (!away) plane::home();
+    } else if (away && !stages::leaving()) {
+        away = false;
+        plane::home();
+    }
+}
+
+// The same for the man from the harbour. RIG
+void rig_tick(bool anew) {
+    static rig::Book book;
+    rig::now = book.step(g_flags, anew, [](const char* mark) { log("quest: %s", mark); });
+    rig::may_leave = +[] {
+        if (rig::visiting(rig::Ninth)) return true;                         // a turn over the harbour and back into the water
+        const auto found = trek::access(regions::find("rig"), true);
+        if (found == trek::Ready) return true;
+        ui_note(trek::offer(found, quest_in_korean(), false));
+        return false;
+    };
+    rig::leave = +[] { if (!rig::visiting(rig::Ninth)) stages::depart(regions::find("rig"), -1, false); };
+}
+
 void tick() {
     uint8_t* lara = tr1::lara_item();
+    if (!lara && silk::held) performance_play::reset(); // DAGGER play
     if (!lara) { objectives::channel().publish({}); acting::lens()=1.f; acting::channel().clear(); return; }
     const int level = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_NUMBER);
     const int32_t timer = *reinterpret_cast<int32_t*>(g_base + tr1::RVA_LEVEL_TIMER);
@@ -2730,6 +3013,7 @@ void tick() {
     if (level != g_sess.level) why = "a new level";
     else if (lara != g_sess.lara || rooms != g_sess.rooms) why = "the level was loaded again";
     else if (timer < g_sess.timer) why = "a restart or a loaded game";
+    line_bell::tick(level==0,why!=nullptr,timer);
     // Sector addresses belong to the old room array. Never restore them into a new level.
     if (rooms != g_sess.rooms || level != g_sess.level || lara != g_sess.lara)
         g_bar.assign(g_script.barriers.size(), BarrierRun());
@@ -2745,10 +3029,22 @@ void tick() {
     g_sess.timer = timer;
     const bool replay=level==0 && story::state().resuming;
     if(replay)g_bar.assign(g_script.barriers.size(),BarrierRun());
+    if ((why || replay) && strip::hooks.tick) strip::hooks.tick(nullptr,false,false,true); // JOY strip
+    if (why || replay) performance_play::reset(); // DAGGER play
     if (why || replay) session_reset(level, replay ? "Home journal" : why);
     language_tick();
-    if(replay)notebook::restore(lara);
+    if(replay){notebook::restore(lara);account::resume(g_flags,false);} // JOY account
+    account::tick(g_flags,quest_in_korean());
+    if(!level)venice_tick(why || replay); // VENICE
+    if(!level)rig_tick(why || replay); // RIG
+    account::counter_tick(level!=0 || why || replay); // JOY counter
+    if(!level)account::longLine=hook_kept::has() && hook_kept::rope();
     if(level==0 && notebook::tick(lara))return;
+    if(!level && strip::flying && strip::hooks.tick) { // JOY strip
+        lara_stand(lara);
+        strip::hooks.tick(lara,action_edge(),false,false);
+        return;
+    }
     if (g_place_ticks <= 15) ++g_place_ticks;
     camera_look_tick(g_scene.on || g_run.on || g_go.walking || g_go.turning);
     // Leaving a place during another talk still rearms it; no event is consumed while busy.
@@ -2770,7 +3066,8 @@ void tick() {
     if (g_script.npcs.empty() && g_script.talks.empty() && g_script.barriers.empty()) {
         objectives::channel().publish({});
         std::wstring prompt;
-        bike_tick(lara, action_edge(), &prompt);
+        const bool key=action_edge(); // JOY strip
+        if (level || !strip::hooks.tick || !strip::hooks.tick(lara,key,true,false)) bike_tick(lara,key,&prompt);
         ui_prompt(prompt);
         ui_flush();
         return;
@@ -2783,7 +3080,7 @@ void tick() {
         return;
     }
     const GameWorld w;
-    g_commission.store(level==0 && w.flag("prologue") && w.flag("called") && !w.flag("hired"),std::memory_order_relaxed);
+    g_commission.store(level==0 && w.flag("prologue") && w.flag("called") && !w.flag("hired") && !w.flag("gate_open"),std::memory_order_relaxed);
     house_tick(g_commission.load(std::memory_order_relaxed));
     if(g_script.talk_index("pickup_phone")>=0 && w.flag("prologue") && !w.flag("called") && !g_scene.on && !g_run.on &&
        (timer%120==10 || timer==2) && at<int16_t>(lara,tr1::ITEM_ROOM)==7)sound::play("manor_ring");
@@ -2891,12 +3188,16 @@ void tick() {
     dressing::avoidFurniture(lara, level == 0 && story::state().inHome,
                              !g_scene.on && !g_run.on && !g_go.walking && !g_go.turning && !bike_riding() &&
                              !town_editing() && !veh_rt::is_riding() && at<int16_t>(lara, tr1::ITEM_HITPOINTS) > 0);
+    museum::tick(lara);
     watching::tick(lara, w);
     phone::tick(lara, level, w);
+    if (level==0) pursuit::tick(lara); // DAGGER roofs
     captions::tick(lara, level, w);
     // every tick, so a press that ended a talk does not start the next; and a moment's grace after a talk, so a
     // press too many (players tap through dialogue) does not open the NPC's next talk at once
-    const bool act = action_edge() && !town_editing() && GetTickCount64() - g_talk_end_ms >= kAfterTalkMs;
+    bool act = action_edge() && !town_editing() && GetTickCount64() - g_talk_end_ms >= kAfterTalkMs;
+    if (!level && strip::hooks.tick && strip::hooks.tick(lara,act,!g_scene.on && !g_run.on && !g_go.walking && !g_go.turning &&
+        !bike_riding() && !veh_rt::is_riding() && !town_editing() && !menu_is_open() && !map_is_open(),false)) act=false; // JOY strip
     const bool skip_ok = (g_scene.on || g_run.on || g_go.walking || g_go.turning) && g_scene.still < 0 &&
                          at<int16_t>(lara, tr1::ITEM_HITPOINTS) > 0 && game_focused() &&
                          !menu_is_open() && !map_is_open() && !wheel_is_open() && !town_editing();
@@ -2919,13 +3220,15 @@ void tick() {
     const bool taken = level == 0 && mindplay::stage();     // on her way to the station (city_mind_arrest.inl): no talk begins in the dark either
     const bool held = carriedOff::holds() || skipDrive::holds() || taken || (level == 0 && mindplay::struggling());
     if (g_scene.on || g_run.on || fight.busy || town_editing() || held) actkey::within(actkey::Story);     // nothing else begins now
-    if (held) ui_prompt(L"");
+    if (!level && performance_play::play(lara,act,!held && !g_scene.on && !g_run.on && !fight.busy && !town_editing() && !menu_is_open() && !map_is_open() && !wheel_is_open())) actkey::within(actkey::Story); // DAGGER play
+    else if (held) ui_prompt(L"");
     else if (skip_now) skip_scene(lara);
     else if (g_scene.on) scene_tick(lara);
     else if (g_run.on) runner_step();
     else if (fight.busy) spar_prompt();
     else if(!town_editing())triggers_tick(lara, level, w, act && !fight.consumed);
     if (level == 0) {
+        if(doorStory)survey::tick(lara); // DAGGER door
         const auto here = street_pose(lara);
         post::tick(here.x, here.y, here.z);
         const bool to_him = cityTalk::talk.on && cityTalk::s.who.citizen == press::kReporter;
@@ -2966,7 +3269,13 @@ void tick() {
     if(cfg_testing()){city::HerCar h;cityAside::pretended(h,lara);city::life_her_car(h);}
 #endif
     {const bool calm=!fight.busy && !intro && !g_scene.on && !g_run.on && !g_ui.box && life::live.speaker<0;
-     cityAside::tick(lara,calm,calm && lara_free(lara));}
+     cityAside::tick(lara,calm,calm && lara_free(lara));
+     bool reply=false;
+     const auto* line=mindplay::street_caption(cityTalk::korean(),calm && !cityTalk::busy() &&
+         !g_ui.ambient[0] && !g_ui.town.mode && !g_ui.heard[0].serial,reply);
+     if(g_ui.street_reply!=reply || wcscmp(line,g_ui.street)) {
+         wcscpy_s(g_ui.street,line);g_ui.street_reply=reply;ui_dirty();
+     }}
     lara_turn_tick(lara);
     doorway::tick(lara, w);
     townwear::tick(lara, w);
@@ -3006,6 +3315,22 @@ void tick() {
     }
     city::crowd_lara(lara, g_go.walking || g_go.turning || g_scene.on || g_run.on);                                 // before her picture is made: where she really is, and how she bears herself
     performance::tick(lara);
+    if (g_sess.level == 0 && !g_scene.on && !g_run.on) {    // on a wooden horse, on the mat, in a car of the wheel
+        static bool was_dark = false;
+        const float dim = rides::dark();
+        if (dim > 0 || was_dark) fade_to(dim, 33);
+        was_dark = dim > 0;
+        const auto rp = rides::pose();
+        if (rp.clip) {
+            const auto* turns = rides::motion();
+            if (const auto* clip = poses::bank().find(0, turns ? "inn.sit" : rp.clip)) {
+                auto frame = clip->sample(turns ? 44.f : rp.frame);
+                if (turns) std::copy_n(turns, 15, frame.rot);
+                if (rp.hips) { frame.root[0] = frame.root[2] = 0; frame.root[1] = int16_t(-rp.hips); }
+                if (frame.n == 15) home_draw::stage(home_draw::player, lara, 1409, frame, 1, 0);
+            }
+        }
+    }
     habits::jobs::finishTick();
     publish_objectives(lara, w);
     gate_update();
@@ -3033,6 +3358,7 @@ void quest_post() {
         ui_flush();
         input_gate_set(GATE_DIALOGUE, false);
         townEdit::reset();
+        performance_play::reset(); // DAGGER play
         log("quest: access violation in the game tick; NPCs and quests stop for this run");
     }
 }
@@ -3072,9 +3398,10 @@ void quest_pre() {
     home_draw::clear();
     if (g_dead) return;
     __try {
-        shortage::spare(shortage::Quests, [] { camera_look_pre(); furniture_pre(); lara_walk_input(); spar_pre(); });
+        shortage::spare(shortage::Quests, [] { camera_look_pre(); furniture_pre(); lara_walk_input(); spar_pre(); museum::before(); });
     } __except (fault_here("quest: pre", GetExceptionInformation())) {
         g_go.walking = false;
+        performance_play::reset(); // DAGGER play
         log("quest: access violation walking Lara");
     }
 }
@@ -3143,6 +3470,7 @@ void light_talk(const double cam[3], const double face[3], double share) {      
         k = {{float(face[0] + (dx * c_ - dz * n) / d * far_), float(face[1] - 190), float(face[2] + (dx * n + dz * c_) / d * far_)}, 5.2f * float(errand::kMetre), {1.f, .90f, .77f}, -.24f * much * float(share), true,
              {float(face[0]), float(face[1]), float(face[2])}};
     }
+    if (k.power != 0) last_act(k,share); // DAGGER shen
     const std::lock_guard<std::mutex> hold(stock::gate);
     stock::key = k;
     stock::key_at = GetTickCount64();
@@ -3453,6 +3781,8 @@ void quest_test_town(const char* cmd){
         const std::string word(cmd);
         const size_t cut=word.find(' ');
         const std::string verb=word.substr(0,cut),name=cut==std::string::npos?"":word.substr(cut+1);
+        if(verb=="station" && !g_scene.on && !g_run.on){line_bell::place(name);return;}
+        if(verb=="roofs" && !g_scene.on && !g_run.on){pursuit::start(name);return;} // DAGGER roofs
         if(!name.empty() && verb=="set"){g_flags.insert(name);return;}
         if(!name.empty() && verb=="clear"){g_flags.erase(name);return;}
         if(!name.empty() && verb=="saw"){g_seen.insert(name);return;}
@@ -3500,7 +3830,7 @@ void quest_test_town(const char* cmd){
     if(g_sess.level==0 && !std::strcmp(cmd,"drive")){skipDrive::s.asked=true;return;}
     if(g_scene.on && !std::strcmp(cmd,"wrap")){end_talk(true);return;}
     if((g_scene.on || g_run.on) && !std::strcmp(cmd,"skip")){skip_scene(tr1::lara_item());return;}
-    if(g_sess.level==0 && !std::strcmp(cmd,"ask") && !g_scene.on && !g_run.on && !fight.busy &&
+    if(g_sess.level==0 && !std::strcmp(cmd,"ask") && !g_scene.on && !g_run.on && !bout.busy &&
        tr1::lara_item() && at<int16_t>(tr1::lara_item(),tr1::ITEM_ROOM)>=200){
         triggers_tick(tr1::lara_item(),0,GameWorld{},true);
         return;
@@ -3565,7 +3895,7 @@ void quest_test_alarm() {
 }
 
 bool quest_test_gesture(const char* name) {
-    if (g_dead || g_scene.on || g_run.on || fight.busy) return false;
+    if (g_dead || g_scene.on || g_run.on || bout.busy) return false;
     return lara_gesture(name);
 }
 
@@ -3705,7 +4035,7 @@ score::Context score::world() {
         if (id == "natla_call" && stage->slate >= 4) w.scene = Phone;
         if (id == "hill_call") w.scene = Cheque;
     }
-    w.threatened = fight.alarm > 0 || fight.swing.active() || fight.seq.hits > 0 ||
+    w.threatened = bout.alarm > 0 || bout.swing.active() || bout.seq.hits > 0 ||
                    veh_rt::theft_owner_hostile(nullptr, nullptr);
     if (street::state().ready) {
         for (int i=street::firstDriver; i<street::capacity; ++i)
@@ -3714,8 +4044,14 @@ score::Context score::world() {
     return w;
 }
 
-bool quest_flag(const char* name) { return g_flags.count(name) != 0; }
+bool quest_flag(const char* name) { return trek::done_flag(name) >= 0 ? quest_knows(name) : g_flags.count(name) != 0; } // JOY trek
+std::string quest_flag_like(const char* prefix) {
+    const auto i = g_flags.lower_bound(prefix);
+    return i == g_flags.end() || i->compare(0, strlen(prefix), prefix) ? std::string() : *i;
+}
+void quest_note(const std::wstring& text) { ui_note(text); }
 bool quest_knows(const char* name) { return GameWorld{}.flag(name); }
+bool quest_finished(int chapter) { return GameWorld{}.finished(chapter); }
 void quest_set_flag(const char* name, bool on) {
     if (on) g_flags.insert(name);
     else g_flags.erase(name);
@@ -3737,6 +4073,12 @@ void quest_leaves_home() {
 void quest_comes_home(bool anew) {
     g_away.back = true;
     g_away.anew = anew;
+}
+void quest_leaves() {                                    // for another game: what was being said here stays here
+    voice_stop();
+    g_ui.box = g_ui.scene = g_ui.more = false;
+    g_ui.counter[0] = 0;
+    ui_dirty();
 }
 void quest_prompt(const wchar_t* text) {
     ui_prompt(text);
@@ -3835,6 +4177,8 @@ void quest_barrier_cells(std::vector<const uint8_t*>* cells, std::vector<std::st
 // The stories' small things, as stock::tick() last left them. Render thread.
 namespace city {
 void story_lamps(std::vector<GuestLamp>& out) {
+    performance_play::lamp(out); // DAGGER play
+    roofs::light(out); // DAGGER roofs
     const std::lock_guard<std::mutex> hold(stock::gate);
     if (stock::key.power != 0 && GetTickCount64() - stock::key_at < 200) out.push_back(stock::key);
     out.insert(out.end(), stock::burning.begin(), stock::burning.end());

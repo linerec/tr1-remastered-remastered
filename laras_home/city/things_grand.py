@@ -185,11 +185,15 @@ def gr_chandelier(k):
                 t = a+TAU/n*j/3
                 sag = .10*math.sin(PI*j/3)
                 k.lathe([(0, -.030), (.0085, -.012), (0, .006)], 4, STEEL, (r*math.cos(t), y-.02-sag, r*math.sin(t)), cap=False)
+                k.tube([(r*math.cos(t), y, r*math.sin(t)), (r*math.cos(t), y-.022-sag, r*math.sin(t))], .0024, GILT, 3, cap=False)
     for i in range(12):
         a = TAU*(i+.5)/12
-        p = [(.33+(.55-.33)*t, -.76-.30*t-.16*math.sin(PI*t)) for t in np.linspace(0, 1, 6)]
-        for x, y in p:
-            k.lathe([(0, -.015), (.011, 0), (0, .015)], 4, STEEL, (x*math.cos(a), y, x*math.sin(a)), cap=False)
+        path = []
+        for t in np.linspace(0, 1, 6):
+            x, y = .32+.24*t, -.74-.32*t-.16*math.sin(PI*t)
+            path.append((x*math.cos(a), y, x*math.sin(a)))
+            k.lathe([(0, -.015), (.011, 0), (0, .015)], 4, STEEL, path[-1], cap=False)
+        k.tube(path, .003, GILT, 3, cap=False)
 
 
 @thing
@@ -349,8 +353,9 @@ def gr_flowers(k):
         r = .095 if y < .1 else .184
         k.lathe([(r, y), (r+.006, y+.006), (r, y+.012)], 26, BRASS, cap=False)
     r = Random(68)
-    for i in range(6):
-        frond(k, i*2.4, r.uniform(.34, .56), r.uniform(.40, .62), r.uniform(.38, .62), FERN[i % 3], 8, .026)
+    with k.at(y=.416):
+        for i in range(6):
+            frond(k, i*2.4, r.uniform(.34, .56), r.uniform(.40, .62), r.uniform(.38, .62), FERN[i % 3], 8, .026)
     for i in range(34):                                      # lilies, roses, whatever the boat brought
         a, t = i*2.39996, math.sqrt((i+.5)/34)
         R, y = .46*t, .56+.52*math.cos(t*1.45)+r.uniform(-.04, .04)
@@ -432,3 +437,38 @@ def gr_low(k):
     for x in (-.40, .40):
         for z in (-.22, .22):
             k.tube([(x, 0, z), (x, .40, z)], [.013, .022], WALNUTD, 7)
+
+
+def stair_post(k):
+    """Octagonal plinth, fluted shaft and a brass pineapple in a cup."""
+    wood = ('oak', rgb(211, 157, 116), SHINY)
+    k.lathe([(.126, 0), (.126, .046), (.109, .068), (.107, .21), (.12, .238), (.12, .26),
+             (.076, .32), (.055, .39), (.07, .63), (.052, .74), (.094, .80), (.094, .978),
+             (.108, .998), (.105, 1.018), (.064, 1.045)], 12, wood, a0=PI/12)
+    for r, y in ((.121, .249), (.077, .32), (.094, .811), (.107, 1.009)):
+        ring(k, r, y, .009, BRASS, 12)
+    for a in np.arange(8)*PI/4:
+        with k.at(turn=math.degrees(a)):
+            k.tube([(0, .40, .054), (0, .63, .069), (0, .72, .054)], .006, GILT, 4)
+    k.lathe([(.061, 1.037), (.074, 1.054), (.048, 1.078), (.080, 1.12), (.072, 1.18),
+             (.049, 1.217), (.021, 1.231), (0, 1.26)], 16, BRASS, cap=False)
+    for i in range(8):
+        with k.at(turn=45*i):
+            k.tube([(0, 1.063, .056), (0, 1.115, .081), (0, 1.186, .071)], [.011, .013, .001], wood, 5)
+
+
+def stair_table(k):
+    """Two drawers, tapered legs with brass socks, green marble top."""
+    for x in (-.46, .46):
+        for z in (.12, .39):
+            k.lathe([(.023, .04), (.024, .09), (.041, .49), (.029, .52), (.048, .56), (.042, .63)], 10, WALNUT, (x, 0, z))
+            k.lathe([(.030, 0), (.030, .025), (.022, .035), (.025, .075)], 10, BRASS, (x, 0, z))
+    k.box(-.51, .62, .079, .51, .787, .43, WALNUTD)
+    for x in (-.247, .247):
+        k.box(x-.23, .64, .43, x+.23, .766, .449, WALNUT, 'b', bevel=.008)
+        with k.at(x, .705, .449, tilt=90):
+            k.lathe([(.026, 0), (.026, .01), (.01, .014), (.019, .034), (0, .044)], 10, BRASS)
+    k.box(-.55, .787, .05, .55, .802, .46, GILT)
+    k.box(-.56, .802, .04, .56, .846, .47, ('gloss', rgb(50, 89, 78), SHINY), bevel=.012)
+    k.put('gr_lampdesk', .31, .846, .25, scale=1.12)
+    k.put('gr_flowers', -.21, .846, .282, scale=.49)

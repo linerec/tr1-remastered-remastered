@@ -34,6 +34,7 @@ int things(Thing* out, int room);
 // Whoever lay there and is on the stretcher now: where to put him, his yaw, height above the ground; share: 0..1 while they lift him.
 bool carried(uint32_t citizen, float& x, float& z, float& yaw, float& up, float& share);
 bool doors(int i, int& slot, uint8_t& bits);               // of their cars, i 0..5: which stand open, as in city::life_doors(); false: that is no car of theirs
+bool attending(uint32_t citizen);                        // the ambulance crew has reached this casualty
 bool fetched(uint32_t citizen);                            // he is no longer there
 void lies(uint32_t citizen, uint32_t deed, float x, float z, float yaw, bool alive);       // somebody has fallen: whoever draws him says so
 uint32_t tended(int i);                                    // whom they are busy with, ~0: nobody; i 0..2

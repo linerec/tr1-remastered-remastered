@@ -7,9 +7,11 @@ void reset(){phone={}; movement={}; furniture::shown().store(0);}
 void loadScenery(bool home) {
     auto& field=contacts::field();
     field.clear();
+    yard::get().clear(); // JOY ground
     movement={};
     if(!home) return;
     try {
+        yard::get().load(country::field()); // JOY ground
         const auto path=std::wstring(module_dir())+L"\\DATA\\GYM.";
         auto f=contacts::openFile(path+L"WCL");
         if(!f) return;
@@ -33,13 +35,15 @@ void avoidFurniture(uint8_t* actor, bool home, bool freeMove) {
     auto& field=contacts::field();
     const auto* ui=*reinterpret_cast<uint8_t**>(g_base+tr1::RVA_IFACE_PTR);
     field.active=home && field.size() && ui && (ui[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX);
-    if ((!mask && !field.active) || !freeMove || fly_mod.on || filmplay::live()) { movement = {}; return; }
+    auto& stones=yard::get().sides; // JOY ground: also there in the classic picture
+    if ((!mask && !field.active && !stones.active) || !freeMove || fly_mod.on || filmplay::live()) { movement = {}; return; }
     auto& x = at<int32_t>(actor, tr1::ITEM_POS_X);
     auto& z = at<int32_t>(actor, tr1::ITEM_POS_Z);
     const int y = at<int32_t>(actor, tr1::ITEM_POS_Y);
     const int16_t room = at<int16_t>(actor, tr1::ITEM_ROOM);
     const auto old = movement;
-    const auto next = field.move(old,room,y,movement.move(mask, room, y, {x,z}));
+    auto next = field.move(old,room,y,movement.move(mask, room, y, {x,z}));
+    if (home && room==yard::room) next=stones.move(old,room,y,next); // JOY ground
     movement.last=next;
     if (next.x == x && next.z == z) return;
     int16_t dest = room;
@@ -66,8 +70,8 @@ bool wristOffset(uint8_t* actor,float yaw,street::V& result,props::Fit* fit=null
     if(!bones || current.n!=15 || clip->at(0).n!=15)return {};
     posture::Joint seen[posture::Pieces];                                 // the hand as she carries herself: at her ear it goes with the head
     if(!posture::pieces(current,seen))return {};
-    posture::with(seen);
-    if (sample.cinema) filmcontact::clear(seen);
+    if (!sample.cinema || sample.upright != 0) posture::with(seen);
+    if (sample.cinema) filmcontact::finish(seen);
     auto palm=[&](const Frame& f,Mat* turn=nullptr){
         if(&f==&current){if(turn)*turn=seen[posture::ArmR+2].r;return seen[posture::ArmR+2].p+seen[posture::ArmR+2].r*V{0,42,0};}
         V pos{float(f.root[0]),float(f.root[1]),float(f.root[2])};
@@ -81,13 +85,14 @@ bool wristOffset(uint8_t* actor,float yaw,street::V& result,props::Fit* fit=null
         return pos+rot*V{0,42,0};
     };
     V delta=palm(current)-palm(clip->at(0));
-    if(norm(delta)>390)return false;
+    if(norm(delta)>390 && !(sample.cinema && filmstudy::current().held))return false;
     float c=std::cos(yaw),s=std::sin(yaw);
     result={delta.x*c+delta.z*s,delta.y,delta.z*c-delta.x*s};
     if(fit){
         Mat now,then;
         palm(current,&now);
         const Mat room{{c,0,-s},{0,1,0},{s,0,c}};
+        fit->handle=room*(seen[10].p+seen[10].r*filmstudy::pad);
         fit->palm=room*palm(clip->at(0),&then);
         fit->turn=room*(now*then.inv())*room.inv();
         auto head=[](const Frame& f){return decode(f.rot[0])*decode(f.rot[7])*decode(f.rot[14]);};

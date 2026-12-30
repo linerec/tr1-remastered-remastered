@@ -1,0 +1,11 @@
+# Exact diagnostic | why the story needs it
+never set door_voice_bank | The survey calls door_count by index at each heel strike. It must never play as one auto talk.
+never asked shen_broom | Kept in the journal until Shen takes it back in shen_answer. The journey tests dagger_wish.
+never asked shen_flask | Winston lends the flask. Shen takes it back in shen_answer regardless of the route.
+never asked ninth_name | The journal records that she learned his name. Oram accepts the earlier seen ninth_2 too.
+never asked beans_blown | Remember being caught. Both outcomes deliberately lead to the same conversation.
+never asked own_bus | Keep the gift in saved flags. The bus stays on its corner before and after the gift.
+never asked line_photo_seen | Keep the discovery in her history without requiring her to study the photograph.
+never asked line_nell | Keep the discovery in her history without requiring her to read the roll.
+missing where slow_map | The map is an optional puzzle clue. The next required window already has an errand pin.
+missing where slow_short | The postbox is an optional shortcut. Pinning it gives the route away.

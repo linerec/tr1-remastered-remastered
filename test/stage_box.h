@@ -6,6 +6,7 @@
 // replaced by a switch back to the test, which looks, sets the keys and lets it go on for a few ticks.
 #pragma once
 #define WIN32_LEAN_AND_MEAN
+#include <mutex>
 #include <windows.h>
 
 #include <cstdarg>
@@ -328,8 +329,14 @@ inline bool open(const wchar_t* dll, const wchar_t* game) {
     GetModuleFileNameW(nullptr, temp, MAX_PATH);
     wcscpy_s(wcsrchr(temp, L'\\'), 16, L"\\stage_box_temp");
     CreateDirectoryW(temp, nullptr);
-    SetEnvironmentVariableW(L"TMP", temp);
-    SetEnvironmentVariableW(L"TEMP", temp);
+    // JOY trek: each box has its own lives, including runs with an older save format.
+    wchar_t local[MAX_PATH];
+    if (!GetTempFileNameW(temp, L"box", 0, local)) return false;
+    DeleteFileW(local);
+    if (!CreateDirectoryW(local, nullptr)) return false;
+    SetEnvironmentVariableW(L"TMP", local);
+    SetEnvironmentVariableW(L"TEMP", local);
+    SetEnvironmentVariableW(L"LOCALAPPDATA", local);
     if (!SetCurrentDirectoryW(game)) return false;
     AddVectoredExceptionHandler(1, &crash);
     HMODULE m = LoadLibraryW(dll);
@@ -545,6 +552,8 @@ void log(const char* fmt, ...) {
     va_start(a, fmt);
     vsnprintf(b, sizeof b, fmt, a);
     va_end(a);
+    static std::mutex one;      // what is kept of Home is written by a thread of its own, and it reports too
+    const std::lock_guard<std::mutex> hold(one);
     box::g_log.push_back(b);
     if (box::g_loud) box::say("    %s\n", b);
 }
@@ -595,17 +604,19 @@ bool quest_scene_on() { return box::g_scene > 0 && box::g_scene--; }            
 bool input_gate_active() { return false; }
 namespace filmplay { bool live() { return box::g_film_ticks > 0; } }
 bool quest_is_dark() { return box::g_blinks && ++box::g_blink_age >= 3 && box::g_blink_age <= 6; }   // (a call a tick)
-namespace sound { bool play(const char* id) { box::g_noises.push_back(id); return true; } }
+namespace sound { bool play(const char* id, float) { box::g_noises.push_back(id); return true; } }
 int lara_hd_wears() { return box::g_outfit; }
 void quest_leaves_home() { box::g_home_words = "w1\nfgate_open\nshello\n"; }
 void quest_comes_home(bool anew) { box::g_home_anew = anew; }
 std::string quest_home_state() { return box::g_home_words; }
 void quest_home_state(const std::string& s) { box::g_home_words = s; }
 inline bool& box_korean() { static bool ko = false; return ko; }
+void quest_note(const std::wstring&) {}
 bool quest_in_korean() { return box_korean(); }
 std::set<std::string>& box_knows() { static std::set<std::string> s; return s; }   // what Home's story knows
 bool quest_knows(const char* name) { return box_knows().count(name) != 0; }
 void quest_prompt(const wchar_t* text) { box::g_prompt = text; }
+void quest_leaves() {}
 Mod sound_mod = {};
 namespace city { double game_loudness() { return -120; } }
 void rock_prepare_stage(int) {}

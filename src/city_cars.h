@@ -53,7 +53,7 @@ void car_kind(int number, char* out, size_t room);      // "hatch80" for a worn 
 int spare_car(int number, const std::vector<int>& lent);    // a prop of that kind that stands nowhere, not among those; -1 none
 // Render thread: one car of the traffic, whole or with wheels that turn. at: city units, y up.
 void car_moving(std::vector<Moving>& out, int number, const float at[3], float yaw, float pitch, float wheel, float steer, uint32_t tint, uint32_t seed,
-                uint32_t flags, bool near_, int slot = -1, uint8_t doors = 0, float open = 0);      // doors: bits 1 << role of Driven::open, how far
+                uint32_t flags, bool near_, int slot = -1, uint8_t doors = 0, float open = 0, float lean = 0, float dive = 0, float shutter = 0);      // doors: bits 1 << role of Driven::open, how far
 // What a blow does to a vehicle of the city (city_hurt.h), whoever drives it or nobody. City units; way: into the car, or
 // nullptr where only the place is known; speed: metres a second it was given or lost.
 void car_struck(int thing, const float at[3], const float* way, float speed);

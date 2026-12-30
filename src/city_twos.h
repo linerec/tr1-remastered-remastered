@@ -14,7 +14,7 @@ struct TwoKind {
     float seat[3] = {}, grip[3] = {}, peg[3] = {}, foot[3] = {}, head[3] = {}, crank[3] = {};   // head: on the steering axis
     float rake = 0, lean = 0;           // the steering axis from upright; how far it leans to the left on its stand
     float radius = 0, axle = 0, mass = 0;   // of a tyre; half the way between the wheels; kg
-    bool pedals = false;                // peg turns about crank then
+    bool pedals = false, helmet = false;                // peg turns about crank then
 };
 struct TwoNear {
     int thing = -1, kind = -1;
@@ -33,7 +33,11 @@ struct TwoShown {                       // the one she rides, as of the last tic
     float steer = 0, steer0 = 0, crank = 0, crank0 = 0, stand = 1, stand0 = 1;     // steer + to the right; stand 1 down
     uint32_t flags = 0;                 // as Driven's
     bool ground = true;
+    float scale = 1;
+    float glance0 = 0, glance = 0, foot0 = 0, foot = 0;
+    bool helmet = false, courier = false;
 };
+void two_draw(std::vector<Moving>& out, const TwoShown& d, int kind, uint32_t tint, uint32_t seed, float f);
 void two_show(const TwoShown* it);      // nullptr: none
 void twos_draw(std::vector<Moving>& out, float share);  // render thread
 } }

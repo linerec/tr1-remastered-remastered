@@ -251,7 +251,7 @@ GREEN, AMBER = (110, 250, 140), (255, 186, 70)
 @picture('np_screen0', 200, 160)
 def _(p):
     def go(q):
-        t = ['COURIER-EDIT 2.1      TERMINAL 4', '--------------------------------', 'SLUG: DUCK    AUTHOR: FERRIS', 'LEN: 214      ASKED FOR: 90', '', 'A duck has helped police', 'with their inquiries in Alder', 'Green, after it was found to be', 'sitting on them.', '',
+        t = ['COURIER-EDIT 2.1      TERMINAL 4', '--------------------------------', 'SLUG: DUCK    AUTHOR: FERRIS', 'LEN: 214      ASKED FOR: 90', '', 'A duck has helped police', 'with their enquiries in Alder', 'Green, after it was found to be', 'sitting on them.', '',
              'Sgt Bone said the duck had been', 'embarassed_', '', '** 1 SPELLING.  SEE HILARY **', '', 'F1 SAVE   F2 PRAY   F3 PRINT']
         for i, s in enumerate(t):
             q.d.text((22, 14+i*18), s, font=font('type', 17), fill=GREEN if i != 13 else (200, 255, 210))

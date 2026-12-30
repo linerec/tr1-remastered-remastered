@@ -121,7 +121,7 @@ def _(p):
         d.rectangle([x-20*s, 108+60*(1-s), x+20*s, 111+60*(1-s)], fill=c)
         d.rectangle([x-12*s, 92+66*(1-s), x+12*s, 110+60*(1-s)], fill=c)
     p.take(p.im.filter(ImageFilter.GaussianBlur(2.2)))
-    p.words('FOG OVER\nPORT ROW', (14, 14, 210, 84), 'poster', (132, 26, 30))
+    p.words('FOG OVER\nFERRY ROAD', (14, 14, 210, 84), 'poster', (132, 26, 30))
     p.words('He knew too little.', (24, 262, 200, 284), 'italic', INK)
     p.words('NEXT WEEK', (50, 296, 174, 322), 'gill', RED)
     p.fade(.10, .10, 4)

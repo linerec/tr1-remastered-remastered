@@ -246,3 +246,5 @@ int main() {
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }
+
+#include "stubs_fight.h"

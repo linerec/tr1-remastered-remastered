@@ -84,7 +84,9 @@ inline void sweep(const Outline& o, float px, float pz, float dx, float dz, floa
             continue;
         }
         const float v = dx * o.nx[k] + dz * o.nz[k], s = (px - o.x[k]) * o.nx[k] + (pz - o.z[k]) * o.nz[k];
-        if (v < -1e-6f && s >= 0) {
+        // Along a slanting wall the rest of a step has a rounding error towards it. Taken for a second wall that held whoever
+        // brushed along; a thirtieth of a unit is nothing.
+        if (v < -.03f && s >= 0) {
             // When he is near enough and beside the edge, not beyond its ends.
             const float u = (px - o.x[k]) * -o.nz[k] + (pz - o.z[k]) * o.nx[k], du = dz * o.nx[k] - dx * o.nz[k];
             const float l = (o.x[j] - o.x[k]) * -o.nz[k] + (o.z[j] - o.z[k]) * o.nx[k];

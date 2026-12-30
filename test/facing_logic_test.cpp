@@ -11,6 +11,7 @@
 
 #include "../src/common.h"
 #include "../src/game_tr1.h"
+#include "../src/grace.h"
 
 namespace trmod {
 uint8_t* g_base = nullptr;
@@ -27,11 +28,13 @@ void cfg_str(const wchar_t*, const wchar_t* key, const wchar_t* def, wchar_t* ou
 }
 static int g_extra = 0;   // extra Lara steps asked for (aim mode strafe speed)
 void lara_extra_steps(int n) { g_extra += n; }
+namespace grace { void finish(uint8_t*) {} void note(const char*) {} }
 Mod camera_mod = {"camera", "camera", nullptr, nullptr, nullptr, nullptr, false, false};
 static int g_test_view_off = 0;   // what the Modern Camera's shoulder shift turned the view by
 int aim_view_offset() { return g_test_view_off; }
 bool g_test_riding = false;
 bool bike_riding() { return g_test_riding; }
+void lara_hd_hands(int) {}
 static bool g_in_bus = false, g_own_eyes = false;
 namespace city { bool bus_hides_her() { return g_in_bus; } bool rooms_hides_her() { return g_own_eyes; } }
 namespace filmplay { bool without_her() { return false; } bool live() { return false; } }

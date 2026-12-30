@@ -36,6 +36,9 @@ KINDS = {
     'night': (1, 40, 'sorrow', 'you lay awake over {t}', 'you have slept badly over {t}', 'you slept badly for a time'),
     'overheard': (0, 34, 'surprise', '{c}', '{c}', 'you overheard something'),
     'gave_away': (1, 92, 'anger', 'she told {c} what you had told only her', 'she gave away to {c} what you had told her', 'she gave away something of yours once'),
+    'walked_off': (1, 58, 'anger', 'she walked off while you were still speaking to her, without a word', 'she walked off and left you standing in the middle of a sentence{n}', 'she once walked off in the middle of a talk with you'),
+    'broke_off': (0, 28, 'surprise', 'she ended your talk before you had answered her', 'she ended your talk before you had answered{n}', 'she was in a hurry once'),
+    'did': (1, 72, 'fondness', 'you {c}', 'you {c}{n}', 'you spent some time together'),
 }
 CODES = list(KINDS)
 CHOICE = {'come': 'to come back', 'bring': 'to bring you something', 'help': 'to help you', 'ask': 'to ask somebody for you', 'quiet': 'to keep it to herself', 'find': 'to find something out', 'write': 'to write', 'tell': 'to tell somebody', 'ring': 'to ring somebody', 'go': 'to go somewhere'}
@@ -164,6 +167,7 @@ class Store(Memory):
         self.more = {}                      # citizen: {'b': [five scales], 'm': [Moment], 'x': traces, 'p': promises, 'w': swayed}
         self.courses, self.scenes, self.answers, self.spent = {}, {}, {}, {}
         self.met, self.slept, self.changed = {}, 0, False
+        self.apart = {}                                     # talks with those whom the town's book does not have (guests.py), by name
         self.out = []                                       # [whose matter, who was told, number, minute, when it comes back to him]
         super().__init__(None)
         self.path = Path(path) if path else None
@@ -183,6 +187,7 @@ class Store(Memory):
             self.answers = dict(raw.get('answers', {}))
             self.spent = dict(raw.get('spent', {}))
             self.slept = int(raw.get('slept', 0))
+            self.apart = {str(a): {str(b): [[str(x) for x in r] if isinstance(r, list) else str(r) for r in v] for b, v in q.items()} for a, q in raw.get('apart', {}).items()}
             self.out = [[int(v) for v in q] for q in raw.get('out', ())]
         except (ValueError, KeyError, TypeError, IndexError, OSError):
             self.rows, self.more = {}, {}                   # an unreadable file is no memory, not a fault
@@ -193,7 +198,7 @@ class Store(Memory):
             z = {'b': q['b'], 'm': [m.row() for m in q['m']], 'x': q['x'], 'p': q['p'], 'w': q['w'], 's': q['s']}
             more[k] = {a: b for a, b in z.items() if b and b != [0]*5}
         rows = {k: dict(q, topics=[list(t) for t in q['topics']]) for k, q in self.rows.items()}
-        return json.dumps({'v': 2, 'talks': rows, 'more': more, 'courses': self.courses, 'scenes': self.scenes, 'answers': self.answers, 'spent': self.spent, 'slept': self.slept, 'out': self.out}, separators=(',', ':'), ensure_ascii=False)
+        return json.dumps({'v': 2, 'talks': rows, 'more': more, 'courses': self.courses, 'scenes': self.scenes, 'answers': self.answers, 'spent': self.spent, 'apart': self.apart, 'slept': self.slept, 'out': self.out}, separators=(',', ':'), ensure_ascii=False)
 
     def bounded(self):
         """The file as it is written: never above SIZE; what is lightest and oldest goes first."""
@@ -324,6 +329,12 @@ class Store(Memory):
         if len(q) > self.MOMENTS:
             q.remove(min(q, key=lambda z: z.weight*.5**((m.t-z.t)/(4*DAY if z.strong else DAY))))
         self.save()
+
+    def together(self, k, minute, tr):
+        """His last deed for her, even when the previous talk was only a minute ago."""
+        deeds = (m for m in reversed(self.more.get(k, {}).get('m', ())) if m.kind == 'did' and depth(m, minute, tr) <= OUTLINE)
+        last = max(deeds, key=lambda m: m.t, default=None)
+        return f'{ago(minute, last.t)} you {last.c}' if last else ''
 
     def tidy(self, now, tr_of):
         """Drop what is gone, and the words of what has faded: called at night, or before writing."""

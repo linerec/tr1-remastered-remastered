@@ -16,8 +16,10 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "city_gunplay.h" // GUNS
 #include "common.h"
 #include "engine.h"
+#include "stage_link.h"
 
 namespace trmod {
 namespace tr1 = both;
@@ -131,9 +133,10 @@ void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles,
     constexpr double kAngle = 3.14159265358979323846 / 32768.0;
     const double yaw = angles[0] * kAngle, pitch = angles[1] * kAngle;
     double d[3] = {std::sin(yaw) * std::cos(pitch), -std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
+    const bool town=fight::in_town(); // GUNS: use the arm, never two spreads
     bool from_matrix = false;
     const int32_t* mx = *reinterpret_cast<int32_t* const*>(g_base + tr1::RVA_PHD_MXPTR);
-    if (mx) {
+    if (!town && mx) {
         const double v[3] = {mx[8] / 16384.0, mx[9] / 16384.0, mx[10] / 16384.0};
         const double len = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         // (the spread is a few degrees: further off, the matrix is not the shot's)
@@ -146,7 +149,7 @@ void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles,
     t.x += static_cast<int32_t>(d[0] * 16384.0);
     t.y += static_cast<int32_t>(d[1] * 16384.0);
     t.z += static_cast<int32_t>(d[2] * 16384.0);
-    los_clip(s, &t);
+    if (!town) los_clip(s, &t);
     double reach = (t.x - s.x) * d[0] + (t.y - s.y) * d[1] + (t.z - s.z) * d[2];
     if (result == 1 && target) {   // a hit: it stopped in the target (about its middle)
         GameVec c = {};
@@ -174,6 +177,7 @@ void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles,
     const double end = reach - ((m[0] - s.x) * d[0] + (m[1] - s.y) * d[1] + (m[2] - s.z) * d[2]);
     const float fm[3] = {static_cast<float>(m[0]), static_cast<float>(m[1]), static_cast<float>(m[2])};
     const float fd[3] = {static_cast<float>(d[0]), static_cast<float>(d[1]), static_cast<float>(d[2])};
+    if (town) { fight::fired(weapon,fm,fd,left); return; }
     gunfire_air(weapon == 5 ? 3 : weapon, fm, fd, static_cast<float>(end > 0.0 ? end : 0.0));    // (the M16's cartridges: as the uzis')
     if (g_air_logged < 8) {
         ++g_air_logged;
@@ -186,20 +190,27 @@ void shot_to_air(int weapon, int result, uint8_t* target, const int16_t* angles,
 int __fastcall fire_hook(int weapon, uint8_t* target, uint8_t* src, int16_t* angles) {
     const int16_t hp0 = target ? *reinterpret_cast<int16_t*>(target + tr1::ITEM_HITPOINTS) : 0;
     const uintptr_t ret = reinterpret_cast<uintptr_t>(_ReturnAddress());   // (the hook is jumped to: the caller's)
-    if (VehicleShotFn intercept = eng::two() ? nullptr : hitfx_vehicle_interceptor()) {
+    const bool town = !eng::two() && src == tr1::lara_item() && fight::in_town(); // GUNS
+    // BANG. A vehicle can consume this round before the native call.
+    const bool ours = !eng::two() && src && src == tr1::lara_item() && weapon >= 1 && weapon <= 4;
+    const bool left = ours && ret == reinterpret_cast<uintptr_t>(g_base + tr1::RVA_FIRE_RET_LEFT);
+    if (ours) city::begin_shot(weapon);
+    if (VehicleShotFn intercept = eng::two() || town ? nullptr : hitfx_vehicle_interceptor()) {
         bool caught = false;
         __try {
             caught = intercept(weapon, target, src, angles, ret);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
             caught = false;
         }
-        if (caught) return -1;
+        if (caught) { if (ours) city::end_shot(weapon,true,left); return -1; }
     }
     g_fire_target = target;
     g_fire_best = -1;
     const int r = g_orig_fire(weapon, target, src, angles);
+    if (ours) city::end_shot(weapon,r != 0,left); // BANG
+    if (r && !eng::two() && src == tr1::lara_item() && city::stage::fired()) city::stage::fired()(r == 1 ? 1 : 0);
     g_fire_target = nullptr;
-    if (r != 0 && weapon >= 1 && weapon <= (eng::two() ? 5 : 4) && gunfire_air_wanted()) {
+    if (r != 0 && weapon >= 1 && weapon <= (eng::two() ? 5 : 4) && (town || gunfire_air_wanted())) {
         __try {
             shot_to_air(weapon, r, target, angles, ret);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -316,6 +327,12 @@ bool shot_hooks_install() {
     return true;
 }
 
+namespace fight {
+void gun_marker(int kind) { // GUNS: city hit stop belongs to the target alone
+    g_hit_kind=kind;
+    g_hit_ms=GetTickCount64();
+}
+}
 void hit_feedback_kind(int kind) {
     if (!hitfx_mod.on || kind < 1 || kind > 4) return;
     const ULONGLONG now = GetTickCount64();
@@ -324,7 +341,7 @@ void hit_feedback_kind(int kind) {
     // Only the shotgun moves the view, and only for a kill or a headshot: a small jolt (about 0.4 degrees).
     static const double kKick[5] = {0.0, 0.0, 0.9, 0.9, 1.0};
     const int16_t gun = *reinterpret_cast<const int16_t*>(tr1::lara_info() + tr1::INFO_GUN_TYPE);
-    if (g_kick > 0.0 && kKick[kind] > 0.0 && gun == 4) camera_kick(g_kick * kKick[kind]);
+    if (!fight::in_town() && g_kick > 0.0 && kKick[kind] > 0.0 && gun == 4) camera_kick(g_kick * kKick[kind]);
 }
 
 int hit_marker() {

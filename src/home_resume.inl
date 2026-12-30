@@ -70,11 +70,12 @@ void settle(){
     const GameWorld w;
     for(const auto& e:g_script.errands){
         const int step=errand_step(e,w);
-        if(!step || step>=int(e.steps.size()) || g_flags.count("errand_"+e.id))continue;
+        if(!step || step>=int(e.steps.size()) || g_flags.count("errand_"+e.id) || !ends_by_letter(g_flags,e.id))continue;
         for(const auto& t:e.steps)g_seen.insert(t);
         g_flags.insert("errands_settled");
         log("home journal: the errand %s is settled",e.id.c_str());
     }
+    if(chase_again(g_flags,g_seen))log("home journal: the chase over the roofs can go on");
     if(!w.flag("briefed"))for(const char* t:{"rain_entrance","appointment","hill_call"})g_seen.erase(t);
     without_having_been();
 }
@@ -93,7 +94,9 @@ bool save(uint8_t* l,const std::wstring& dir){
     namespace j=borough::journal;
     auto& h=record.h;
     h=Header{};
-    if(!j::loaded || !record.pack(g_flags,g_seen))return false;
+    if(!j::loaded)return false;
+    g_flags.insert(kKingsmere);
+    if(!record.pack(g_flags,g_seen))return false;
     h.rooms=roomCount();
     h.room=at<int16_t>(l,tr1::ITEM_ROOM);
     if(h.room<0 || h.room>=h.rooms)return false;
@@ -193,7 +196,7 @@ bool tick(uint8_t* l){
     if(state.reloading)return true;
     const auto id=archive::channel().take();
     if(!id || !state.inHome)return false;
-    if(!lara_free(l) || g_scene.on || g_run.on || town_editing() || fight.busy || bike_riding() ||
+    if(strip::flying || !lara_free(l) || g_scene.on /* JOY strip */ || g_run.on || town_editing() || fight.busy || bike_riding() ||
        g_ui.bicycle || g_ui.fade_to || state.destination!=story::Exit::none ||
        *reinterpret_cast<int32_t*>(g_base+0x126284)!=0){
         message(L"Try again on foot, out of danger.",L"\uc548\uc804\ud55c \uacf3\uc5d0 \ub0b4\ub824\uc11c \ub2e4\uc2dc \uc2dc\ub3c4\ud558\uc138\uc694.");return false;

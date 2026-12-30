@@ -32,6 +32,7 @@ struct Her {
     int room = -1, guests = 0;                             // the house she is in, and how many are there
 };
 void step(const Her& her, const minds::Now& n);            // before minds::step
+void clatter(float x, float y, float z, bool hers);          // city units, y up
 
 enum Kind : uint8_t { Bag, Orange, Purse, Case };          // Case: of a guitar, open, with some coins in it
 struct Item { uint8_t kind; float x, z, yaw; };

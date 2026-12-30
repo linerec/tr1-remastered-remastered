@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "bike_sim.h"
+#include "boat.h" // JOY boat
 #include "cycle_sim.h"
 #include "pace.h"
 #include "pose_bank.h"
@@ -49,6 +50,15 @@
 #include "vehicle_pool.h"
 #include "vehicle_rt.h"
 #include "vehicle_sound_bridge.h"
+#include "city_bus.h"
+#include "city_rooms.h"
+#include "sea_play.h"
+#include "warps.h"
+#include "whale.h"
+#include "venice.h"
+#include "rig.h"
+#include "strip_link.h"
+#include "city_beach_visits.h"
 
 namespace trmod {
 namespace {
@@ -785,6 +795,7 @@ bool ride_guarded(uint8_t* lara) {   // true: this was Lara's tick
     return true;
 }
 void __fastcall above_water_hook(uint8_t* lara) {
+    if (boat::riding() && lara==g_loaded_item) return; // JOY boat
     if ((g_data.ready || drive.ready || road::ride.ready || veh_rt::is_ready()) &&
         lara == g_loaded_item && ride_guarded(lara)) return;
     g_orig_above_water(lara);
@@ -1012,8 +1023,11 @@ void level_tick() {
         }
     }
     veh_rt::pre_tick(lara);
+    const auto helm=boat::riding()?read_controls():bike::Input{}; // JOY boat
+    boat::tick(ptrs_coherent && level==0?lara:nullptr,helm.gas-helm.brake,helm.steer);
     const bool home=ptrs_coherent && level==0 && veh_rt::is_ready();
     roads::available().store(home);
+    warps::available().store(home && city::rooms_ready());
     if (!menu_is_open()) {
         const int stop=roads::pending().exchange(-1);
         if (stop>=0 && stop<roads::count) {
@@ -1065,6 +1079,30 @@ void level_tick() {
     if (act && !held && bike_offer()) bike_act();
     held = act;
 }
+// The list of places sends her when her own turn is over: the engine gives an item another room only at the end of the tick, and
+// moved before it she would look for the new floor in the room she came from. None there: she was thrown to the sky.
+void sent(uint8_t* lara) {
+    if (menu_is_open()) return;
+    const bool home=lara && roads::available().load();
+    const int place=warps::pending().exchange(-1);
+    if (place>=0) {
+        const bool free=home && !bike_riding() && !veh_rt::is_bailing() && !city::bus_aboard() && !quest_staged() && !quest_scene_on() &&
+            !strip::flying && !boat::riding() && at<int16_t>(lara,tr1::ITEM_HITPOINTS)>0;
+        const auto& piece=warps::places[place];
+        const bool strip_=piece.kind==warps::Strip;                     // the grass behind the house: the strip sets her down itself
+        const bool there=!free ? false : !strip_ ? city::rooms_warp(lara,place) :
+            strip::hooks.test && city::rooms_here()<0 && at<int16_t>(lara,tr1::ITEM_STATE)==tr1::AS_STOP;
+        if (there && piece.gates && (strip_ || piece.kind==warps::Parlour || piece.kind==warps::Quay)) venice::call(unsigned(piece.gates));
+        if (there && (piece.kind==warps::Slip || piece.kind==warps::School)) rig::call(unsigned(piece.gates));
+        if (there && strip_) {
+            year::go_at(almanac::day_of(12,28),22.f);
+            strip::hooks.test(piece.room);
+        }
+        if (!there) { log("warp: %d not from here",place); city::rooms_say("kd_nowarp",L""); }
+        else if (const auto& to=warps::places[place]; to.kind==warps::Sea) seaplay::call(to.gates/4,to.gates%4);
+        else if (to.kind==warps::Street && to.room) { moments::visit(to.gates); if (!strcmp(to.room,"whale")) whale::arm(); }
+    }
+}
 void bike_pre() {
     if (g_dead) return;
     __try {
@@ -1077,6 +1115,7 @@ void bike_post() {
     if (g_dead) return;
     __try {
         veh_rt::post_tick(tr1::lara_item());
+        sent(tr1::lara_item());
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
@@ -1121,6 +1160,7 @@ bool bike_init() {
 }  // namespace
 
 bool bike_riding() {
+    if (boat::riding()) return true; // JOY boat
     return veh_rt::is_riding() || two::now.active() || road::ride.active() || drive.active() ||
            (g_data.ready && (g_ride.phase != PARKED || g_ride.starting));
 }
@@ -1261,6 +1301,7 @@ void bike_act() {
     }
 }
 void bike_level_end() {
+    boat::leave(); // JOY boat
     veh_rt::on_level_exit(false);
     resident_skin::clear();
     two::reset();

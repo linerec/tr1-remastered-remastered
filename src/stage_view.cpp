@@ -428,6 +428,60 @@ void __fastcall draw_rooms_hook(int16_t room) {
 
 int twin(int level, int room) { return at<int16_t>(room_of(level, room), 0x64); }
 
+// The ruins on the hill before the gate and in the churchyard (scenery_recipe.json, 04_ruins_landmarks) are halls of the old
+// games, made to be seen from inside. From the lane a row of merlons hung in the air over a wall that shows its other side
+// only; and three times a garden hall stood there without its walls: a black lid with the plants hanging from it, a slab or
+// two of hedge under it, a shaft that ran up into the sky without an end. Two more lie on the lawn beside the lane. All of that
+// goes, the ground and the pillars stay.
+struct Loose { int room, x, z, x0, x1, z0, z1, over, first, last; };       // (box from the room's corner; the hall's own pictures)
+constexpr Loose k_loose[] = {
+    {89, 151552, 66560, 8396, 11008, 1945, 2970, -6225, 0, 0xFFFF},
+    {89, 151552, 66560, 16900, 22300, 1900, 5100, -3890, 334, 349},             // (the paving of the ruin has the same pictures)
+    {89, 151552, 66560, 16900, 22300, 1900, 5100, 0, 342, 342},
+    {86, 107520, 76800, 18900, 22860, 10270, 17370, 0, 334, 349},
+    {83, 105472, 3072, 17040, 22900, 2670, 5930, 0, 334, 349},
+    {83, 105472, 3072, 17430, 22505, 16130, 18705, 0, 231, 407},          // half a stone hall with a torn roof, on the lawn
+    {83, 105472, 3072, 12208, 16054, 2070, 5507, 0, 230, 413},            // the inside of a cave, a black slab from behind
+};
+int clear_ruins() {
+    int n = 0;
+    for (const Loose& w : k_loose) {
+        uint8_t* const rm = room_of(0, w.room);
+        if (!rm || at<int32_t>(rm, tr1::ROOM_X) != w.x || at<int32_t>(rm, tr1::ROOM_Z) != w.z) continue;   // (another Home)
+        n += drop_triangles(0, w.room, [&](const P* p) {
+            int higher = 0;
+            for (int i = 0; i < 3; ++i) {
+                if (p[i].x < w.x0 || p[i].x > w.x1 || p[i].z < w.z0 || p[i].z > w.z1 || p[i].picture < w.first ||
+                    p[i].picture > w.last) return false;
+                higher += p[i].y < w.over;
+            }
+            return higher >= (w.first ? 1 : 3);                            // (what lies on the ground stays; all of a merlon goes)
+        });
+    }
+    return n;
+}
+
+// Lara's gallery (laras_home/museum.py): the tables with the games' weapons and seven of the old paintings leave room 97 to the stands,
+// cases and paintings of museum.h. The two portraits on the north wall stay. -1: another Home, or no card to ask.
+int clear_gallery() {
+    if (!images::ready() || *reinterpret_cast<int16_t*>(g_base + tr1::RVA_ROOM_COUNT) <= 97) return -1;
+    uint8_t* const rm = room_of(images::here(), 97);
+    if (images::here() != 0 || at<int32_t>(rm, tr1::ROOM_X) != 34 * 1024 || at<int32_t>(rm, tr1::ROOM_Z) != 36 * 1024) return -1;
+    return drop_triangles(0, 97, [](const P* p) {
+        int lo[3] = {INT_MAX, INT_MAX, INT_MAX}, hi[3] = {INT_MIN, INT_MIN, INT_MIN};
+        for (int i = 0; i < 3; ++i) {
+            const int v[3] = {p[i].x, p[i].y, p[i].z};
+            for (int c = 0; c < 3; ++c) lo[c] = (std::min)(lo[c], v[c]), hi[c] = (std::max)(hi[c], v[c]);
+        }
+        const auto within = [&](int c, int a, int b) { return lo[c] > a && hi[c] < b; };
+        if (within(0, 1331, 9933) && within(2, 1331, 9933) && lo[1] > -3300) return p[0].picture != 18;      // (18: the marble)
+        if (lo[1] < -3910 || hi[1] > -2250 || hi[1] - lo[1] < 1000) return false;      // (the mouldings wear the frames' wood too)
+        const int n = p[0].picture;
+        const bool canvas = n == 20 || n == 110 || (n >= 7 && n <= 11) || n == 34 || n == 36 || n == 113;
+        return canvas && (within(0, 934, 1114) || within(0, 10150, 10330) || within(2, 934, 1114));
+    });
+}
+
 // Both stages of `j` are in memory: their halls become one.
 bool open_view(const Join& j) {
     int i = 0;                 // (its place; the table is a copy in every source that includes it)
@@ -463,6 +517,7 @@ bool open_view(const Join& j) {
         const int a = fit_wall(j, GATE_TUNNEL, j.mouth_on, outline(j, end));
         one_light(j.to, j.room_to, j.from, j.room_from, Way::back(j), on);
         g_open |= 1u << i;
+        if (j.from == 0) log("stages: the ruins on the hill: %d loose pieces gone", clear_ruins());
         log("stages: the gate between levels %d and %d is open: %d triangles of the tunnel's wall over it, %d of the cave's end wall gone", j.from, j.to, a, b);
         return true;
     }

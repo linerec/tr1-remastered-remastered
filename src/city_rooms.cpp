@@ -1,5 +1,20 @@
 // See city_rooms.h.
+#include "lamp.h"
+#include "charge.h" // railway signals
+#include "charge_arm.h"
+#include "keys.h"
+#include "speech.h"
 #include "city_rooms.h"
+#include "city_bench.h" // DAGGER shen
+#include "parlour.h" // VENICE parlour
+#include "chamber.h" // JOY chamber
+#include "rig.h"
+#include "speech.h" // VENICE parlour
+#include "venice.h"
+#include "lara_moves.h"
+#include "machines.h" // DAGGER shen
+#include "dagger_shen.h" // DAGGER shen
+#include "warps.h"
 
 #include <algorithm>
 #include <atomic>
@@ -17,6 +32,13 @@
 #include "city_mix.h"
 #include "city_moves.h"
 #include "city_mind.h"
+#include "city_last_train.h"
+#if __has_include("stage.h")
+#include "stage.h"
+#if __has_include("stage_run.h")
+#include "stage_run.h"
+#endif
+#endif
 #include "city_mind_play.h"
 #include "city_crowd_play.h"
 #include "city_people.h"
@@ -25,11 +47,33 @@
 #include "city_rooms_cafe.h"
 #include "city_rooms_data.h"
 #include "city_rooms_eye.h"
+#include "city_sight.h"
+#include "city_deep_picture.h"
+#include "city_deep.h"
+#include "city_tube.h"
+#include "city_climb.h"
+#include "city_wild_detail.h"
+#include "city_closed_folk.h"
+#include "lever_hand.h"
+#include "city_closed_kept.h"
+#include "city_closed_sound.h"
+#include "lamp_kept.h"
+#include "stage_run.h"
+#include "stage_link.h"
+#if __has_include("beasts.h") && __has_include("beasts.cpp")
+#include "beasts.h"
+#define STAGE_BEASTS
+#endif
+#include "hook.h"
+#include "city_deep_folk.h"
+#include "city_deep_mix.h"
 #include "city_rooms_gl.h"
 #include "city_rooms_offer.h"
 #include "city_rooms_play.h"
 #include "city_rooms_rail.h"
 #include "city_rooms_unseen.h"
+#include "city_under.h"
+#include "vehicle_rt.h"
 #include "city_sound.h"
 #include "city_walkers.h"
 #include "common.h"
@@ -39,12 +83,16 @@
 #include "machine_gl.h"
 #include "machine_hooks.h"
 #include "machine_paint.h"
+#include "last_train_paint.h"
 #include "weather.h"
 #include "year.h"
+#include "city_twilight.h"
 #include "year_play.h"
 #include "year_show.h"
+#include "chamber_kept.h" // JOY chamber
 
 namespace trmod {
+void lara_hd_tick(int level,int (*carried)(int));  // railway police belt
 namespace city {
 unsigned life_look(const walkers::Walker& w);       // city_life.cpp
 namespace {
@@ -83,6 +131,7 @@ struct Offered { offer::Facing f; uint32_t who = ~0u; bool lodger = false; };   
 struct Glass { int seat; uint32_t who; float t, last; bool left; };   // t: seconds since it was put there; last: how long he takes
 struct Visit { uint32_t citizen; float from, until; uint8_t purpose, party; bool staff, keeper, home; };      // keeper: the one the room is known for; home: he lives there
 struct Room {
+    int stop = -1;
     const Plan* plan = nullptr;
     const House* house = nullptr;
     const float* hours = nullptr;                   // seven days of from to, from to
@@ -118,9 +167,13 @@ struct Room {
     bool kettle = false;                            // the Copper Kettle, where the story may keep a corner free (city_rooms_cafe.h)
     float cut[4] = {};                              // a house on a corner: the way out to its other street (x z), how far that lies, 1
 };
-struct Ride { int from = -1, to = -1; float t = 0; bool there = false; };
+// leaving, after: of the dark before and behind the moment in which one car is taken for the other, in steps.
+struct Ride { int from = -1, to = -1; float t = 0; bool there = false; int held = 0, leaving = -1, after = 0; };
 bool past_cut(const Room& r, const V3& p, float by) { return r.cut[3] > 0 && p.x * r.cut[0] + p.z * r.cut[1] > r.cut[2] + by; }
 struct Shared {                                     // for the render thread
+    float dark = 0;                                          // over the whole picture: a train that is out of the town for a while
+    bool both = false, hurry = false;                        // on the way between the town and what lies under it: city::rest. hurry: she is waiting for it
+    deep::Platform platform;
     std::vector<roomgl::State> state;
     std::vector<roomgl::Extra> extras;
     std::vector<roomgl::Screen> screens;
@@ -130,6 +183,7 @@ struct Shared {                                     // for the render thread
     bool ko = false, away = false, reads = false;   // her eyes are elsewhere; and close to something
 };
 struct Game {
+    under::Line line_;
     bool on = false, reads = false;
     const rooms::File* file = nullptr;
     const Seat* seat = nullptr;
@@ -163,8 +217,6 @@ struct Game {
     int toll = -1;                                  // the museum on the old bridge
     int32_t held[3] = {};                           // where she stands as long as her eyes are elsewhere
     bool holding = false, zoomed = false;
-    roomeye::State view;                            // the camera in the room she is in
-    int view_room = -1;
     unsigned long long street = 0;                  // the step in which that camera last stood in the doorway or before it
     float still = 0;                                // seconds since she last took a step
 };
@@ -172,6 +224,7 @@ Game g;
 std::mutex gate;                                    // over g against the opening and closing of the city, and over shared
 Shared shared;
 std::atomic<int> g_here{-1};
+std::atomic<bool> g_deep{false};
 unseen::Unseen unseen_;
 long long ms_now() { return static_cast<long long>(GetTickCount64()); }
 std::atomic<bool> g_ready{false};
@@ -391,6 +444,7 @@ int find_seat(const Room& r, const Guest& e) {
         const Seat& s = seat(r, i);
         if (afoot >= r.floor && !e.staff && (s.role == Browse || s.role == Queue || s.role == Stand)) continue;      // she wants to get by as well
         if (kept(r, s)) continue;
+        if (i == 10 && !strcmp(r.plan->name,"old_dock")) continue;   // Len Dallow's chair
         if (r.taken[size_t(i)] || (e.staff ? s.role != Serve && s.role != Work : s.role == Serve || s.role == Work)) continue;
         float c = unit();
         if (g.here >= 0 && &g.room[size_t(g.here)] == &r && std::hypot(s.p[0] - g.lara.x, s.p[2] - g.lara.z) < .95f) c += 20;      // she stands there
@@ -565,6 +619,8 @@ Guest make(const Room& r, const walkers::Walkers& folk, uint32_t citizen, uint8_
     e.walked = e.wwalked = float(citizen % 100) * .13f;
     return e;
 }
+#include "parlour_room.inl" // VENICE parlour
+#include "chamber_room.inl" // JOY chamber
 void enter(Room& r, Guest e, bool at_once) {
     const int k = find_seat(r, e);
     if (k < 0) return;                                      // no room: he is somewhere at the back
@@ -842,13 +898,22 @@ bool relieved_soon(const Room& r, const Guest& e, float hour) {
 void step_room(Room& r, int index, walkers::Walkers& folk, const walkers::Scene& w) {
     const float hour = w.hour < 4 ? w.hour + 24 : w.hour;
     float change;
+    if (ices::here(r)) ices::horn(r,folk,w); // VENICE parlour
     const bool was = r.open;
     r.open = open_now(r, hour, change);
     r.minutes = change * 60;
     r.staffed = r.open || (r.early > 0 && change < r.early);
     if (was && !r.open) { r.locked = false; }
     const float full = r.cut[3] > 0 ? .68f + .32f * year::light(daylight::clock_ticks().load(std::memory_order_relaxed)).night : 1.f;       // glass on two sides: by day half of them would do
-    r.lamps = ease(r.lamps, r.staffed ? full : r.guests.empty() ? .03f : .55f, r.live ? .02f : 1.f);
+    float wanted = r.staffed ? full : r.guests.empty() ? .03f : .55f;
+    if (r.plan->kind == Home) {
+        const float h = twilight::degrees(twilight::position(daylight::clock_ticks().load(std::memory_order_relaxed)));
+        const float w = twilight::ramp(-16,-10,h)*(1-twilight::ramp(3,12,h));
+        bool here = !r.guests.empty();
+        for (const Visit& v : r.visits) if (v.home && v.from <= hour && hour < v.until) here = true;
+        wanted = twilight::mix(wanted,here ? twilight::ramp(0,-.6f,h) : .0f,w);
+    }
+    r.lamps = ease(r.lamps, wanted, r.live ? .02f : 1.f);
     r.at_work = ease(r.at_work, r.staffed ? 1.f : 0.f, r.live ? .02f : 1.f);
     const bool near_ = std::hypot((w.px - r.house->o[0]), (w.pz - r.house->o[2])) < kLive;
     if (!near_) {
@@ -864,6 +929,9 @@ void step_room(Room& r, int index, walkers::Walkers& folk, const walkers::Scene&
     }
     const bool first = !r.live;
     r.live = true;
+    if (first) ices::family(r,folk); // VENICE parlour
+    const bool school=lowe::here(r); // JOY chamber
+    if (school) { r.staffed=false; lowe::crew(r); }
     // ---- who comes, who goes
     const auto guest = [&](uint32_t c) -> Guest* { for (Guest& e : r.guests) if (e.id == c) return &e; return nullptr; };
     if (((g.steps + unsigned(index) * 7) % 10 == 0 && !hushed(r)) || first)
@@ -871,6 +939,7 @@ void step_room(Room& r, int index, walkers::Walkers& folk, const walkers::Scene&
             const bool due = hour >= v.from && hour < v.until && (r.open || (v.staff && r.staffed));
             Guest* const e = guest(v.citizen);
             if (!due || e || life_borrowed(v.citizen) || minds::out_on_duty(v.citizen)) continue;
+            if (v.staff && ices::here(r)) continue; // VENICE parlour
             if (v.staff ? !v.keeper && !helper(r, v.citizen) : r.guests.size() * 4 > size_t(r.plan->seats[1]) * 3) continue;     // full, but not for whoever works here
             if (folk.slot_of(v.citizen) >= 0) continue;     // still on his way: he comes when he is there
             for (int k = 0; k < (std::max)(1, int(v.party)); ++k) {
@@ -908,14 +977,14 @@ void step_room(Room& r, int index, walkers::Walkers& folk, const walkers::Scene&
     // Somebody is always there while it is open: whoever works here by his diary, or else the one who lives over the shop.
     if (r.staffed && g.cursor >= uint32_t(folk.citizens())) stand_in(r, folk, index);
     for (const Guest& e : r.guests) staff += e.post && e.lodger;
-    if (r.staffed && !keeper && !staff && !lived_in && g.cursor >= uint32_t(folk.citizens())) {      // once everybody's day is known
+    if (r.stop < 0 && r.staffed && !keeper && !staff && !lived_in && g.cursor >= uint32_t(folk.citizens())) {      // once everybody's day is known
         const bool him = r.kettle && r.known != ~0u, himself = him && folk.slot_of(r.known) < 0;       // there it is always Len, whatever his diary says
         Guest n = make(r, folk, him ? r.known : uint32_t(index) * 311u + 17u, walkers::ToWork, 1, -1, true, !him);
         if (himself) folk.keep(n.id, true);
         else { n.id = 0x40000000u + uint32_t(index); n.lodger = true; }
         enter(r, n, true);
     }
-    for (size_t i = 0; i < r.guests.size();) {
+    for (size_t i = 0; !school && i < r.guests.size();) { // JOY chamber
         Guest& e = r.guests[i];
         e.was = e.p; e.wyaw = e.yaw; e.wwalked = e.walked; e.wsince = e.since; e.whigh = e.high;
         beside_her(r, e, index);
@@ -1006,7 +1075,7 @@ void step_room(Room& r, int index, walkers::Walkers& folk, const walkers::Scene&
     if (index == g.toll && yearplay::museum_talks()) r.heed = .3f;
     r.heed = (std::max)(0.f, r.heed - kTick);
     // ---- the door
-    bool wants = false;
+    bool wants = ices::here(r) && parlour::record.disc.spinning(); // VENICE parlour
     const auto by = [&](const V3& p) { return std::fabs(p.x - r.door.x) < r.wide + .4f && p.z > -1.25f && p.z < 1.05f && std::fabs(p.y) < 1.5f; };
     for (const Guest& e : r.guests) wants |= e.phase != Settled && by(e.p);
     const V3 p = inside(*r.house, w.px, kY0 - g.level, w.pz);
@@ -1059,53 +1128,95 @@ V3 out_of_car(const Room& r, const V3& q) {
     const float c = std::cos(r.car_yaw), s = std::sin(r.car_yaw);
     return {r.car.x + q.x * c + q.z * s, r.car.y + q.y, r.car.z - q.x * s + q.z * c};
 }
-constexpr float kSill = .62f, kGone = 6.f, kRide = 11.2f;    // the doors before the middle of the car; seconds
+constexpr float kSill = .62f;                                // the doors before the middle of the car
 void step_lift(Room& r, int index) {
     if (r.lift < 0) return;
     const V3 q = in_car(r, inside(*r.house, g.scene.px, kY0 - g.level, g.scene.pz));
     const bool rides = g.ride.from >= 0 && (index == g.ride.from || index == g.ride.to);
-    const bool wants = rides ? index == g.ride.to && g.ride.t > kRide : std::fabs(q.y) < 1.2f && std::fabs(q.x) < 1.3f && q.z > -.9f && q.z < 1.9f;
+    const bool wants = rides ? index == g.ride.to && g.ride.there : std::fabs(q.y) < 1.2f && std::fabs(q.x) < 1.3f && q.z > -.9f && q.z < 1.9f;
     const float was = r.gate;
-    r.gate = ease(r.gate, wants ? 1.f : 0.f, .034f);
+    r.gate = ease(r.gate, wants ? 1.f : 0.f, rides ? .05f : .034f);
     const V3 a = outside(*r.house, out_of_car(r, {0, 1.4f, kSill}));
     const float o[3] = {a.x, a.y, a.z};
     if ((was <= 0 && r.gate > 0) || (was >= 1 && r.gate < 1)) citysound::play("lift_doors", o, .9f);
-    if (was <= 0 && r.gate > 0 && rides) citysound::play("lift_bell", o, .9f);
 }
+// Half of what the card needs is that of the town, half that of the world under it (city::rest). Both are asked for in the ticket halls, on the
+// stairs, in a lift that goes from one to the other, and on a platform while she is near either and for a while after; the lift arrives when what is to be seen behind its doors is there.
+bool deep_room(int i) { return i >= 0 && size_t(i) < g.room.size() && g.room[size_t(i)].plan && g.room[size_t(i)].plan->deep; }
+bool crossing() { return (g.ride.from >= 0 && deep_room(g.ride.from) != deep_room(g.ride.to)) || (g.line_.live && g.line_.stair >= 0); }
+bool near_way_up() {
+    static int hold = 0;
+    if (!deep_room(g.here)) { hold = 0; return false; }
+    if (hold > 0) --hold;
+    const Room& r = g.room[size_t(g.here)];
+    for (uint32_t i = 0; r.house && i < r.plan->uses[1]; ++i) {
+        const Use& u = g.use[r.plan->uses[0] + i];
+        if (u.reach < 0 || std::fabs(u.p[1] - 1.f - g.lara.y) > 4 || std::hypot(u.p[0] - g.lara.x, u.p[2] - g.lara.z) > 14) continue;
+        if (!strncmp(u.name, "ku_steps", 16) || (!strncmp(u.name, "lift_", 5) && r.lift >= 0 && !deep_room(r.lift))) hold = 20 * 30;
+    }
+    return hold > 0;
+}
+bool passing() {
+    const bool near_ = near_way_up();
+    return near_ || crossing() || (g.line_.live && g.line_.booking());
+}
+bool arrived(int room) { return roomgl::there(deep_room(room)) && (deep_room(room) || on_card()); }
+// She has been set down elsewhere and turned: the lens goes with her in the same moment (it flew after her through the rock before).
+void lens_along(uint8_t* item, const int32_t* was, float turn) {
+    const int32_t now[3] = {at<int32_t>(item, tr1::ITEM_POS_X), at<int32_t>(item, tr1::ITEM_POS_Y), at<int32_t>(item, tr1::ITEM_POS_Z)};
+    const float s = std::sin(turn), c = std::cos(turn);
+    for (const uint32_t rva : {uint32_t(tr1::RVA_CAMERA_POS_X), uint32_t(tr1::RVA_CAMERA_TARGET_X)}) {
+        auto* const e = reinterpret_cast<int32_t*>(g_base + rva);
+        const float x = float(e[0] - was[0]), z = float(e[2] - was[2]);
+        e[0] = now[0] + int32_t(std::lround(x * c + z * s));
+        e[1] += now[1] - was[1];
+        e[2] = now[2] + int32_t(std::lround(z * c - x * s));
+        *reinterpret_cast<int16_t*>(e + 3) = at<int16_t>(item, tr1::ITEM_ROOM);
+    }
+}
+// The doors shut and the motor runs only while what lies behind them is not there yet.
 void ride_on(uint8_t* item) {
     Ride& w = g.ride;
     if (w.from < 0) return;
     const float was = w.t;
     w.t += kTick;
-    const auto here = [&](const Room& r) { const V3 a = outside(*r.house, out_of_car(r, {0, 1.2f, 0})); return a; };
-    if (was < 1.1f && w.t >= 1.1f) { const V3 a = here(g.room[size_t(w.from)]); const float o[3] = {a.x, a.y, a.z}; citysound::play("lift_run", o, 1.f); }
-    if (w.t >= 1.4f && was < 1.4f) tell(say("lift_" + std::to_string(1 + int(unit() * 3.99f))), 5);
-    if (!w.there && w.t >= kGone) {                          // in the dark of a bad contact
-        const Room &a = g.room[size_t(w.from)], &b = g.room[size_t(w.to)];
+    if (w.there) {
+        if (--w.after <= 0) w = Ride();
+        return;
+    }
+    if (w.leaving < 0 && (arrived(w.to) || ++w.held >= 600)) w.leaving = w.held ? 0 : under::Veil - 1;
+    if (w.leaving >= 0) ++w.leaving;
+    if (w.t >= .5f && was < .5f && w.leaving < 0) {
+        if (g.line_.here >= 0) tell(say(g.line_.platform() ? "under_079" : g.scene.rain > .1f ? "under_080" : "under_082"), 5);
+        else tell(say("lift_" + std::to_string(1 + int(unit() * 3.99f))), 5);
+    }
+    if (w.leaving >= under::Veil) {
+        Room& b = g.room[size_t(w.to)];
+        const Room& a = g.room[size_t(w.from)];
         const V3 q = in_car(a, inside(*a.house, g.scene.px, kY0 - float(at<int32_t>(item, tr1::ITEM_POS_Y)), g.scene.pz));
         const V3 p = outside(*b.house, out_of_car(b, {(std::max)(-.4f, (std::min)(.4f, q.x)), 0, (std::max)(-.4f, (std::min)(.4f, q.z))}));
-        const float turn = street_yaw(*b.house, room_yaw(*a.house, g.scene.pyaw) - a.car_yaw + b.car_yaw) - g.scene.pyaw;
+        const float turn = street_yaw(*b.house, a.stop >= 0 ? b.car_yaw : room_yaw(*a.house, g.scene.pyaw) - a.car_yaw + b.car_yaw) - g.scene.pyaw;      // of the underground: she comes out facing the doors
+        const int32_t was_[3] = {at<int32_t>(item, tr1::ITEM_POS_X), at<int32_t>(item, tr1::ITEM_POS_Y), at<int32_t>(item, tr1::ITEM_POS_Z)};
         at<int32_t>(item, tr1::ITEM_POS_X) = int32_t(std::lround(p.x + kX0));
         at<int32_t>(item, tr1::ITEM_POS_Y) = int32_t(std::lround(kY0 - p.y));
         at<int32_t>(item, tr1::ITEM_POS_Z) = int32_t(std::lround(p.z + kZ0));
         const int16_t d = int16_t(std::lround(turn * 32768.f / kPi));
         at<int16_t>(item, tr1::ITEM_ROT_Y) = int16_t(at<int16_t>(item, tr1::ITEM_ROT_Y) + d);
+        lens_along(item, was_, turn);
         int16_t* const view = reinterpret_cast<int16_t*>(g_base + tr1::RVA_MOVE_REF_YAW);
         view[0] = int16_t(view[0] + d); view[1] = int16_t(view[1] + d);
         w.there = true;
-        const V3 e = here(b);
-        const float o[3] = {e.x, e.y, e.z};
-        citysound::play("lift_run2", o, 1.f);
+        w.after = 2 * under::Veil;                             // light again after the half of it; the rest is for a key pressed twice
+        b.gate = 1;
+        const V3 bell = outside(*b.house, out_of_car(b, {0, 1.4f, kSill}));
+        const float o[3] = {bell.x, bell.y, bell.z};
+        citysound::play("lift_bell", o, .9f);
+        log("rooms: the lift to %s, %.2f s", name_of(b.plan->name).c_str(), w.t);
     }
-    if (w.t > kRide + 1.4f) w = Ride();
 }
-// The lamp of the car: out for a moment on the way.
-float flicker(int index) {
+float ride_shade() {
     const Ride& w = g.ride;
-    if (w.from < 0 || (index != w.from && index != w.to)) return 1;
-    const float t = w.t - kGone;
-    if (t > -.30f && t < .34f) return 0;
-    return (t > -.55f && t < -.45f) || (t > .42f && t < .50f) ? .15f : 1.f;
+    return w.from < 0 ? 0.f : w.there ? under::ease(float(w.after - under::Veil) / under::Veil) : w.leaving >= 0 ? under::ease(float(w.leaving) / (under::Veil - 1)) : 0.f;
 }
 
 void frame_for(int room) {                                  // what the play may know of the place
@@ -1120,6 +1231,15 @@ void frame_for(int room) {                                  // what the play may
 }
 }
 
+#include "city_under.inl"
+#include "city_deep.inl"
+#include "city_tube.inl"
+#include "city_closed.inl"
+#include "last_train_rooms.inl"
+#include "warp_game.inl"
+
+namespace { void share(bool tick_line = true); }
+
 void rooms_step(walkers::Walkers& folk, const walkers::Scene& w, float level_y) {
     const std::lock_guard<std::mutex> hold(gate);
     if (!g.on) return;
@@ -1128,6 +1248,13 @@ void rooms_step(walkers::Walkers& folk, const walkers::Scene& w, float level_y) 
         Clock() { QueryPerformanceCounter(&a); }
         ~Clock() { LARGE_INTEGER b, f; QueryPerformanceCounter(&b); QueryPerformanceFrequency(&f); g_ms = g_ms.load() * .97f + .03f * float(double(b.QuadPart - a.QuadPart) * 1000 / double(f.QuadPart)); }
     } clock_;
+    lamp::link().doors=[](lamp::Edge edge) {
+        const std::lock_guard<std::mutex> readRooms(gate);
+        if (g.on) for (const Room& r : g.room) if (r.house && r.plan && !r.plan->deep && r.leaf<.3f) {
+            const V3 a=outside(*r.house,{r.door.x-r.wide,2.03f,.06f}), b=outside(*r.house,{r.door.x+r.wide,2.03f,.06f});
+            edge(a.x,a.y,a.z,b.x,b.y,b.z);
+        }
+    };
     ++g.steps;
     g.scene = w;
     g.level = level_y;
@@ -1155,12 +1282,18 @@ void rooms_step(walkers::Walkers& folk, const walkers::Scene& w, float level_y) 
         Room& r = g.room[i];
         if (!r.house) continue;
         const V3 p = inside(*r.house, w.px, kY0 - level_y, w.pz);
-        const bool in = std::fabs(p.x) < r.plan->w * .5f + .2f && p.z < -.15f && p.z > -r.plan->d - .6f && p.y > -.6f && p.y < r.plan->h + .3f;
+        const bool in = !strncmp(r.plan->name,"kc_",3) || deep::tube_number(r.plan->name) ? wild::contains(*r.plan,p.x,p.y,p.z) :
+            std::fabs(p.x) < r.plan->w * .5f + .2f && p.z < -.15f && p.z > -r.plan->d - .6f && p.y > -.6f && p.y < r.plan->h + .3f;
         if (in && !past_cut(r, p, .1f) && (r.eight <= 0 || (std::fabs(p.x) + std::fabs(p.z + .35f + r.plan->d * .5f)) * .70711f < r.eight + .2f)) { here = int(i); g.eye = p; }
         else if (r.house->o[1] > kHigh && std::fabs(p.x) < 2.2f && p.z > -.2f && p.z < 1.6f && std::fabs(p.y) < 1.6f) g.porch = int(i);
     }
+    if (here < 0) here = deep_here(w.px, kY0 - level_y, w.pz);
+    if (here<0) for (const auto& link:tubes.links) {
+        const V3 p=inside(*g.room[size_t(link.platform)].house,w.px,kY0-level_y,w.pz);
+        if (fabsf(p.x-link.a.x)<13 && fabsf(p.z-link.a.z)<2.8f && fabsf(p.y-link.a.y)<3) { here=link.platform; break; }
+    }
     if (here != g.here) {
-        g.here = here; g_here = here; g.offer = -1; g.offered.clear();
+        g.here = here; g_here = here; g_deep = deep_room(here); g.offer = -1; g.offered.clear();
         if (here >= 0) frame_for(here); else g.now.enter(-1, "");
     }
     static float lx = 0, lz = 0;
@@ -1178,19 +1311,21 @@ void rooms_step(walkers::Walkers& folk, const walkers::Scene& w, float level_y) 
         step_lift(g.room[i], int(i));
     }
     show_minds(folk);
+    share(false);
 }
 const walkers::Indoor* rooms_indoors(int& n) { n = kIndoor; return indoor_; }
 
 namespace {
 // ---- what she can do where she stands
+#include "dagger_shen.inl" // DAGGER shen
 // Everything the action key could mean where she stands, the squarest first.
 void look_round(bool able) {
     const int held = g.offered.empty() ? -1 : g.offered.front().f.use;
     g.offered.clear();
-    if (!able || g.here < 0 || g.now.busy() || g.ride.from >= 0) return;
+    if (!able || g.here < 0 || g.now.busy() || g.ride.from >= 0 || shen::chair || parlour::chair) return; // DAGGER shen
     const Room& r = g.room[size_t(g.here)];
-    if (hushed(r)) return;
-    bool served = r.open || r.plan->kind == Home || r.plan->kind == Church || r.lift >= 0;
+    if (hushed(r) || g.line_.busy()) return;
+    bool served = r.open || r.plan->kind == Home || r.plan->kind == Church || r.lift >= 0 || wild::here();
     const Guest* who = nullptr;                             // whoever looks after the place, wherever he is: of two the one she faces
     float who_off = 9, who_far = 9, least = 1e9f;
     for (const Guest& q : r.guests) {
@@ -1203,7 +1338,11 @@ void look_round(bool able) {
     const bool before_her = std::cos(who_off) > .5f;
     for (uint32_t i = 0; served && i < r.plan->uses[1]; ++i) {      // shut in after hours she can only go home
         const Use& u = g.use[r.plan->uses[0] + i];
-        if (u.reach < 0 || !strncmp(u.name, "door", 16)) continue;     // below nought: marks
+        if (!ices::show(u)) continue; // VENICE parlour
+        if (!lowe::show(u)) continue; // JOY chamber
+        if (u.reach < 0 || !strncmp(u.name, "door", 16) || !offer62(u) || beacon::prompt(u.name)==-2) continue;     // below nought: marks
+        if (in_bore() && !tubes.shelf.offers(u.name)) continue;
+        if (r.stop >= 0 && strncmp(u.name,"kd_door",16) && strncmp(u.name,"bt_",3) && (!g.line_.live || !g.line_.can(u.name))) continue;
         const bool talk = u.reach > 10, lift = !strncmp(u.name, "lift_", 5), hand = !talk && offer::by_hand(name_of(u.name));
         if (talk && (!who || (who->id != r.known && r.known != ~0u && !who->lodger))) continue;       // of the house speaks the one it is known for
         Offered o;
@@ -1211,10 +1350,11 @@ void look_round(bool able) {
         o.f.person = talk;
         o.f.metres = talk ? who_far : std::hypot(u.p[0] - g.lara.x, u.p[2] - g.lara.z);
         o.f.off = talk ? who_off : offer::off_by(g.yaw, u.p[0] - g.lara.x, u.p[2] - g.lara.z);
-        bool in_reach = o.f.metres <= (talk ? u.reach - 10 : u.reach) && (talk || std::fabs(u.p[1] - 1.f - g.lara.y) <= 1.3f);
+        const bool keeps = int(i) == held;                  // what she has been shown stays a little beyond its reach
+        bool in_reach = o.f.metres <= (talk ? u.reach - 10 : u.reach) + (keeps ? .3f : 0.f) && (talk || std::fabs(u.p[1] - 1.f - g.lara.y) <= 1.3f);
         if (talk && before_her && r.plan->kind != Home) in_reach = o.f.metres <= u.reach - 10 + (r.plan->kind == Pub ? 1.5f : .7f);        // over a counter, and along it
         if (hand && who && before_her && who_far <= 2.2f && (!in_reach || who_off < o.f.off)) { in_reach = true; o.f.off = who_off; o.f.metres = who_far; }     // she asks him, not the counter
-        if (!in_reach || (std::cos(o.f.off) < .1f && o.f.metres > .5f && !lift)) continue;
+        if (!in_reach || (std::cos(o.f.off) < (keeps ? -.2f : .1f) && o.f.metres > .5f && !lift)) continue;
         if ((talk || hand) && who && who_far <= 4.5f) { o.who = who->id; o.lodger = who->lodger; }
         o.f.first = talk && before_her && !strncmp(u.name, "toll_talk", 9) && yearplay::museum_gift();
         g.offered.push_back(o);
@@ -1224,12 +1364,25 @@ void look_round(bool able) {
 void take(const Offered& o) {
     Room& r = g.room[size_t(g.here)];
     const Use& u = g.use[r.plan->uses[0] + uint32_t(o.f.use)];
+    if (!strncmp(u.name,"ice_",4)) { ices::take(r,u); return; } // VENICE parlour
+    if (!strncmp(u.name,"low_",4)) { lowe::take(r,u); return; } // JOY chamber
+    if (!strncmp(u.name,"shen_",5)) { tea::take(r,u); return; } // DAGGER shen
+    if (take_tube(u) || beacon::use(u) || use62(u)) return;
+    if (((r.stop>=under::H2 && (!strncmp(u.name,"lift_",5) || !strncmp(u.name,"ku_steps",8))) ||
+         !strncmp(u.name,"ku_cross",9)) &&
+        (!g.line_.extended || deep::shut(g.scene.hour))) { tell(say("kd_shut"),4); return; }
     g.now.keeper = true;
     for (Guest& q : r.guests) if (q.id == o.who) { q.hears = 6; g.now.keeper = q.lodger || r.known == ~0u || q.id == r.known; }
+    if (r.stop >= 0 && !strncmp(u.name, "ku_", 3)) { if (g.line_.live) g.line_.use(u.name); return; }
     if (strncmp(u.name, "lift_", 5)) { g.now.start(name_of(u.name), u.p); return; }
     if (r.lift >= 0 && g.ride.from < 0) { g.ride = Ride(); g.ride.from = g.here; g.ride.to = r.lift; }
 }
 std::wstring words_of(const Use& u) {
+    if (!strcmp(u.name,"ice_order") && parlour::winter(year::today())) return say("ice_winter"); // VENICE parlour
+    if (const int i=row62(u); i>=0) return say(game62.props[i].prompt);
+    if (int k=beacon::prompt(u.name); k>=0) return lt::word(k,ko());
+    if (!strncmp(u.name,"kd_door",16)) return say("do_kc_unlock");
+    if (const char* key=line62.story.prompt(u.name)) return say(key);
     return say(!strncmp(u.name, "lift_", 5) ? "do_lift" : !strncmp(u.name, "toll_talk", 9) && yearplay::museum_gift() ? "do_toll_gift" : "do_" + name_of(u.name));
 }
 // How much of a near look it is, 0..1: from within an arm's length, or drawn closer by a lens. What is looked at then stands in the
@@ -1241,6 +1394,9 @@ float near_look(const float* from, const float* look, float lens) {
     return (std::max)(soft((2.25f - d) / .5f), soft((lens - 1.05f) / .25f));
 }
 void offers(uint8_t* item) {
+    tea::tick(); // DAGGER shen
+    if (ices::play(item)) return; // VENICE parlour
+    if (lowe::play(item)) return; // JOY chamber
     const int health = at<int16_t>(item, tr1::ITEM_HITPOINTS);
     const uint32_t flags = raw_input_flags(), fresh = flags & ~g.was_flags;
     g.was_flags = flags;
@@ -1267,17 +1423,27 @@ void offers(uint8_t* item) {
     }
     // On her feet, with empty hands, and no scene: who shoots does not order tea. Whose the key is: action_key.h.
     uint8_t* const info = tr1::lara_info();
-    look_round(at<int16_t>(item, tr1::ITEM_HITPOINTS) > 0 && at<int16_t>(info, tr1::INFO_GUN_STATUS) == 0 && at<int16_t>(info, tr1::INFO_WATER_STATUS) == 0 &&
-               !(at<uint16_t>(item, tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) && !input_gate_active() && !quest_scene_on());
-    if (g.now.busy() || g.ride.from >= 0) actkey::within(actkey::Thing);
+    static int airs = 0;                                    // a stair under her boots is no leap
+    airs = at<uint16_t>(item, tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE ? airs + 1 : 0;
+    look_round(at<int16_t>(item, tr1::ITEM_HITPOINTS) > 0 && at<int16_t>(info, tr1::INFO_GUN_STATUS) == 0 &&
+               (swims62() || (at<int16_t>(info, tr1::INFO_WATER_STATUS) == 0 && airs <= 6)) && !input_gate_active() && !quest_scene_on());
+    ices::tick(item,action); // VENICE parlour
+    if (g.now.busy() || g.line_.busy() || g.ride.from >= 0 || parlour::chair) actkey::within(actkey::Thing);
     const Offered* mine = nullptr;
+    line62.signal=false;
     for (const Offered& o : g.offered) {
+        // Holding Use raises the loaned lamp only while the action key is free.
+        if (line62.story.in.here==kc::Throat && !lamp::raised() && signal62(o)) {
+            line62.signal=true;
+            if (action && line62.loan) lamp::lend(true);
+            continue;
+        }
         const int id = offer::number(g.here, o.f.use);
         actkey::claim(actkey::Thing, id, o.f.off, o.f.metres, o.f.first ? actkey::Marked : actkey::Facing, o.f.person, o.lodger ? ~0u : o.who);
         if (actkey::mine(actkey::Thing, id)) mine = &o;
     }
     g.offer = mine ? mine->f.use : -1;
-    if (mine && action) {
+    if (mine && (action || (line62.story.in.here==kc::Throat && lamp::raised() && signal62(*mine)))) {
         take(*mine);
         at<int16_t>(item, tr1::ITEM_SPEED) = 0;
     } else g.now.step(action, flags, fresh, kTick);
@@ -1288,16 +1454,16 @@ void offers(uint8_t* item) {
         g.now.said.erase(g.now.said.begin());
     }
     // As long as her eyes are elsewhere she stands where she stood.
-    float from[3], look[3];
+    float from[3] = {}, look[3] = {};
     if (g.holding && std::hypot(float(at<int32_t>(item, tr1::ITEM_POS_X) - g.held[0]), float(at<int32_t>(item, tr1::ITEM_POS_Z) - g.held[2])) > 700.f) g.now.stop();       // somebody took her away
-    const bool away = g.here >= 0 && g.now.view(from, look);
+    const bool away = g.here >= 0 && (g.line_.busy() || g.now.view(from, look));
     for (int k = 0; k < 3; ++k) {
         int32_t& p = at<int32_t>(item, tr1::ITEM_POS_X + 4 * k);
         if (away && g.holding) p = g.held[k]; else g.held[k] = p;
     }
     g.holding = away;
     unseen_.step(away && !g.now.onlooker(), health > 0 && !(at<uint16_t>(item, tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) && !quest_scene_on(), health, at<int16_t>(item, tr1::ITEM_HITPOINTS), ms_now());
-    const float near_ = away ? near_look(from, look, g.now.lens) : 0.f, lens = away ? g.now.lens / (1 + (hud::kNearOut - 1) * near_) : 1.f;
+    const float near_ = away && !g.line_.busy() ? near_look(from, look, g.now.lens) : 0.f, lens = away ? g.now.lens / (1 + (hud::kNearOut - 1) * near_) : 1.f;
     g.reads = near_ > .5f;
     if (lens != 1.f || g.zoomed) { machines::hooks().lens = lens; g.zoomed = lens != 1.f; }
     for (const auto& s : g.now.sounds) {
@@ -1332,8 +1498,9 @@ void light_on(const Room& r, const V3& p, float* out) {
     const auto l = year::light(daylight::clock_ticks().load(std::memory_order_relaxed));
     const float day[3] = {.40f, .47f, .56f}, night[3] = {.030f, .040f, .068f}, dusk[3] = {.34f, .13f, .03f};
     float lum[2] = {}, top = 0;
+    const bool closed = !strncmp(q.name, "kc_", 3);         // no sky down there: the second light is the lamps nobody can switch off
     for (int k = 0; k < 3; ++k) {
-        const float lamp = v[k] * r.lamps, sky = v[4 + k] * ((day[k] * (1 - l.night) + night[k] * l.night) + dusk[k] * l.amber) * 1.9f;
+        const float lamp = v[k] * r.lamps, sky = closed ? v[4 + k] * (std::max)(0.f, 1 - r.lamps) : v[4 + k] * ((day[k] * (1 - l.night) + night[k] * l.night) + dusk[k] * l.amber) * 1.9f;
         out[k] = lamp + sky;
         top = (std::max)(top, out[k]);
         lum[0] += lamp; lum[1] += sky;
@@ -1349,13 +1516,14 @@ void light_on(const Room& r, const V3& p, float* out) {
     out[5] = -lean[1];                                      // the level's y points down
     out[6] = h.along[1] * lean[0] - h.along[0] * lean[2];
 }
-void share() {                                              // to the render thread
-    if (g.line_left > 0) g.line_left -= kTick;
+void share(bool tick_line) {                                // to the render thread
+    if (tick_line && g.line_left > 0) g.line_left -= kTick;
     static Shared s;
     s.state.assign(g.room.size(), roomgl::State());
     for (size_t i = 0; i < g.room.size(); ++i) {
         const Room& r = g.room[i];
-        s.state[i].lamps = r.lamps * flicker(int(i));
+        ices::room(r); // VENICE parlour
+        s.state[i].lamps = r.lamps;
         s.state[i].leaf[0] = r.leaf * r.leaf * (3 - 2 * r.leaf);
         for (int k = 0; k < 4; ++k) if (r.leaves_of_lift >> k & 1) s.state[i].leaf[k] = r.gate * r.gate * (3 - 2 * r.gate);
         for (int k = 1; k < 4; ++k) if (r.twins >> k & 1) s.state[i].leaf[k] = s.state[i].leaf[0];
@@ -1388,10 +1556,21 @@ void share() {                                              // to the render thr
         }
     for (size_t i = 0; i < g.room.size(); ++i)              // what the houses near her show by themselves
         if (g.room[i].live) {
+            if (!strncmp(g.room[i].plan->name,"shen_tea",16)) tea::dress(int(i),s.extras); // DAGGER shen
+            if (lowe::here(g.room[i])) lowe::picture(g.room[i],int(i),s); // JOY chamber
             play::dress(int(i), name_of(g.room[i].plan->name), g.scene.hour, year::today(), float(g.steps % 2592000) * kTick, s.extras);
             if (!g.room[i].open && g.room[i].leaf <= 0) play::shut_cards(int(i), name_of(g.room[i].plan->name), s.extras);
         }
     g.now.show(s.extras, s.screens);
+    dress_line(s);
+    dress_deep(s);
+    dress_tubes(s);
+    dress62(s);
+    s.dark=(std::max)({s.dark,tubes.dark,warp_dark(),g.line_.shade(),ride_shade()});
+    beacon::dress(s);
+    if (wild::here()) wild::dress(s.extras,s.screens);
+    s.both = passing();
+    s.hurry = crossing();
     s.hint.clear();
     s.away = g.holding;
     s.reads = g.reads && g.holding;
@@ -1399,10 +1578,16 @@ void share() {                                              // to the render thr
     if (g.offer >= 0 && g.here >= 0) {
         const Use& u = g.use[g.room[size_t(g.here)].plan->uses[0] + uint32_t(g.offer)];
         s.hint.push_back({L"E", words_of(u)});
-    } else if (g.now.busy() && !g.now.hints.empty()) for (const auto& h : g.now.hints) s.hint.push_back({h.first, say(h.second)});
+    } else if (shen::chair && !shen::sipping && quest_flag("shen_cup")) s.hint.push_back({L"E",say("shen_drink")}); // DAGGER shen
+    else if (parlour::sitting && parlour::serving.left && !parlour::serving.lift) s.hint.push_back({L"E",say(parlour::serving.hot ? "ice_sip" : "ice_taste")}); // VENICE parlour
+    else if (line62.signal) s.hint.push_back({L"E",say("do_kc_raise")});
+    else if (g.now.busy() && !g.now.hints.empty()) for (const auto& h : g.now.hints) s.hint.push_back({h.first, say(h.second)});
     else if (g.now.busy() && g.now.seated()) s.hint.push_back({L"\u2190 \u2192", say("leave")});
+    if (game62.lesson && stage::current().running() && stage::current().p.charges && !stage::current().safeRoom())
+        s.hint.push_back({L"{signal}",s.ko?L"\uc2e0\ud638\ud0c4 \ub358\uc9c0\uae30":L"Throw a signal charge"});
     s.line = g.line_left > 0 ? g.line : L"";
     s.line_left = g.line_left;
+    if (parlour::stage.active) ices::hints(s); // VENICE parlour
     std::swap(shared, s);
 }
 // The level's own air ends at -72 clicks, a hand over the carpet of the fourteenth floor: Lara would stand there as in a
@@ -1430,12 +1615,94 @@ void raise_sky(uint8_t* item) {
 }
 }
 
+static void step_wild(uint8_t* item) {
+    const bool was = wild::here();
+    auto* pos = &at<int32_t>(item,tr1::ITEM_POS_X);
+    const wild::P feet{pos[0]-kX0,kY0-pos[1],pos[2]-kZ0};
+    const bool grounded = !(at<uint16_t>(item,tr1::ITEM_FLAGS)&tr1::ITEM_AIRBORNE) && !climb::busy() && !hook::busy() &&
+        !at<int16_t>(tr1::lara_info(),tr1::INFO_WATER_STATUS);
+    wild::Step s;
+    if (tubes.down>0) { if (!tube_back(item,feet,s)) return; }
+    else if (!warped(item,feet,s) && !travel62(item,feet,s)) s=wild::step(deep_.t.aboard ? -1 : g.here,feet,grounded,climb::work());
+    // Fallen out of every room while the screen is dark: s.room is -1 and the moving set still that of the last room.
+    if (!wild::here() || s.room<0) {
+        if (was) cityphys::machinery(nullptr,0,0,0);
+        if (!s.cut) return;
+    } else {
+        float low,high;
+        wild::limits(low,high);
+        const auto& boxes = wild::boxes();
+        const float* origin=g.room[size_t(s.room)].house->o;
+        cityphys::machinery(boxes.data(),boxes.size(),low,high,origin[0],origin[2]);
+    }
+    for (int j=0;j<s.sounds;++j) {
+        const auto& e=s.noise[j];
+        line62.sound.cue(e.warning?"ud_crunch":e.plate?"ud_plate":"ud_break",{e.p.x,e.p.y,e.p.z},e.warning?.47f:.58f);
+    }
+    if (s.splash) {
+        const float where[] = {feet.x,feet.y,feet.z};
+        const float v=std::clamp(s.speed/8,0.f,1.f);
+        if (!citysound::play("ud_splash",where,.19f+.62f*v,1.2f-.48f*v)) citysound::play("hit_water",where,.55f);
+    }
+    if (!s.cut && !s.carried && !s.reset) return;
+    auto& m = s.move;
+    if (s.carried && grounded && !s.cut && !s.reset) {
+        cityphys::Walk w;
+        w.who=-1; w.climb=2;
+        w.from[0]=feet.x; w.from[1]=feet.y; w.from[2]=feet.z;
+        w.to[0]=m.to.x; w.to[1]=m.to.y; w.to[2]=m.to.z;
+        const auto r=cityphys::slide(w);
+        m.to.x=r.pos[0]; m.to.z=r.pos[2];
+        if (r.over<m.to.y+w.height) m.to.y=(std::min)(feet.y,m.to.y);
+    }
+    auto* eye = reinterpret_cast<int32_t*>(g_base+tr1::RVA_CAMERA_POS_X);
+    auto* aim = reinterpret_cast<int32_t*>(g_base+tr1::RVA_CAMERA_TARGET_X);
+    for (int32_t* p : {pos,eye,aim}) {
+        const auto a = m.point({p[0]-kX0,kY0-p[1],p[2]-kZ0});
+        p[0] = int32_t(std::lround(a.x+kX0)); p[1] = int32_t(std::lround(kY0-a.y)); p[2] = int32_t(std::lround(a.z+kZ0));
+    }
+    if (s.cut && s.reset) {
+        eye[0]=aim[0]=pos[0]; eye[2]=aim[2]=pos[2];
+        eye[1]=pos[1]-700; aim[1]=pos[1]-500;
+    }
+    if (s.cut || s.reset) {
+        hook::through(m,s.reset || wild::limited());
+        seen_from(eye[0],eye[1],eye[2]);
+    }
+    static double fraction = 0;
+    if (s.cut || s.reset) fraction = 0;
+    const double angle = m.yaw * (32768./kPi) + fraction;
+    const int d = int(std::lround(angle));
+    fraction = angle-d;
+    auto* view = reinterpret_cast<int16_t*>(g_base+tr1::RVA_MOVE_REF_YAW);
+    for (auto* q : {view,view+1,&at<int16_t>(item,tr1::ITEM_ROT_Y),reinterpret_cast<int16_t*>(g_base+tr1::RVA_MOVE_ANGLE)})
+        *q=int16_t(*q+d);
+    if (s.reset) {
+        climb::dry_land(item);
+        at<int16_t>(item,tr1::ITEM_SPEED) = at<int16_t>(item,tr1::ITEM_FALL_SPEED) = 0;
+        at<uint16_t>(item,tr1::ITEM_FLAGS) &= uint16_t(~tr1::ITEM_AIRBORNE);
+    } else climb::carry({m.from.x,m.from.y,m.from.z},{m.to.x,m.to.y,m.to.z},m.yaw);
+    if (!s.cut) return;
+    g.here=s.room; g_here=s.room; g_deep=deep_room(s.room);
+    g.offer=-1; g.offered.clear(); g.holding=false;
+    if (s.room<0) { g.now.enter(-1,""); return; }
+    frame_for(s.room);
+    const auto& house = *g.room[size_t(s.room)].house;
+    const auto v = m.vector({g.scene.pvx,0,g.scene.pvz});
+    g.scene.pvx=v.x; g.scene.pvz=v.z;
+    g.scene.px=pos[0]-kX0; g.scene.pz=pos[2]-kZ0; g.level=float(pos[1]);
+    g.scene.pyaw+=m.yaw;
+    g.lara=inside(house,pos[0]-kX0,kY0-pos[1],pos[2]-kZ0);
+    g.yaw=room_yaw(house,at<int16_t>(item,tr1::ITEM_ROT_Y)*kPi/32768);
+}
+
 void rooms_lara(uint8_t* item) {
     const std::lock_guard<std::mutex> hold(gate);
-    if (!g.on || !item) return;
+    if (!g.on) return;
+    if (!item) { ices::away(); lowe::leave(); return; } // VENICE parlour, JOY chamber
     const float x = float(at<int32_t>(item, tr1::ITEM_POS_X)) - kX0, y = kY0 - float(at<int32_t>(item, tr1::ITEM_POS_Y)), z = float(at<int32_t>(item, tr1::ITEM_POS_Z)) - kZ0;
     for (Room& r : g.room) {
-        if (!r.house || std::fabs(x - r.house->o[0]) > 9000 || std::fabs(z - r.house->o[2]) > 9000) continue;
+        if (!r.house || !strncmp(r.plan->name,"kc_",3) || std::fabs(x - r.house->o[0]) > 9000 || std::fabs(z - r.house->o[2]) > 9000) continue;
         V3 p = inside(*r.house, x, y, z);
         if (std::fabs(p.x - r.door.x) > r.wide + .3f || p.z > .27f || p.z < -.6f || std::fabs(p.y) > 1.6f) continue;
         if (r.leaf > (r.shutter ? .72f : .35f) || p.z < -.2f) continue;
@@ -1466,83 +1733,113 @@ void rooms_lara(uint8_t* item) {
     const int high = g.here >= 0 ? g.here : g.porch;
     if (high >= 0 && g.room[size_t(high)].house->o[1] > kHigh) raise_sky(item);
     ride_on(item);
-    offers(item);
+    step_deep(item);
+    step_tube(item);
+    step_wild(item);
+    step62(item);
+    beacon::tick();
+    if (!step_line(item)) offers(item);
     share();
 }
 
-// Within four walls the camera comes nearer and a little higher, and stays under the ceiling. This for the lodge with eight sides,
-// for the car of a lift and on the fourteenth floor; every other room: city_rooms_eye.h.
-// The leaf of the street door stands in the room when it is open: the camera stays on her side of it.
-static V3 before_leaf(const Room& r, const V3& t, V3 e) {
-    if (r.leaf < .05f || r.leaf_.length < .1f) return e;
-    const float a = r.leaf_.swing * r.leaf * r.leaf * (3 - 2 * r.leaf), ux = r.leaf_.way * std::cos(a), uz = -r.leaf_.way * std::sin(a);
-    const float dx = e.x - t.x, dy = e.y - t.y, dz = e.z - t.z, d = std::hypot(dx, dz), far_ = d + .16f;
-    if (d < .1f) return e;
-    const float vx = dx / d, vz = dz / d, wx = r.leaf_.pivot.x - t.x, wz = r.leaf_.pivot.z - t.z, det = ux * vz - uz * vx;
-    if (std::fabs(det) < 1e-3f) return e;
-    const float s = (ux * wz - uz * wx) / det, along = (vx * wz - vz * wx) / det;       // so far from her, and so far along the leaf
-    if (s < 0 || s > far_ || along < -.08f || along > r.leaf_.length + .08f) return e;
-    const float k = (std::max)(.45f, s - .16f) / d;
-    return k < 1 ? V3{t.x + dx * k, t.y + dy * k, t.z + dz * k} : e;
-}
-static V3 kept_in(const Room& r, const V3& t, V3 e) {
-    const float dx = e.x - t.x, dy = e.y - t.y, dz = e.z - t.z, d = std::sqrt(dx * dx + dy * dy + dz * dz);
-    const float most = 2.15f;
-    if (d > most) { const float k = most / d; e = {t.x + dx * k, t.y + dy * k + .12f, t.z + dz * k}; }
+// Within four walls. How far one sees in the lodge with eight sides, in the car of a lift and before it, on the stairs of the old platforms and
+// on the fourteenth floor; every other room: city_rooms_eye.h. Metres of the room, 0 .. 1 of the way from a to b.
+static float tight_clear(const Room& r, const V3& a, const V3& b) {
+    using sight::before;
     const float w = r.plan->w * .5f - .16f;
-    e.x = (std::min)(w, (std::max)(-w, e.x));
-    e.y = (std::min)(r.plan->h - .28f, e.y);
-    e.z = (std::min)(-.52f, (std::max)(-.35f - r.plan->d + .16f, e.z));
-    if (r.eight > 0) {                                      // a lodge has no corners to stand in
-        const float zc = -.35f - r.plan->d * .5f, most_ = r.eight - .17f;
-        const auto out = [&](const V3& q) { return (std::fabs(q.x) + std::fabs(q.z - zc)) * .70711f > most_ || std::fabs(q.x) > most_ || std::fabs(q.z - zc) > most_; };
-        for (int k = 19; k > 0 && out(e); --k) e = {t.x + (e.x - t.x) * k / (k + 1), t.y + (e.y - t.y) * k / (k + 1) + .012f, t.z + (e.z - t.z) * k / (k + 1)};
-    }
-    e = before_leaf(r, t, e);
-    if (const float near_ = std::hypot(e.x - t.x, e.z - t.z); near_ < .9f) e.y = (std::min)(r.plan->h - .28f, e.y + (.9f - near_) * .7f);      // in a corner: over her head, not into her hair
-    if (r.lift >= 0) {                                      // on her side of the doors, and in the car within its walls
-        const V3 a = in_car(r, t);
-        V3 b = in_car(r, e);
-        const bool in = std::fabs(a.x) < .8f && std::fabs(a.z) < kSill;
-        if (r.gate < .97f && std::fabs(b.x) < 1.f) {
-            const float wall = kSill + (in ? -.10f : .20f);
-            if (in ? b.z > wall : a.z > wall && b.z < wall) { const float k = (wall - a.z) / (b.z - a.z); b = {a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, wall}; }
+    float k = (std::min)({before(a.x, b.x, w, true), before(a.x, b.x, -w, false), before(a.y, b.y, r.plan->h - .14f, true), before(a.y, b.y, .08f, false),
+                          before(a.z, b.z, -.50f, true), before(a.z, b.z, -.35f - r.plan->d + .16f, false)});
+    if (r.leaf > .05f && r.leaf_.length > .1f) {            // the leaf of the street door stands in the room when it is open
+        const float t = r.leaf_.swing * r.leaf * r.leaf * (3 - 2 * r.leaf), ux = r.leaf_.way * std::cos(t), uz = -r.leaf_.way * std::sin(t);
+        const float dx = b.x - a.x, dz = b.z - a.z, wx = r.leaf_.pivot.x - a.x, wz = r.leaf_.pivot.z - a.z, det = ux * dz - uz * dx;
+        if (std::fabs(det) > 1e-3f) {
+            const float s = (ux * wz - uz * wx) / det, along = (dx * wz - dz * wx) / det;
+            if (s > .2f && s < 1 && along > -.08f && along < r.leaf_.length + .08f) k = (std::min)(k, s);
         }
-        if (in && b.z < kSill) { b.x = (std::min)(.60f, (std::max)(-.60f, b.x)); b.z = (std::max)(-.60f, b.z); b.y = (std::min)(2.0f, b.y); }
-        e = out_of_car(r, b);
     }
-    return e;
+    const auto free = [&](const sight::V& q) {
+        if (r.eight > 0) {                                  // a lodge has no corners to stand in
+            const float zc = -.35f - r.plan->d * .5f, most = r.eight - .17f;
+            if ((std::fabs(q.x) + std::fabs(q.z - zc)) * .70711f > most || std::fabs(q.x) > most || std::fabs(q.z - zc) > most) return false;
+        }
+        if (r.stop == under::Down || r.stop == under::Up) {  // the platform before its train, or the passage to it
+            if (q.z < -10.13f) return false;
+            if (q.z > -6.1f && (std::fabs(q.x) > 2.26f || q.y > 2.78f)) return false;
+        }
+        if (r.lift >= 0) {                                  // its car within its walls, its shaft from without; between them the doors, when they are open
+            const V3 c = in_car(r, {q.x, q.y, q.z});
+            if (std::fabs(c.z - kSill) < .16f && std::fabs(c.x) < 1.f) return r.gate > .9f && std::fabs(c.x) < .56f && c.y < 2.02f;
+            if (std::fabs(c.x) < 1.f && c.z < kSill && c.z > -1.f) return std::fabs(c.x) < .64f && c.z > -.64f && c.y < 2.1f;
+        }
+        return true;
+    };
+    return (std::min)(k, sight::until({a.x, a.y, a.z}, {b.x, b.y, b.z}, free));
 }
-bool rooms_eye(int tx, int ty, int tz, int& x, int& y, int& z, bool nearer) {
-    const std::lock_guard<std::mutex> hold(gate);
-    if (!g.on || g.here < 0) { g.view.on = false; return false; }
-    const Room& r = g.room[size_t(g.here)];
-    const V3 t = inside(*r.house, tx - kX0, kY0 - ty, tz - kZ0);
-    V3 e1 = inside(*r.house, x - kX0, kY0 - y, z - kZ0);
-    if (r.eight > 0 || r.lift >= 0) e1 = kept_in(r, t, e1);
-    else if (nearer) {                                      // a shelf between them: over her shoulder
-        const float near_ = std::hypot(e1.x - t.x, e1.z - t.z);
-        if (near_ < .9f) e1.y = (std::min)(r.plan->h - .28f, e1.y + (.9f - near_) * .7f);
-    } else {
-        roomeye::Frame f;
-        f.w = r.plan->w; f.d = r.plan->d; f.h = r.plan->h;
-        for (int k = 0; k < 4; ++k) f.cut[k] = r.cut[k];
-        f.door = r.door.x; f.half = r.wide;
-        f.open = r.shutter ? r.leaf > .8f : r.leaf > .6f && r.ajar > .25f;
-        if (r.leaf > .05f && r.leaf_.length > .1f && !r.shutter) {
-            const float a = r.leaf_.swing * r.leaf * r.leaf * (3 - 2 * r.leaf);
-            f.leaf[0] = r.leaf_.pivot.x; f.leaf[1] = r.leaf_.pivot.z;
-            f.leaf[2] = r.leaf_.way * std::cos(a) * r.leaf_.length; f.leaf[3] = -r.leaf_.way * std::sin(a) * r.leaf_.length;
-        }
-        if (g.view_room != g.here) g.view.on = false;
-        g.view_room = g.here;
-        const auto e = roomeye::place(f, {t.x, t.y, t.z}, {e1.x, e1.y, e1.z}, g.view);
-        e1 = {e.x, e.y, e.z};
-        if (e.z > -.45f) g.street = g.steps;
+static bool tight(const Room& r, const V3& t) {              // a hall of sixty metres has a lift as well: there only its car is narrow
+    if (r.stop < under::Old) return r.eight > 0 || r.lift >= 0;
+    if (r.lift < 0) return false;
+    const V3 q = in_car(r, t);
+    return std::fabs(q.x) < 1.1f && std::fabs(q.z) < 1.1f && std::fabs(q.y - 1.2f) < 1.6f;
+}
+static roomeye::Frame eye_frame(const Room& r) {
+    roomeye::Frame f;
+    f.w = r.plan->w; f.d = r.plan->d; f.h = r.plan->h;
+    for (int k = 0; k < 4; ++k) f.cut[k] = r.cut[k];
+    f.door = r.door.x; f.half = r.wide;
+    f.open = r.shutter ? r.leaf > .8f : r.leaf > .6f && r.ajar > .25f;
+    if (r.leaf > .05f && r.leaf_.length > .1f && !r.shutter) {
+        const float a = r.leaf_.swing * r.leaf * r.leaf * (3 - 2 * r.leaf);
+        f.leaf[0] = r.leaf_.pivot.x; f.leaf[1] = r.leaf_.pivot.z;
+        f.leaf[2] = r.leaf_.way * std::cos(a) * r.leaf_.length; f.leaf[3] = -r.leaf_.way * std::sin(a) * r.leaf_.length;
     }
-    const V3 q = outside(*r.house, e1);
-    x = int(std::lround(q.x + kX0)); y = int(std::lround(kY0 - q.y)); z = int(std::lround(q.z + kZ0));
+    return f;
+}
+// Over the bed of a line the room is as long as the bores at both its ends.
+static bool bored(const Room& r, const V3& t) {
+    return deep_.on && deep_.t.room >= 0 && deep_.t.room != deep::Ride && deep_.rooms[deep_.t.room] == int(&r - g.room.data()) && std::fabs(t.x) > r.plan->w * .5f - 6;
+}
+static bool in_bore(const V3& p) {
+    const V3 s = to_s(deep_.t.room, p);
+    for (int l = deep::firstLine(deep_.t.room); l < deep::lastLine(deep_.t.room); ++l) {
+        const auto& q = deep_.t.rail(l).p;
+        if (std::fabs(s.x - q.x) < deep::Travel::kReach + 6 && std::fabs(s.z - q.z) < 1.72f && s.y - q.y > -.68f && s.y - q.y < 3.5f) return true;
+    }
+    return false;
+}
+bool rooms_inside(const float her[3], float full, float& most) {
+    const std::lock_guard<std::mutex> hold(gate);
+    if (!g.on || g.here < 0) return false;
+    most = full;
+    if (wild::here() || rooms_aboard()) return true;
+    const Room& r = g.room[size_t(g.here)];
+    const V3 t = inside(*r.house, her[0], her[1], her[2]);
+    if ((bored(r, t) && in_bore(t)) || on_approach(g.here,t)) return true;
+    most = tight(r, t) ? (std::min)(full, roomeye::kMost * rooms::kMetre) : roomeye::most(eye_frame(r), {t.x, t.y, t.z}, full / rooms::kMetre) * rooms::kMetre;
     return true;
+}
+float rooms_seen(const float a[3], const float b[3]) {
+    const std::lock_guard<std::mutex> hold(gate);
+    if (!g.on || g.here < 0 || wild::here()) return 1;
+    const Room& r = g.room[size_t(g.here)];
+    const V3 p = inside(*r.house, a[0], a[1], a[2]), q = inside(*r.house, b[0], b[1], b[2]);
+    if (on_approach(g.here,p)) return 1;
+    float open = 1;
+    if (deep_.on && deep_.t.room >= 0 && deep_.rooms[deep_.t.room] == g.here) {
+        const V3 s = to_s(deep_.t.room, p), e = to_s(deep_.t.room, q);
+        open = deep::seen_past(deep_.t, deep_.t.room, {s.x, s.y, s.z}, {e.x, e.y, e.z});
+        if (rooms_aboard()) return open;
+        if ((bored(r, p) || bored(r, q)) && in_bore(p)) {
+            const float w = r.plan->w * .5f - .16f, d = r.plan->d, h = r.plan->h;
+            return (std::min)(open, sight::until({p.x, p.y, p.z}, {q.x, q.y, q.z}, [&](const sight::V& v) {
+                return in_bore({v.x, v.y, v.z}) || (std::fabs(v.x) < w && v.z < -.5f && v.z > .16f - d && v.y > .08f && v.y < h - .14f);
+            }));
+        }
+    }
+    return (std::min)(open, tight(r, p) ? tight_clear(r, p, q) : roomeye::clear(eye_frame(r), {p.x, p.y, p.z}, {q.x, q.y, q.z}));
+}
+void rooms_lens(const float at[3]) {
+    const std::lock_guard<std::mutex> hold(gate);
+    if (g.on && g.here >= 0 && !wild::here() && inside(*g.room[size_t(g.here)].house, at[0], at[1], at[2]).z > -.45f) g.street = g.steps;
 }
 
 // Seated, or at a machine: her own eyes.
@@ -1551,20 +1848,25 @@ bool rooms_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
     const std::lock_guard<std::mutex> hold(gate);
     float from[3], look[3];
     unseen_.camera(false);
+    if (line_camera(x, y, z, tx, ty, tz)) return true;
     if (!g.on || (g.here < 0 && g.porch < 0)) return false;
     const Room& r = g.room[size_t(g.here < 0 ? g.porch : g.here)];
     const House& h = *r.house;
+    if (ices::here(r) && ices::orbit(h,x,y,z,tx,ty,tz)) return true; // VENICE parlour
     if (g.here < 0 || !g.now.view(from, look)) {
         if (h.o[1] < kHigh) return false;
         // The level's own ceiling is not far over the fourteenth floor, and presses the game's camera down: up with it.
         V3 t = inside(h, *tx - kX0, kY0 - *ty, *tz - kZ0), e = inside(h, *x - kX0, kY0 - *y, *z - kZ0);
         const float up = inside(h, g.scene.px, kY0 - g.level, g.scene.pz).y + 1.22f - t.y;
         if (up < .05f && g.here >= 0) return false;
-        t.y += (std::max)(0.f, up); e.y += (std::max)(0.f, up) + .22f;
-        if (g.here < 0) {                                   // on the balcony: against the wall, over its edge
-            const float d = std::hypot(e.x - t.x, e.z - t.z), k = d > 1.5f ? 1.5f / d : 1.f;
-            e = {(std::min)(1.45f, (std::max)(-1.45f, t.x + (e.x - t.x) * k)), e.y, (std::min)(1.9f, (std::max)(.12f, t.z + (e.z - t.z) * k))};
-        } else e = kept_in(r, t, e);
+        t.y += (std::max)(0.f, up); e.y += (std::max)(0.f, up);
+        float k = 1;
+        if (g.here < 0) {                                   // on the balcony: before the wall, over its edge
+            const float d = std::hypot(e.x - t.x, e.z - t.z);
+            k = (std::min)({d > 1.5f ? 1.5f / d : 1.f, sight::before(t.x, e.x, 1.45f, true), sight::before(t.x, e.x, -1.45f, false), sight::before(t.z, e.z, 1.9f, true),
+                            sight::before(t.z, e.z, .12f, false)});
+        } else k = tight_clear(r, t, e);
+        e = {t.x + (e.x - t.x) * k, t.y + (e.y - t.y) * k, t.z + (e.z - t.z) * k};
         const V3 p = outside(h, t), q = outside(h, e);
         *x = int(std::lround(q.x + kX0)); *y = int(std::lround(kY0 - q.y)); *z = int(std::lround(q.z + kZ0));
         *ty = int(std::lround(kY0 - p.y));
@@ -1587,6 +1889,11 @@ bool rooms_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
 void rooms_people(std::vector<Person>& out) {
     const std::lock_guard<std::mutex> hold(gate);
     if (!g.on) return;
+    line_people(out);
+    people_deep(out);
+    people_tube(out);
+    people62(out);
+    beacon::people(out);
     for (const Room& r : g.room) {
         if (!r.live) continue;
         for (const Guest& e : r.guests) {
@@ -1606,6 +1913,8 @@ void rooms_people(std::vector<Person>& out) {
             { const PersonState n_ = q.now; PersonState& o = q.was; o.manner = n_.manner; o.mien = n_.mien; o.felt = n_.felt; o.bears = n_.bears; o.signs = n_.signs; o.flags = n_.flags; for (int k = 0; k < 3; ++k) o.look[k] = n_.look[k]; }
             q.before_manner = q.now.manner;
             q.before = e.before;
+            if (e.staff && ices::here(r) && parlour::stage.active) ices::help(q,r); // VENICE parlour
+            if (lowe::here(r)) lowe::faces(q,e); // JOY chamber
             q.look = e.look; q.wears = e.staff ? uint16_t(0) : people_wears(e.look, e.id);
             out.push_back(q);
         }
@@ -1618,7 +1927,8 @@ int rooms_bodies(float x, float y, float z, float reach, crowd::Body* out, int r
     if (!g.on || g.here < 0) return 0;
     const Room& r = g.room[size_t(g.here)];
     const V3 p = inside(*r.house, x, y, z);
-    int n = 0;
+    int n = bodies_deep(x, y, z, reach, out, room);
+    n += bodies62(x,y,z,reach,out+n,room-n);
     for (size_t i = 0; i < r.guests.size() && n < room; ++i) {
         const Guest& e = r.guests[i];
         if (std::hypot(e.p.x + e.ox - p.x, e.p.z + e.oz - p.z) * M > reach || std::fabs(e.p.y - p.y) > 1.1f) continue;
@@ -1651,6 +1961,16 @@ void rooms_nudge(const crowd::Push& q) {
     if (q.touch) { s.aware = 1; s.eyes = 1.2f; s.rest = 2.5f; }
 }
 
+bool rooms_board(int place,float (&hours)[28]) {
+    const std::lock_guard<std::mutex> hold(gate);
+    if (g.on) for (const auto& r : g.room) {
+        if (r.house && r.house->place == place && r.hours && !(r.kettle && cafe::waiting())) {
+            std::copy_n(r.hours,28,hours);
+            return true;
+        }
+    }
+    return false;
+}
 bool rooms_where(uint32_t citizen, Inside& out) {
     const std::lock_guard<std::mutex> hold(gate);
     out = Inside();
@@ -1678,10 +1998,25 @@ int rooms_near(float x, float y, float z, float reach, uint32_t* citizens, int m
 bool room_glow(float x, float y, float z, float rgb[3], float lean[3]) {
     const std::lock_guard<std::mutex> hold(gate);
     if (!g.on) return false;
+    if (const auto& t = deep_.t; deep_.on && t.aboard && t.room >= 0) {        // in a car: its own lamps, wherever it runs
+        const V3 s = deep_at(t.room, x - kX0, kY0 - y, z - kZ0);
+        const V3 p = t.tunnel ? s : V3{t.in_x, s.y - t.rail(t.line).p.y - deep::kCarFloor, t.in_z + deep::kRideMiddle};
+        if (std::fabs(p.z - deep::kRideMiddle) < 1.5f && p.y > -.4f && p.y < 2.6f) {
+            float v[8] = {};
+            light_on(g.room[size_t(deep_.rooms[deep::Ride])], p, v);
+            for (int k = 0; k < 3; ++k) { rgb[k] = v[k]; if (lean) lean[k] = v[4 + k]; }
+            return v[3] > .5f;
+        }
+    }
     for (const Room& r : g.room) {
-        if (!r.house || std::fabs(x - kX0 - r.house->o[0]) > 12000 || std::fabs(z - kZ0 - r.house->o[2]) > 12000) continue;
-        const V3 p = inside(*r.house, x - kX0, kY0 - y, z - kZ0);
-        if (std::fabs(p.x) > r.plan->w * .5f + .1f || p.z > -.25f || p.z < -.45f - r.plan->d || p.y < -.3f || p.y > r.plan->h + .1f || past_cut(r, p, .1f)) continue;
+        if (!r.house) continue;
+        const bool closed = !strncmp(r.plan->name,"kc_",3) || deep::tube_number(r.plan->name);
+        const float wide = (std::max)(12000.f, (r.plan->w * .5f + 14.f) * 434.f);         // a platform is longer than any house, and goes on in its bores
+        if (!closed && (std::fabs(x - kX0 - r.house->o[0]) > wide || std::fabs(z - kZ0 - r.house->o[2]) > wide)) continue;
+        V3 p = inside(*r.house, x - kX0, kY0 - y, z - kZ0);
+        if (!closed && bored(r, p) && in_bore(p)) p.x = (std::min)(r.plan->w * .5f - .1f, (std::max)(-r.plan->w * .5f + .1f, p.x));   // the light at the mouth reaches in
+        if (closed ? !wild::contains(*r.plan,p.x,p.y,p.z) :
+            std::fabs(p.x) > r.plan->w * .5f + .1f || p.z > -.25f || p.z < -.45f - r.plan->d || p.y < -.3f || p.y > r.plan->h + .1f || past_cut(r, p, .1f)) continue;
         float v[8] = {};
         light_on(r, p, v);
         for (int k = 0; k < 3; ++k) { rgb[k] = v[k]; if (lean) lean[k] = v[4 + k]; }
@@ -1771,7 +2106,11 @@ bool rooms_start(int use, uint32_t keeper) {
     const Room& r = g.room[size_t(g.here)];
     if (uint32_t(k) >= r.plan->uses[1]) return false;
     const Use& u = g.use[r.plan->uses[0] + uint32_t(k)];
-    if (u.reach < 0 || !strncmp(u.name, "door", 16)) return false;
+    if (!ices::show(u)) return false; // VENICE parlour
+    if (!lowe::show(u)) return false; // JOY chamber
+    if (u.reach < 0 || !strncmp(u.name, "door", 16) || !offer62(u) || beacon::prompt(u.name)==-2) return false;
+    if (r.stop >= 0 && std::hypot(u.p[0]-g.lara.x, u.p[2]-g.lara.z) > u.reach) return false;
+    if (r.stop >= 0 && strncmp(u.name,"kd_door",16) && strncmp(u.name,"bt_",3) && (!g.line_.live || !g.line_.can(u.name))) return false;
     Offered o;
     o.f.use = k;
     bool there = false;
@@ -1790,6 +2129,28 @@ bool rooms_start(int use, uint32_t keeper) {
 }
 void rooms_lives(bool known, std::wstring (*name)(uint32_t citizen)) { g_lives = known; g_name = name; }
 int rooms_here() { return g_here.load(); }
+bool rooms_descending() {
+    const std::lock_guard<std::mutex> hold(gate);
+    return g.on && ((g.ride.from >= 0 && deep_room(g.ride.to)) || (g.line_.live && g.line_.stair >= 0));
+}
+bool rooms_below() { return g_deep.load(); }
+void rooms_carried(float out[3]) {
+    const std::lock_guard<std::mutex> hold(gate);
+    for (int k = 0; k < 3; ++k) out[k] = deep_.gone[k];
+}
+bool rooms_apparent(int32_t& x, int32_t& z) {
+    const std::lock_guard<std::mutex> hold(gate);
+    return deep_apparent(x, z);
+}
+void rooms_train(int line, float seconds) {
+    const std::lock_guard<std::mutex> hold(gate);
+    if (line>=0 && line<deep::kLines) deep_.t.clock = 100 * 96. + deep::offset(line) + seconds;
+}
+void rooms_closed(unsigned flags, int pass, int level) {
+    const std::lock_guard<std::mutex> hold(gate);
+    auto& p = line62.story.saved;
+    p.flags = flags; p.pass = uint32_t(pass); p.level = uint32_t(level);
+}
 const char* rooms_name(int room) {
     static thread_local char s[17];
     const std::lock_guard<std::mutex> hold(gate);
@@ -1851,15 +2212,20 @@ const char* bed_of(const std::string& room, float& gain) {
     for (const auto& b : beds) if (room == b.room) { gain = b.gain; return b.bed; }
     return nullptr;
 }
-void rooms_hear(citymix::Scene& s, const citymix::Bank& bank, const float ear[3]) {
+void rooms_hear(citymix::Scene& s, const citymix::Bank& bank, const float ear[3], const float* look, float foot) {
     const std::lock_guard<std::mutex> hold(gate);
     if (!g.on) return;
+    if (line62.story.in.here>=kc::Walk && g.here>=0) {
+        sound62(s,bank,ear,look,foot);
+        return;
+    }
     int in = -1;
     for (size_t i = 0; i < g.room.size(); ++i) {
         const Room& r = g.room[i];
         if (!r.house || !r.live) continue;
         const V3 p = inside(*r.house, ear[0], ear[1], ear[2]);
-        if (std::fabs(p.x) < r.plan->w * .5f + .1f && p.z < -.1f && p.z > -r.plan->d - .5f && p.y > -.5f && p.y < r.plan->h + .2f && !past_cut(r, p, .1f)) in = int(i);
+        if (!strncmp(r.plan->name,"kc_",3) || deep::tube_number(r.plan->name) ? wild::contains(*r.plan,p.x,p.y,p.z) : (bored(r, p) && in_bore(p)) ||
+            std::fabs(p.x) < r.plan->w * .5f + .1f && p.z < -.1f && p.z > -r.plan->d - .5f && p.y > -.5f && p.y < r.plan->h + .2f && !past_cut(r, p, .1f)) in = int(i);
     }
     static float shut = 0;                                  // how far the street is shut out
     shut = ease(shut, in >= 0 ? 1.f - .55f * g.room[size_t(in)].leaf : 0.f, .09f);
@@ -1895,6 +2261,11 @@ void rooms_hear(citymix::Scene& s, const citymix::Bank& bank, const float ear[3]
             o.send = g.now.hush > .5f ? 0.f : .3f;
         }
     }
+    line_sound(s, bank);
+    lift_sound(s, bank);
+    deep_sound(s, bank, ear);
+    if (line62.story.in.here==kc::High && g.here>=0) sound62(s,bank,ear,look,0);
+    if (deep_.on && (deep_.t.room >= 0 || in_bore())) return;
     // Every room has a sound that never stops: talk, a refrigerator, a clock.
     for (size_t i = 0; i < g.room.size(); ++i) {
         const Room& r = g.room[i];
@@ -1921,6 +2292,8 @@ void rooms_hear(citymix::Scene& s, const citymix::Bank& bank, const float ear[3]
             q.side = dx / d * .4f; q.ahead = .8f;
             q.send = .25f;
         };
+        if (ices::here(r) && parlour::stage.active && parlour::stage.act==3) loop("bassi_flow",6,.42f*parlour::stage.rise(2),-1.56f,-2.6f); // VENICE parlour
+        if (lowe::here(r)) { lowe::hiss(loop,bank); continue; } // JOY chamber
         const float talk = (std::min)(1.f, float(busy) / 9.f) * (hushed(r) ? .30f : 1.f);
         loop("room_talk", 1, talk * (r.plan->kind == Library || r.plan->kind == Church ? .08f : 1.f), 0, -.35f - r.plan->d * .5f);
         float much = 1;
@@ -1938,15 +2311,16 @@ struct Paper { int id = -1; uint64_t of = 0; float in = 0; int w = 0, h = 0; };
 std::map<std::string, int> g_raw;                           // pictures of the file the play moves about
 uint64_t of(const std::wstring& s, uint64_t h = 1469598103934665603ull) { for (wchar_t c : s) h = (h ^ c) * 1099511628211ull; return h; }
 // What the game's own picture of her is multiplied with: the light of the room, a little paler than it falls on paper.
-bool on_her(const float at_[3], float* rgb) {
-    if (!room_glow(at_[0], at_[1], at_[2], rgb)) return false;
+bool on_her(const float at_[3], float* rgb, float* lean) {
+    if (!room_glow(at_[0], at_[1], at_[2], rgb, lean)) return false;
     const float grey = (rgb[0] + rgb[1] + rgb[2]) / 3;
-    for (int k = 0; k < 3; ++k) rgb[k] = .07f + 1.28f * (grey + (rgb[k] - grey) * .62f);
+    for (int k = 0; k < 3; ++k) rgb[k] = .02f + .05f * (std::min)(1.f, grey * 7) + 1.28f * (grey + (rgb[k] - grey) * .62f);      // where the lamps are out she is dark as well
     return true;
 }
 }
 bool rooms_open(const wchar_t* folder, Loader gl, std::string& why) {
     if (!roomgl::open(folder, gl, why)) return false;
+    map_apparent = rooms_apparent;
     const std::lock_guard<std::mutex> hold(gate);
     g = Game();
     g.file = roomgl::file();
@@ -1968,6 +2342,7 @@ bool rooms_open(const wchar_t* folder, Loader gl, std::string& why) {
     for (size_t i = 0; i < np; ++i) {
         Room r;
         r.plan = plan + i;
+        r.stop = under::place(r.plan->name);
         r.kettle = name_of(r.plan->name) == "copper_kettle";
         r.house = roomgl::house(int(i));
         r.hours = hours && nh >= (i + 1) * 28 ? hours + i * 28 : nullptr;
@@ -2023,7 +2398,12 @@ bool rooms_open(const wchar_t* folder, Loader gl, std::string& why) {
         for (uint32_t k = 1; leaf && k < plan[i].leaves[1] && k < 4; ++k) if (!strncmp(leaf[plan[i].leaves[0] + k].name, "street", 6)) r.twins |= uint8_t(1 << k);
         for (uint32_t k = 0; leaf && k < plan[i].leaves[1] && k < 4; ++k) if (!strncmp(leaf[plan[i].leaves[0] + k].name, "lift", 4)) r.leaves_of_lift |= uint8_t(1 << k); else if (!strncmp(leaf[plan[i].leaves[0] + k].name, "spin", 16)) r.spins |= uint8_t(1 << k);
     }
+    open_line();
+    open_deep();
+    beacon::install(nu);
     read_words();
+    open62(nu);
+    open_tubes();
     // Raw pictures: name, width, height, bytes.
     size_t n = 0;
     const auto* raw = g.file->get<uint8_t>("RAWP", n);
@@ -2057,7 +2437,14 @@ void rooms_close() {
     {
         const std::lock_guard<std::mutex> hold(gate);
         if (g.zoomed) machines::hooks().lens = 1.f;
+        ices::clear(); // VENICE parlour
+        lowe::leave(); chamber::publish({}); // JOY chamber
         g = Game();
+        if (wild::here()) cityphys::machinery(nullptr,0,0,0);
+        wild::close();
+        if (line62.loan) lamp::lend(false);
+        closeStage62();
+        line62=ClosedLine();
         shared = Shared();
         g_here = -1;
         g_ready = false;
@@ -2072,7 +2459,15 @@ void rooms_draw(const View& v) {
     { const std::lock_guard<std::mutex> hold(gate); s = shared; }
     yearshow::museum_drawn(g.toll >= 0 && roomgl::drawn(g.toll));
     play::paint(v.seconds);                                 // screens that move
-    roomgl::set(s.state, s.extras, s.screens);
+    const bool below = roomgl::below(v);
+    const size_t most = kPerPicture * (s.hurry ? 3 : 1);
+    roomgl::sets(below, s.both, most);
+    if (roomgl::parted()) rest(below, s.both, most);
+    // People, she and the lens are drawn between two control steps. So is what carries them, or a train would shake about them.
+    const float back = 1 - (std::min)(1.f, (std::max)(0.f, float(*reinterpret_cast<const int32_t*>(g_base + tr1::RVA_FRAME_FRAC)) / 256.f));
+    for (auto& e : s.extras) for (int k = 0; k < 3; ++k) e.p[k] -= e.step[k] * back;
+    s.platform.between(back);
+    roomgl::set(s.state, s.extras, s.screens, &s.platform);
 }
 void rooms_glass(const View& v) {
     if (!g_ready.load()) return;
@@ -2098,14 +2493,19 @@ void rooms_overlay(int width, int height) {
     if (!g_ready.load() || !machgl::ready() || menu_is_open() || map_is_open()) return;
     rail::over(width, height);                              // the photo booth of the station looks at the screen
     static Shared s;
-    { const std::lock_guard<std::mutex> hold(gate); s.hint = shared.hint; s.line = shared.line; s.line_left = shared.line_left; s.ko = shared.ko; s.away = shared.away; s.reads = shared.reads; }
-    std::vector<machgl::Sprite> list;
+    { const std::lock_guard<std::mutex> hold(gate); s.dark = shared.dark; s.hint = shared.hint; s.line = shared.line; s.line_left = shared.line_left; s.ko = shared.ko; s.away = shared.away; s.reads = shared.reads; }
+    static std::vector<machgl::Sprite> list;
+    list.clear();
     static Paper sheet_;
     static bool whole_ = false;
     if (s.away) hud::away();
     if (s.reads) hud::reading(0);
-    hud::keys_for(hud::Room, s.hint);                  // drawn with everybody's (quest_ui.cpp)
-    hud::say(hud::Room, {L"", s.line, -1, 0});
+    // Drawn with everybody's (quest_ui.cpp). The street's bells, the driver and the letters speak in the same place: a room that has nothing to say
+    // takes back only what it said itself, once. (Written empty with every picture it wiped the bell's keys away as soon as they stood there.)
+    static bool keys_ = false, line_ = false;
+    if (keys_ || !s.hint.empty()) hud::keys_for(hud::Room, s.hint);
+    if (line_ || !s.line.empty()) hud::say(hud::Room, {L"", s.line, -1, 0});
+    keys_ = !s.hint.empty(); line_ = !s.line.empty();
     // A sheet she holds up: the paper of the day, a book.
     static std::vector<uint32_t> px;
     int w = 0, h = 0;
@@ -2125,6 +2525,14 @@ void rooms_overlay(int width, int height) {
             list.insert(list.begin(), {sheet_.id, p.x, p.y + height * .10f * (1 - sheet_.in), p.w, p.h, sheet_.in});
         }
     }
+    if (s.dark > .002f) {
+        static int night = -1;
+        static const uint32_t black[16] = {0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u,
+                                           0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u};
+        if (night < 0) night = machgl::picture(4, 4, black, false);
+        if (night >= 0) list.insert(list.begin(), {night, 0, 0, float(width), float(height), s.dark});
+    }
+    table62(width,height,list);
     machgl::overlay(list, width, height);
 }
 } }

@@ -238,20 +238,22 @@ Mesh bunch() {
     }
     return m;
 }
-// Boughs in rings, each a drooping card.
+// Boughs in dense overlapping rings: thick drooping pine fronds from trunk to tip.
 Mesh fir(float h, float r, int rings, uint32_t seed) {
     Mesh m;
-    m.with({0x4A3626, .9f, 0, PLAIN}).lathe({{h * .018f, 0}, {h * .016f, h * .12f}, {2, h}}, 8);
+    m.with({0x4A3626, .9f, 0, PLAIN}).lathe({{h * .024f, 0}, {h * .020f, h * .14f}, {3, h}}, 8);
     uint32_t s = seed;
-    for (int k = 0; k < rings; ++k) {
-        const float t = float(k) / float(rings), y = h * (.10f + .88f * t), q = r * std::pow(1 - t, .85f) + h * .012f;
-        const int n = (std::max)(6, int(26 * (1 - t) + 5));
+    const int tiers = (rings * 3) / 2;
+    for (int k = 0; k < tiers; ++k) {
+        const float t = float(k) / float(tiers), y = h * (.07f + .91f * t), q = r * std::pow(1 - t, .80f) + h * .018f;
+        const int n = (std::max)(8, int(34 * (1 - t) + 7));
         for (int i = 0; i < n; ++i) {
-            const float a = 2 * kPi * (float(i) + .5f * float(k % 2) + .3f * dice(s)) / float(n), l = q * (.86f + .24f * dice(s)), w = l * .30f + h * .008f;
-            const float drop = l * (.34f + .12f * dice(s));
-            m.with({shade(0x1C4426, .8f + .4f * dice(s)), .9f, 0, PLAIN, .45f + .5f * t}).put(move(v(0, y, 0)) * ry(a));
-            const V3 o = v(0, h * .03f, 0), tip = v(l, -drop, 0), side = v(0, -h * .012f, w), mid = v(l * .55f, -drop * .42f, 0);
+            const float a = 2 * kPi * (float(i) + .5f * float(k % 2) + .28f * dice(s)) / float(n), l = q * (.88f + .22f * dice(s)), w = l * .38f + h * .012f;
+            const float drop = l * (.30f + .12f * dice(s));
+            m.with({shade(0x183E22, .78f + .44f * dice(s)), .9f, 0, PLAIN, .42f + .52f * t}).put(move(v(0, y, 0)) * ry(a));
+            const V3 o = v(0, h * .035f, 0), tip = v(l, -drop, 0), side = v(0, -h * .016f, w), mid = v(l * .52f, -drop * .38f, 0);
             m.quad(o, mid + side, tip, mid - side);
+            m.quad(o, mid - side, tip, mid + side);
         }
     }
     return m;
@@ -474,7 +476,7 @@ Mesh clock_face() {
     Mesh m;
     m.with({0x2C3A36, .35f, .2f, PLAIN}).put(rx(kPi / 2)).lathe({{0, -44}, {190, -44}, {205, -36}, {205, 36}, {190, 44}, {0, 44}}, 32);
     m.put(Mat()).tube({v(0, 200, 0), v(0, 280, 0), v(0, 280, -60)}, 14, 6);
-    for (int s : {0, 1}) m.put(ry(kPi * float(s))).with({0xFFFFFF, .4f, 0, PRINT}).plate(-182, -182, 182, 182, 44, 46, 181, 0, 12);
+    for (int s : {0, 1}) m.put(ry(kPi * float(s))).with({0xFFFFFF, .4f, 0, SCREEN}).plate(-182, -182, 182, 182, 44, 46, 181, 0, 12); // JOY keep
     return m;
 }
 Mesh hand() { Mesh m; m.with({0x16181A, .4f, 0, PLAIN}).box(v(-.05f, -.16f, 0), v(.05f, 1, .04f)); return m; }
@@ -673,6 +675,8 @@ Mesh sail() {
     m.tri(0, 1, 3); m.tri(1, 2, 3); m.tri(2, 0, 3);
     return m;
 }
+#include "city_play_models.inl"
+#include "city_play_street.inl"
 Mesh kite() { Mesh m; m.with({0xFFFFFF, .8f, 0, CLOTH}).quad(v(0, -1, 0), v(.6f, .2f, 0), v(0, .7f, 0), v(-.6f, .2f, 0)); return m; }
 }
 
@@ -742,6 +746,13 @@ Mesh make(Id id) {
     case STOVE: return stove();
     case SAIL: return sail();
     case KITE: return kite();
+    case SHIRT: case DENIM: case LINEN: case STOCKINGS: case MUFFLER: return laundry(id);
+    case COCK_: case COLLAR_: return weatherbird(id==COLLAR_);
+    case FRAME_: case COVER_: case POOL_: return casting(id);
+    case BASKET_: case BASKET_FAR: return basket(id==BASKET_);
+    case HALL_: case HALL_B: case HALL_C: return passage(int(id)-int(HALL_));
+    case DRAPE_: return drape();
+    case PARCEL_: case LETTER_: case APPLE_: case CHINA_: case DART_: return sundry(id);
     default: return Mesh();
     }
 }

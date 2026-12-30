@@ -14,7 +14,9 @@
 #include "almanac.h"
 #include "city_people.h"
 #include "quest.h"
+#include "own_things.h" // JOY account
 #include "quest_logic.h"
+#include "regions.h"
 #include <map>
 
 namespace trmod {
@@ -160,7 +162,19 @@ struct Parser {
                 t = trim(t.substr(4));
             }
             const std::vector<std::string> w = words(t);
-            if (w.size() == 2 && w[0] == "has") {
+            if (w.size()==2 && w[0]=="owns") { // JOY account
+                const auto p=w[1].find(':');
+                c.kind=Cond::kOwns;
+                c.arg=w[1].substr(0,p);
+                if(!account::find(c.arg) || (p!=std::string::npos && (!integer(w[1].substr(p+1),&c.count) || c.count<1 || c.count>65535))){
+                    problem("unknown equipment or step '%s'",w[1].c_str());return false;
+                }
+            } else if (w.size()==1 && w[0].compare(0,7,"money>=")==0) {
+                c.kind=Cond::kMoney;
+                if(!integer(w[0].substr(7),&c.count) || c.count<0 || c.count>20000000){
+                    problem("bad price '%s'",w[0].c_str());return false;
+                }
+            } else if (w.size() == 2 && w[0] == "has") {
                 c.kind = Cond::kHas;
                 c.arg = w[1];
                 if (item_object(c.arg) < 0) problem("unknown item '%s'", c.arg.c_str());
@@ -308,12 +322,23 @@ struct Parser {
         }
         if (verb == "journey" && w.size() == 2) {
             a->arg = lower(w[1]);
-            if (a->arg == "greece" || a->arg == "egypt" || a->arg == "island" || a->arg == "cat" || a->arg == "hive" || a->arg == "home") { a->kind = Action::kJourney; return true; }
+            if (const int r = regions::find(a->arg); a->arg == "home" || (r >= 0 && regions::k_regions[r].open && regions::k_regions[r].way == regions::Ship)) { a->kind = Action::kJourney; return true; }
         }
         if (verb == "befriend" && w.size() == 2) {
             a->kind = Action::kBefriend;
             a->arg = lower(w[1]);
             return true;
+        }
+        if ((verb == "record" || verb == "best") && w.size() == 2) {        // (best: only told, nothing new is written)
+            a->kind = Action::kRecord;
+            a->arg = lower(w[1]);
+            const int r = regions::find(a->arg);
+            const bool known = r >= 0 && regions::k_regions[r].open;
+            if (verb == "best") a->arg.insert(0, 1, '=');
+            if (known) return true;
+        }
+        if (verb=="buy" && w.size()==2 && account::find(lower(w[1]))) { // JOY account
+            a->kind=Action::kBuy;a->arg=lower(w[1]);return true;
         }
         if (verb == "pay" && w.size() == 2 && integer(w[1], &a->count) && a->count >= 1 && a->count <= 1000) {
             a->kind = Action::kPay;
@@ -366,7 +391,7 @@ struct Parser {
             return true;
         }
         problem("cannot read the action '%s' (set, clear, give, take, walk, turn, move, anim, wait, fade, outfit, open, "
-                "close, note, play, sound, cue, stop_sound, look, chapter, journey, befriend, pay)", v.c_str());
+                "close, note, play, sound, cue, stop_sound, look, chapter, journey, befriend, pay, record)", v.c_str());
         return false;
     }
 
@@ -480,7 +505,7 @@ struct Parser {
         else if (k == "npc" && w.size() == 1) e.npc = lower(w[0]);
         else if (k == "steps") for (const auto& t : w) {
             const size_t cut = t.find('/');
-            e.steps.push_back(lower(t.substr(0, cut)));
+            e.steps.push_back(cut == t.size() - 1 ? std::string() : lower(t.substr(0, cut)));
             e.other.push_back(cut == std::string::npos ? std::string() : lower(t.substr(cut + 1)));
         }
         else if (k == "secret") { if (!yes(w.empty() ? "" : w[0], &e.secret)) problem("secret: yes or no"); }
@@ -491,14 +516,20 @@ struct Parser {
         if (k == "npc" && w.size() == 1) q.npc = lower(w[0]);
         else if (k == "over" && w.size() == 1) q.over = lower(w[0]);
         else if (k == "when") conds(v, &q.when);
-        else if (k == "waits" && w.size() == 1 && number(w[0], &q.waits) && q.waits >= 2 && q.waits <= 60) return;
-        else if (k == "way" && !w.empty() && w.size() % 2 == 0) {
+        else if (k == "waits" && w.size() == 1 && number(w[0], &q.waits) && (q.waits == 0 || (q.waits >= 2 && q.waits <= 60))) return;
+        else if (k == "pace" && (w.size() == 1 || w.size() == 2) && lower(w[0]) == "hurry") {
+            q.hurry = true;
+            q.hurry_when = w.size() == 2 ? lower(w[1]) : "";
+        } else if (k == "pause" && (w.size() == 2 || (w.size() == 3 && lower(w[2]) == "glass")) &&
+                   number(w[0], &q.pause) && q.pause > 0 && q.pause <= 300 && number(w[1], &q.facing) && std::fabs(q.facing) <= 360) {
+            q.glass = w.size() == 3;
+        } else if (k == "way" && !w.empty() && w.size() % 2 == 0) {
             for (const auto& a : w) {
                 double d;
                 if (!number(a, &d) || std::fabs(d) > 2048) { problem("way: x z x z .. in blocks"); return; }
                 q.way.push_back(d);
             }
-        } else problem("[walk]: npc, when, way = x z x z .., over = <flag>, waits = <metres>; not '%s'", k.c_str());
+        } else problem("[walk]: npc, when, way, over, waits, pace = hurry [flag], pause = seconds facing [glass]; not '%s'", k.c_str());
     }
     void watch(const std::string& k, const std::string& v, const std::vector<std::string>& w) {
         Strain& q = s.watches[idx];
@@ -508,8 +539,13 @@ struct Parser {
         else if (k == "when") conds(v, &q.when);
         else if (k == "seconds" && w.size() == 1 && number(w[0], &q.seconds) && q.seconds > 0 && q.seconds <= 3600) return;
         else if (k == "knocks" && w.size() == 1 && integer(w[0], &q.knocks) && q.knocks > 0 && q.knocks < 100) return;
-        else if (k == "seen_by" && w.size() == 2 && number(w[1], &q.metres) && q.metres > 0 && q.metres <= 60) q.seer = lower(w[0]);
-        else problem("[watch]: title, when, over = <flag>, and seconds, knocks or seen_by = <npc> <metres>; not '%s'", k.c_str());
+        else if (k == "seen_by" && (w.size() == 2 || (w.size() == 3 && lower(w[2]) == "lit")) &&
+                 number(w[1], &q.metres) && q.metres > 0 && q.metres <= 60) {
+            q.seer = lower(w[0]);
+            q.lit = w.size() == 3;
+        } else if ((k == "windows" || k == "shade") && !w.empty()) {
+            for (const auto& z : w) (k == "windows" ? q.windows : q.shade).push_back(lower(z));
+        } else problem("[watch]: title, when, over, seconds, knocks, seen_by = npc metres [lit], windows, shade; not '%s'", k.c_str());
     }
     bool colour(const std::string& w, uint32_t* out) {
         if (w.size() != 6 || w.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) return false;
@@ -534,8 +570,8 @@ struct Parser {
         else if (k == "scale" && w.size() == 1 && number(w[0], &c.scale) && c.scale > 0 && c.scale <= 20) return;
         else if (k == "tint" && w.size() == 1 && colour(w[0], &c.tint)) return;
         else if (k == "when") conds(v, &c.when);
-        else if (k == "light" && w.size() == 2 && number(w[0], &c.light) && number(w[1], &c.power) && c.light > 0 && c.light <= 12 && c.power > 0 && c.power <= 3) return;
-        else problem("[prop]: model, at = x z yaw [height], scale, tint = rrggbb, light = metres power, when; not '%s'", k.c_str());
+        else if (k == "light" && (w.size() == 2 || (w.size() == 3 && number(w[2], &c.lift) && c.lift >= 0 && c.lift <= 4000)) && number(w[0], &c.light) && number(w[1], &c.power) && c.light > 0 && c.light <= 12 && c.power > 0 && c.power <= 3) return;
+        else problem("[prop]: model, at = x z yaw [height], scale, tint = rrggbb, light = metres power [height], when; not '%s'", k.c_str());
     }
     void stage(const std::string& k, const std::vector<std::string>& w) {
         StageSet& t = s.stages[idx];
@@ -1222,12 +1258,14 @@ const ItemName kItems[] = {
     {"pickup1", 0x8D}, {"pickup2", 0x8E}, {"scion", 0x8F},
 };
 
-bool read_file(const std::wstring& path, std::string* out) {
+std::string narrow(const std::wstring& w);
+bool read_file(const std::wstring& path, std::string* out, Script& s) {
     HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0,
                            nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
-    LARGE_INTEGER size;
-    bool ok = GetFileSizeEx(h, &size) && size.QuadPart < (4 << 20);
+    constexpr int limit = 4 << 20; // JOY net
+    LARGE_INTEGER size{};
+    bool ok = GetFileSizeEx(h, &size) && size.QuadPart < limit;
     if (ok) {
         out->resize(static_cast<size_t>(size.QuadPart));
         DWORD got = 0;
@@ -1235,6 +1273,8 @@ bool read_file(const std::wstring& path, std::string* out) {
              (ReadFile(h, &(*out)[0], static_cast<DWORD>(size.QuadPart), &got, nullptr) && got == size.QuadPart);
     }
     CloseHandle(h);
+    if (!ok) s.problems.push_back(narrow(path) + ": cannot read " + std::to_string(size.QuadPart) +
+                                  " bytes (limit " + std::to_string(limit) + " bytes)");
     return ok;
 }
 
@@ -1287,10 +1327,9 @@ int Script::occasion_index(const std::string& id) const {
 
 // The chapters as city_fame.h numbers them.
 int chapter_number(const std::string& name) {
-    static const char* const names[] = {"peru", "greece", "egypt", "atlantis", "cat", "hive", "wall", "venice", "rig", "tibet", "xian",
-                                        "home", "mask", "vegas", "india", "pacific", "london", "nevada", "antarctica", "hallows", "artifact"};
-    for (int i = 0; i < int(sizeof names / sizeof *names); ++i)
-        if (name == names[i]) return i;
+    if (const int r = regions::find(name); r >= 0) return regions::k_regions[r].chapter;
+    static const struct { const char* name; int chapter; } other[] = {{"home", 11}, {"mask", 12}, {"vegas", 13}, {"hallows", 19}, {"artifact", 20}};     // (no regions)
+    for (const auto& o : other) if (name == o.name) return o.chapter;
     return -1;
 }
 bool clock_between(double hour, double from, double to) {
@@ -1302,7 +1341,7 @@ State state_of(const std::string& what) {
     if (w.empty()) return s;
     static const struct { const char* name; State::What what; } one[] = {
         {"night", State::Night}, {"rain", State::Rain}, {"snow", State::Snow}, {"fog", State::Fog}, {"wet", State::Wet}, {"driving", State::Driving},
-        {"still", State::Still}, {"lamps", State::Lamps}, {"swimming", State::Swimming}, {"radio", State::Radio}};
+        {"still", State::Still}, {"lamps", State::Lamps}, {"swimming", State::Swimming}, {"radio", State::Radio}, {"riding", State::Riding}};
     State::What k = State::Unknown;
     for (const auto& o : one) if (w[0] == o.name) k = o.what;
     if (k != State::Unknown && (w.size() == 1 || (w.size() == 2 && (k == State::Driving || k == State::Radio)))) {
@@ -1532,10 +1571,22 @@ void check(Script& s) {
                 if (!l.talk.empty() && s.talk_index(l.talk) < 0) bad(c.file, "%s: scene: no [talk %s]", where, l.talk);
             }
     }
-    for (const Errand& e : s.errands) {
-        if (s.npc_index(e.npc) < 0 || e.steps.size() < 2 || e.title.empty()) bad(e.file, "[errand %s]: needs an npc, a title and two steps or more%s", e.id, "");
-        for (const auto* list : {&e.steps, &e.other}) for (const auto& t : *list) if (!t.empty() && s.talk_index(t) < 0) bad(e.file, "[errand %s]: no [talk %s]", e.id, t);
-    }
+    // JOY lists: the map indexes the primary talk even when an alternative can finish the step.
+    auto refused = [&](const Errand& e) {
+        if (s.npc_index(e.npc) < 0 || e.steps.size() < 2 || e.title.empty()) {
+            bad(e.file, "[errand %s]: refused, needs an npc, a title and two steps or more%s", e.id, "");
+            return true;
+        }
+        for (const auto* list : {&e.steps, &e.other}) for (const auto& t : *list) {
+            if (list == &e.other && t.empty()) continue;
+            if (t.empty() || s.talk_index(t) < 0) {
+                bad(e.file, "[errand %s]: refused, no [talk %s]", e.id, t);
+                return true;
+            }
+        }
+        return false;
+    };
+    s.errands.erase(std::remove_if(s.errands.begin(), s.errands.end(), refused), s.errands.end());
     for (const Walk& q : s.walks) {
         const std::string where = "[walk " + q.id + "]";
         const int k = s.npc_index(q.npc);
@@ -1547,6 +1598,9 @@ void check(Script& s) {
         const std::string where = "[watch " + q.id + "]";
         if (q.when.empty() || q.over.empty() || (!(q.seconds > 0) + !q.knocks + q.seer.empty()) != 2) bad(q.file, "%s: needs when, over and one of seconds, knocks, seen_by%s", where, "");
         if (!q.seer.empty() && s.npc_index(q.seer) < 0) bad(q.file, "%s: no [npc %s]", where, q.seer);
+        if (!q.lit && (!q.windows.empty() || !q.shade.empty())) bad(q.file, "%s: windows and shade need seen_by with lit%s", where, "");
+        for (const auto* zones : {&q.windows, &q.shade}) for (const auto& z : *zones)
+            if (s.zone_index(z) < 0) bad(q.file, "%s: no [zone %s]", where, z);
         known(q.when, q.file, where);
     }
     for (const Wheels& c : s.cars) {
@@ -1586,6 +1640,8 @@ bool holds(const std::vector<Cond>& when, const World& w) {
     for (const Cond& c : when) {
         bool v = false;
         switch (c.kind) {
+            case Cond::kOwns: v=w.owns(c.arg)>=c.count; break; // JOY account
+            case Cond::kMoney: v=w.money()>=c.count*100; break;
             case Cond::kFlag: v = w.flag(c.arg); break;
             case Cond::kHas: {
                 const int o = item_object(c.arg);
@@ -1668,7 +1724,7 @@ void load_dir(const wchar_t* dir, const wchar_t* lang, Script& s) {
     std::sort(names.begin(), names.end());
     for (const std::wstring& n : names) {
         std::string text;
-        if (read_file(std::wstring(dir) + L"\\" + n + L".quest", &text)) parse(text, narrow(n) + ".quest", s, false);
+        if (read_file(std::wstring(dir) + L"\\" + n + L".quest", &text, s)) parse(text, narrow(n) + ".quest", s, false);
         else s.problems.push_back(narrow(n) + ".quest: cannot read it");
     }
     check(s);
@@ -1676,7 +1732,7 @@ void load_dir(const wchar_t* dir, const wchar_t* lang, Script& s) {
     for (const std::wstring& n : names) {
         std::string text;
         const std::wstring f = n + L"." + lang + L".quest";
-        if (read_file(std::wstring(dir) + L"\\" + f, &text)) parse(text, narrow(f), s, true);
+        if (read_file(std::wstring(dir) + L"\\" + f, &text, s)) parse(text, narrow(f), s, true);
     }
 }
 

@@ -51,7 +51,7 @@ again | I know that elbow. || 이젠 팔꿈치만 닿아도 누군지 알겠어�
  | Oof. || 윽.
 hum+ | It's all right, I've another shoulder. || 괜찮아요. 어깨는 하나 더 있어요.
 hum+ | There are brakes on most people. || 보통 사람한테는 브레이크가 있는데요.
-war+ | I'm all right, love. You mind yourself. || 저는 괜찮아요. 그쪽이나 조심하세요.
+war+ | I'm all right, love. You mind yourself. || 저는 괜찮아요. 몸조심하세요.
 wor+ | You'll have somebody over! || 그러다 누구 다쳐요!
 tal- | Careful. || 조심하세요.
 blunt | Oi! || 이보세요!

@@ -7,7 +7,7 @@ tide.title|TIDE TABLES|조석표
 tide.for|for the Port of Kingsmere\n1997|킹스미어항\n1997년
 tide.by|Published by the Harbour Commissioners, as in every year since 1868. Price 85p.|항만위원회 발행. 1868년부터 한 해도 거르지 않았음. 값 85펜스.
 tide.1|Heights are given in metres above Chart Datum, which is a brass bolt in the harbour wall. Please do not unscrew it.|높이는 해도 기준면에서 잰 미터 값이다. 기준면이란 항구 벽에 박힌 놋쇠 나사다. 풀지 말 것.
-tide.2|Times are Greenwich. From 30 March to 26 October add one hour. After that take it off again, and feel no wiser.|시각은 그리니치 표준시다. 3월 30일부터 10월 26일까지는 한 시간을 더한다. 그 뒤에는 도로 뺀다. 그런다고 똑똑해지지는 않는다.
+tide.2|Local time throughout. Summer time is already allowed for.|모든 시각은 서머 타임을 반영한 현지 시각입니다.
 tide.3|A strong south-wester may bring the water early, and a high glass may keep it waiting. The tide has not read this book.|센 남서풍이 불면 물이 일찍 들고, 기압이 높으면 늦게 든다. 바다는 이 책을 읽지 않았다.
 tide.4|Bathers are reminded that low water is not a promise.|물놀이하는 분들께: 썰물은 약속이 아닙니다.
 tide.week|THE SEVEN DAYS FROM|이날부터 이레
@@ -49,7 +49,7 @@ knots.1b|The Author has tied every knot in this book with his own hands, and was
 knots.2h|THE ROUND TURN AND TWO HALF HITCHES|두 번 감아 두 번 매기
 knots.2a|For making fast a boat to a ring, a post, or a brother-in-law. Take two turns about the post, so. Pass the end round the standing part and through, and then again.|배를 고리나 말뚝이나 처남에게 묶을 때 쓴다. 그림처럼 말뚝에 두 번 감는다. 끝을 원줄에 돌려 빼고, 한 번 더 그렇게 한다.
 knots.2b|It may be let go with the strain still on it, which is more than can be said of the brother-in-law.|힘을 받는 채로도 풀 수 있다. 처남은 그렇지 못하다.
-knots.3h|THE REEF KNOT|옭매듭
+knots.3h|THE REEF KNOT|맞매듭
 knots.3a|Right over left, then left over right. It lies flat and looks honest. Right over left twice gives the Granny, which looks much the same until it matters.|오른쪽을 왼쪽 위로, 다음엔 왼쪽을 오른쪽 위로. 납작하고 정직해 보인다. 둘 다 오른쪽을 위로 하면 '할머니 매듭'이 되는데, 일이 터지기 전까지는 똑같아 보인다.
 knots.3b|Never join two ropes with it. The Reef Knot has drowned more sailors than rum, though rum was generally present.|밧줄 두 개를 이 매듭으로 잇지 말 것. 이 매듭이 럼주보다 많은 선원을 빠뜨렸다. 하기야 그 자리에 럼주도 대개 있었다.
 knots.4h|THE HASTE HITCH|헤이스트 매듭

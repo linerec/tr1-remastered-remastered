@@ -72,7 +72,7 @@ def coach(lod=0):
     if f:
         c.side(box(3650, 1180, 4430, 1230), PAINT, 3., side=1)
     c.window(shape((-10, 1240), (1130, 1240), (1080, 2700), (-10, 2730), r=0), 'front', 26, HOLE, **k)
-    c.window(rect(-10, 1720, 980, 2560, 80), 'rear', 24, HOLE, **k)
+    c.window(rect(-90, 1720, 980, 2560, 80), 'rear', 24, HOLE, **k)
     c.front(box(-10, 2790, 640, 3010), HOLE, -2.)
     c.lamp(c.on_front(rect(640, 700, 1040, 880, 30)), CLEAR, 2.)
     c.lamp(c.round(1080, 4700, 700, 880), AMBER)
@@ -98,11 +98,13 @@ def coach(lod=0):
         put(m, LINING, [(-1200, 1080, 3560), (-1200, 520, 3560), (1200, 520, 3560), (1200, 1080, 3560)], .5)
         put(m, LINING, [(-1200, 520, 3560), (-1200, 520, 4860), (1200, 520, 4860), (1200, 520, 3560)], .6)
         bus_seats(m, [-4500+i*800 for i in range(10)], 1190, 1080, PLUSH)
-        for s in (-1, 1):                                               # racks over the seats
+        tubes = dye(248, 244, 228, .25, False, True)
+        for s in (-1, 1):                                               # racks and ceiling strips over the seats
             cube(m, LINING, s*1190 if s < 0 else 860, 2660, -4800, -860 if s < 0 else 1190, 2720, 3400, '')
+            cube(m, tubes, min(s*572, s*668), 3085, -4600, max(s*572, s*668), 3112, 3600, 'u')
         seat(m, -620, 3950, 900, 520, 680)
         prism(m, INSIDE, [(4400, 520), (4360, 1180), (4900, 1180), (4900, 520)], -1150, -100)
-        steering(m, -620, 1280, 4380, 240, 34.)
+        steering(m, -620, 1445, 4320, 240, 46.)
         cube(m, INSIDE, 180, 520, 4500, 1000, 760, 4860, '')
     c.wipers(((200, 1260), (950, 1760)), ((-950, 1260), (-200, 1760)), r=9.)
     big_mirrors(c, 1150, 2350, 4780, 380, 220)
@@ -279,7 +281,7 @@ def bare(kind, R, T, lod, rim):
     n = (16, 8, 6)[lod]
     put(m, IRON, [(-T/2+30, .93*R*math.cos(a), .93*R*math.sin(a)) for a in np.linspace(math.tau, 0, n+1)[:-1]], .6)
     if R > 450 and lod < 2:
-        k = 20 if lod == 0 else 10
+        k = 15 if lod == 0 else 10
         for i in range(k):
             for s in (-1, 1):
                 a, b = math.tau*(i+(s > 0)*.5)/k, math.tau*(i+(s > 0)*.5)/k+.22

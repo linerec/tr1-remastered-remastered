@@ -94,6 +94,7 @@ KINGSMERE COURIER|*SWAN|*SAVED || 킹스미어 쿠리어: 백조 구조되다
 *APPLES|nine sorts|_two opinions || 사과 아홉 가지. 의견은 두 가지.
 *CHESTNUTS|Bring your|own fire. || 밤. 불은 각자 준비하세요.
 *TURKEYS|Order by the 14th.|_They won't mind. || 칠면조 주문은 14일까지. 칠면조는 괜찮답니다.
+*SPROUTS|still here|_for Christmas || 방울양배추. 크리스마스까지 여기 있습니다.
 *DIARIES|half price|_hardly used || 다이어리 반값. 거의 새것.
 *DRAUGHT TAPE|by the yard|_or by the window || 문풍지. 길이로도 팔고 창문 수로도 팝니다.
 *PAINT|for the shed|_You said you would. || 페인트. 헛간 칠하겠다고 하셨잖아요.
@@ -106,7 +107,7 @@ KINGSMERE COURIER|*SWAN|*SAVED || 킹스미어 쿠리어: 백조 구조되다
 *TORCHES|It will be dark|_by tea. || 손전등. 곧 저녁 전에 캄캄해집니다.
 *GLOVES|sold in pairs|_lost singly || 장갑. 살 때는 두 짝, 잃을 때는 한 짝.
 *FAIRY LIGHTS|One is broken.|_We don't know which. || 꼬마전구. 하나가 나갔는데 어느 건지 모릅니다.
-*CAROLS|here at five|_you know them|_you think || 다섯 시, 여기서 캐럴. 다 아시는 곡입니다. 아신다고 생각하실 돌요
+*CAROLS|here at five|_you know them|_you think || 다섯 시, 여기서 캐럴. 다 아시는 곡입니다. 아신다고 생각하실 걸요
 *SALE || 세일
 *SALE|must end || 세일, 곧 끝납니다
 *1/2|PRICE|_or near it || 반값. 대충 반값

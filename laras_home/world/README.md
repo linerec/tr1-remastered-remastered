@@ -1,8 +1,8 @@
-# Westborough residents
+# Residents of Kingsmere and the Home estate
 
-Local schedules, overheard conversations and optional chats for Westborough in Lara's Home.
-The game runs the street clock, movement, conversations and memories on its own. The DLL starts
-no worker and makes no network requests. Residents have a bounded local memory file,
+Local schedules, overheard conversations and optional chats in Lara's Home.
+The game runs the street clock, movement, conversations and memories on its own.
+Local dialogue needs no connection or companion. Residents have a bounded local memory file,
 independent of game saves and the game's INI files.
 
 ## In the game
@@ -135,16 +135,16 @@ The model can decline, ask for clarification or pick an eligible acquaintance.
 Open the typing box near Winston at the mountain track. Try “산길은 왜 막고 계세요?”,
 “옷방 열쇠는 어디 있죠?” or “May I go up the mountain now?” in the matching
 game language. The dressing-room key, preparations for departure and Winston's concern
-have separate topics. The appointment is at the counter of the Rust & Rain Inn
-at the end of the A37. A generated reply for this phase must mention the meeting,
-the inn and the A37. Only this phase permits the road number in model dialogue.
+have separate topics. The appointment is at the Copper Kettle in Kingsmere,
+at the first big crossing after the A37 comes over the ridge. A generated
+reply for this phase must mention the meeting, Kingsmere and the cafe.
 Korean and English are included. With another game
 language the quest loader uses the matching translation if supplied, with
 English as the fallback. Progress comes from the current Home session. Asking a question
 never starts a scene or opens the path. The regular talks and objectives
-still run through the [quest script](../../docs/QUESTS.md#f6-quest-dialogue).
+still run through the [quest script](../../docs/QUESTS.md#quest-dialogue-in-the-players-own-words).
 
-The DLL and the companion use version 7 of the local channel. Update both
+The DLL and the companion use version 8 of the local channel. Update both
 together. The companion receives only the phases that apply now. An explicit
 question sends the selected phase and its required facts to the connected
 provider, along with this resident's profile, trust, observations, social
@@ -473,7 +473,7 @@ A person carrying a tray keeps both hands in the original pose.
 ### Adding another pattern
 
 1. Append a record to `actions.json`. Keep the existing numbers stable. The
-   v2 channel reserves IDs 1–64. Zero means no request.
+   action table reserves IDs 1–64. Zero means no request.
 2. Pick the context, required free hands (0, 1 or 2) and preferred styles.
    Write up to three semicolon-separated beats in `moves`. Each beat is a
    gesture name followed by its duration in ticks at 30 Hz. For `Pair`, add
@@ -490,13 +490,13 @@ A person carrying a tray keeps both hands in the original pose.
 4. Build with `powershell -ExecutionPolicy Bypass -File build.ps1 -Test` and
    run `python -B -I laras_home/world/test_world.py` from the repository root.
    The build generates the cast, hand rules and action includes in `build/`. Deploy the updated
-   companion with the DLL. Earlier companions using the v1 or v2 mapping remain
+   companion with the DLL. Companions using an earlier mapping remain
    disconnected, and the game continues using local actions.
 
 ## Setting and authoring
 
-The mod takes place in 1997 in the fictional town of Westborough in southern England,
-before the first departure. The older Home script's `reminded` phase alone
+The Home campaign begins in 1997 in southern England. Kingsmere is the harbour town
+over the ridge. The older Home script's `reminded` phase alone
 allows Winston's memory of a previous expedition. The town hall clock is always five minutes fast. Local gossip is distinct
 from private household matters. Keep the plot and translations in
 [`home.quest`](../quests/home.quest) and [`home.ko.quest`](../quests/home.ko.quest) authoritative.
@@ -516,7 +516,7 @@ from private household matters. Keep the plot and translations in
   suspends detailed simulation. Returning advances that person's timetable. A new
   level, script reload or companion restart clears the companion's plan cache.
 - `bridge.py` and `src/residents.h` define the same fixed-size Windows shared memory
-  records (version 7). Update the DLL and companion together. Only run trusted local software in your login session. The game never waits
+  records for `Local\TRR.Home.World.v8`. Update the DLL and companion together. Only run trusted local software in your login session. The game never waits
   for a model or lock. A lost heartbeat expires in 2.5 seconds plus polling time.
 - To check the data, event memory, protocol and HTTP adapter, run
   `python -B -I laras_home/world/test_world.py` and repeat with `test_grounding.py`,

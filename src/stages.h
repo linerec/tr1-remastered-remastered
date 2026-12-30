@@ -209,6 +209,10 @@ void lay_by();                                         // the stages leave memor
 void note_entry();                                     // she has come into the live stage on foot: where she starts if she dies in it
 bool entry_known(int level);
 bool finished(int level);                              // she has come past the end of that stage in this life
+bool finished_two(int level);                          // ... a stage of Tomb Raider II
+std::wstring region_done(const char* region, bool ko); // stage_saves.cpp: into the book of the regions, what to say of it
+void record_of_two(int level, uint32_t* ticks, uint32_t* kills, uint32_t* secrets);  // of a stage she finished in this life (1 to 18)
+void record_of(int level, uint32_t* ticks, uint32_t* kills, uint32_t* secrets);      // as the game keeps it
 std::vector<uint8_t> two_block(int level);             // a stage of Tomb Raider II as she left it, empty: not been there
 bool has_two(int level);                               // there is one
 void keep_two(int level, const std::vector<uint8_t>& block);
@@ -223,9 +227,11 @@ void close_views();
 bool build_gate(const Join& j);  // stage_gate.cpp: Home's part of the first join
 void warm_view(int level);       // a stage laid aside, drawn once unseen
 bool view_test(const char* cmd);
-// quest.cpp, "chapter wall": through the tower's door into Tomb Raider II's Great Wall and back ([stages] great_wall=1).
+// quest.cpp, "chapter wall": through the tower's door into Tomb Raider II's Great Wall and back ([stages] great_wall=0: another game, as in the original).
 // False: that is off, or cannot be: the exe changes over to the other game as before.
 bool to_the_wall();
+bool depart(int region, int level, bool testing);      // a row of regions.h; level -1: where she left off, or its first
+bool leaving();                                        // a journey has been asked for and has not begun: its film is still running
 // testctl: `stage ...` (stages.cpp).
 bool test(const char* cmd);
 // Only in a test: out of the running Home, what a choice in the menu does. 0: Lara's Home (its film, Home, the story from its

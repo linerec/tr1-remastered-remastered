@@ -28,7 +28,7 @@ struct Table {
     size_t things = 0;
     std::vector<uint32_t> two;          // rows of THNG
     std::vector<const char*> name;
-    uint32_t first = 0;
+    uint32_t first = 0, lid = NONE, box = NONE;
 } t;
 std::mutex gate;
 TwoShown shown;
@@ -49,6 +49,10 @@ bool table() {
     if (!t.thing || t.name.empty()) return false;
     for (int k = 0; k < t.rows; ++k) if (t.row[k].kind >= t.name.size()) return false;
     t.first = first_prop();
+    for (uint32_t i = 0; i < t.name.size(); ++i) {
+        if (!std::strcmp(t.name[i], "cycle_lid")) t.lid = i;
+        if (!std::strcmp(t.name[i], "cycle_box")) t.box = i;
+    }
     for (uint32_t i = 0; i < t.things; ++i)
         for (int k = 0; k < t.rows; ++k) if (t.thing[i].mesh == t.row[k].kind + t.first) t.two.push_back(i);
     t.file = f;
@@ -84,6 +88,7 @@ bool two_kind(int kind, TwoKind& out) {
     turned(r.seat, out.seat); turned(r.grip, out.grip); turned(r.peg, out.peg); turned(r.foot, out.foot);
     turned(r.at[FORK], out.head); turned(r.at[CRANK], out.crank);
     out.pedals = r.mesh[CRANK] != NONE;
+    out.helmet = !out.pedals && t.lid != NONE;
     if (out.pedals) turned(r.at[PEDAL_RIGHT], out.peg);
     out.rake = r.rake; out.lean = r.lean; out.radius = r.radius; out.mass = r.mass;
     out.axle = (r.at[WHEEL_FRONT][2] - r.at[WHEEL_REAR][2]) * .5f;
@@ -139,19 +144,35 @@ void twos_draw(std::vector<Moving>& out, float f) {
     const Row* r = nullptr;
     for (int k = 0; k < t.rows; ++k) if (t.row[k].kind == c.mesh) r = t.row + k;
     if (!r) return;
+    two_draw(out, d, int(r - t.row), c.tint, c.seed, f);
+}
+
+void two_draw(std::vector<Moving>& out, const TwoShown& d, int kind, uint32_t tint, uint32_t seed, float f) {
+    if (!table() || kind < 0 || kind >= t.rows) return;
+    const Row* r = t.row + kind;
     const float yaw = d.yaw0 + std::remainder(d.yaw - d.yaw0, 2 * kPi) * f, pitch = mix(d.pitch0, d.pitch, f);
     const Q body = stance(yaw, pitch, mix(d.roll0, d.roll, f));
     const P at = {mix(d.p0[0], d.p[0], f) - kX0, kY0 - mix(d.p0[1], d.p[1], f), mix(d.p0[2], d.p[2], f) - kZ0};
-    const auto add = [&](int piece, P p, const Q& q) {
-        if (r->mesh[piece] == NONE) return;
+    const auto model = [&](uint32_t mesh, P p, const Q& q) {
+        if (mesh == NONE) return;
         Moving m = {};
-        m.p[0] = at.x + p.x; m.p[1] = at.y + p.y; m.p[2] = at.z + p.z;
+        m.p[0] = at.x + p.x * d.scale; m.p[1] = at.y + p.y * d.scale; m.p[2] = at.z + p.z * d.scale;
         m.q[0] = q.x; m.q[1] = q.y; m.q[2] = q.z; m.q[3] = q.w;
-        m.mesh = r->mesh[piece];
-        m.tint = c.tint; m.seed = c.seed; m.flags = d.flags;
-        m.scale = 1.f;
+        m.mesh = mesh;
+        m.tint = tint; m.seed = seed; m.flags = d.flags;
+        m.scale = d.scale;
         out.push_back(m);
     };
+    const auto add = [&](int piece, P p, const Q& q) { model(r->mesh[piece], p, q); };
+    if (d.helmet) {
+        const float down = mix(d.foot0, d.foot, f);
+        const float angle = mix(d.glance0, d.glance, f)*1.17f;
+        const bool big = r->mass > 150;
+        P centre{.062f*down, (big ? 1.60f : 1.56f)-.061f*down, big ? .198f+.043f*down : .252f-.020f*down};
+        centre.x *= 434; centre.y *= 434; centre.z *= 434;
+        model(t.lid, turn(body, centre), mul(body, about(0,1,0,angle)));
+    }
+    if (d.courier) model(t.box, {0, 0, 0}, body);
     // The bars, and the front wheel in them, turn about the steering head.
     const P head = place(r->at[FORK]), axle = less(place(r->at[WHEEL_FRONT]), head);
     const Q bars = about(0, std::cos(r->rake), std::sin(r->rake), mix(d.steer0, d.steer, f)), fork = mul(body, bars);
@@ -162,10 +183,13 @@ void twos_draw(std::vector<Moving>& out, float f) {
     add(WHEEL_REAR, turn(body, place(r->at[WHEEL_REAR])), mul(body, about(1, 0, 0, -mix(d.rear0, d.rear, f))));
     // The stand folds back and up against the frame.
     const float down = std::atan2(r->foot[2] - r->at[STAND][2], r->at[STAND][1] - r->foot[1]);
-    add(STAND, turn(body, place(r->at[STAND])), mul(body, about(1, 0, 0, -(1.48f + down) * (1 - mix(d.stand0, d.stand, f)))));
+    const float folded = 1 - mix(d.stand0, d.stand, f);
+    const float inward = r->mesh[CRANK] != NONE ? -.43f : 0.f;
+    add(STAND, turn(body, place(r->at[STAND])), mul(body, mul(about(0, 1, 0, inward * folded),
+                                                              about(1, 0, 0, -(1.48f + down) * folded))));
     if (r->mesh[CRANK] != NONE) {
         const P bb = place(r->at[CRANK]);
-        const Q round = about(1, 0, 0, -mix(d.crank0, d.crank, f));
+        const Q round = about(1, 0, 0, -(d.crank0 + std::remainder(d.crank - d.crank0, 2 * kPi) * f));
         add(CRANK, turn(body, bb), mul(body, round));
         for (const int k : {PEDAL_LEFT, PEDAL_RIGHT}) {         // they stay level
             const P arm = turn(round, less(place(r->at[k]), bb));

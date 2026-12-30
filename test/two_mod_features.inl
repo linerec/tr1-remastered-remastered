@@ -337,10 +337,10 @@ static void wheel(const Place& p) {
         have += h;
         if (h) kinds += " " + std::to_string(kind) + ":" + std::to_string(count);
     }
-    // (kinds: 0 pistols 1 shotgun 2 magnums 3 uzis 4 5 medipacks 6 flashlight 7 harpoon 8 M16 9 grenades 10 flares)
+    // (kinds: 0 pistols 1 shotgun 2 magnums 3 uzis 4 5 medipacks 6 flashlight 7 lamp 8 hook 9 things 10 harpoon 11 M16 12 grenades 13 flares)
     // Of each gun that exists in this level (the last stage has only the shotgun) there is one now, and it is shown.
     const struct { int kind, object; } one_[] = {{0, now::O_PISTOLS}, {1, now::O_SHOTGUN}, {2, now::O_MAGNUMS}, {3, now::O_UZIS}},
-        two2[] = {{0, 0x9D}, {1, 0x9E}, {2, 0x9F}, {3, 0xA0}, {7, 0xA1}, {8, 0xA2}, {9, 0xA3}};                  // (as things in her bag)
+        two2[] = {{0, 0x9D}, {1, 0x9E}, {2, 0x9F}, {3, 0xA0}, {11, 0xA1}, {12, 0xA2}, {13, 0xA3}};                  // (as things in her bag)
     const auto* const guns = eng::two() ? two2 : one_;
     int there = 0, shown = 0;
     for (int i = 0; i < (eng::two() ? 7 : 4); ++i) {
@@ -362,10 +362,10 @@ static void wheel(const Place& p) {
     check(wheel_is_open() == false && t1 == t0 && frac == 256 && *reinterpret_cast<int32_t*>(g_base + now::RVA_LEVEL_TIMER) > t1, "while it is open the game stands still (%d ticks), afterwards it goes on", t1 - t0);
 
     struct Try { int kind, gun; const char* name; };
-    const Try one[] = {{3, 3, "uzis"}, {1, 4, "shotgun"}}, two_[] = {{3, 3, "uzis"}, {1, 4, "shotgun"}, {8, ::tr2::GUN_M16, "M16"}, {9, ::tr2::GUN_GRENADE, "grenade launcher"}, {7, ::tr2::GUN_HARPOON, "harpoon gun"}};
+    const Try one[] = {{3, 3, "uzis"}, {1, 4, "shotgun"}}, two_[] = {{3, 3, "uzis"}, {1, 4, "shotgun"}, {12, ::tr2::GUN_M16, "M16"}, {13, ::tr2::GUN_GRENADE, "grenade launcher"}, {11, ::tr2::GUN_HARPOON, "harpoon gun"}};
     const Try* t = eng::two() ? two_ : one;
     for (int i = 0; i < (eng::two() ? 5 : 2); ++i) {
-        static const int option[] = {0x9D, 0x9E, 0x9F, 0xA0, 0, 0, 0, 0xA1, 0xA2, 0xA3};
+        static const int option[] = {0x9D, 0x9E, 0x9F, 0xA0, 0, 0, 0, 0, 0, 0, 0xA1, 0xA2, 0xA3};
         if (eng::two() && !carried(option[t[i].kind])) { say("    (the %s does not exist in this level)\n", t[i].name); continue; }
         const bool on_it = pick(slot_of[t[i].kind]);
         until(0, 160, [&] { return gun() == t[i].gun && status() == 4; });
@@ -375,7 +375,7 @@ static void wheel(const Place& p) {
     if (eng::two()) {
         if (status()) { hold(DRAW, 1); until(0, 100, [] { return status() == 0; }); }
         const int flares = carried(::tr2::O_FLARE_OPTION);
-        const bool on_it = pick(slot_of[10]);
+        const bool on_it = pick(slot_of[14]);
         until(0, 160, [&] { return gun() == ::tr2::GUN_FLARE && status() == 0; });
         check(on_it && gun() == ::tr2::GUN_FLARE && carried(::tr2::O_FLARE_OPTION) == flares - 1, "a flare lit from the wheel: gun %d, %d of %d left; that is no aim mode: %d", gun(), carried(::tr2::O_FLARE_OPTION), flares, aim_mode_now());
         if (carried(::tr2::O_PISTOL_OPTION)) {

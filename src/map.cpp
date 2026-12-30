@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "common.h"
+#include "account.h" // JOY account
 #include "engine.h"
 #include "kept_file.h"
 #include "hud.h"
@@ -216,6 +217,7 @@ Pose pose_of(const uint8_t* lara) {
     p.x = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_X);
     p.y = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_Y);
     p.z = *reinterpret_cast<const int32_t*>(lara + tr1::ITEM_POS_Z);
+    if (map_apparent) { int32_t x = int32_t(p.x), z = int32_t(p.z); if (map_apparent(x, z)) { p.x = x; p.z = z; } }
     p.yaw = static_cast<uint16_t>(*reinterpret_cast<const int16_t*>(lara + tr1::ITEM_ROT_Y));
     p.room = *reinterpret_cast<const int16_t*>(lara + tr1::ITEM_ROOM);
     const int32_t* cam = reinterpret_cast<const int32_t*>(g_base + tr1::RVA_CAMERA_POS_X);
@@ -884,6 +886,8 @@ void paint_big(Layer& L, const Pose& pose, double cx, double cz, double ppu,
     if (name) wcscpy_s(title, name);
     else swprintf_s(title, L"Level %d", number);
     if (!left) text(L, title, L.f_big, m, m + L.h * 17 / 1000, 0, RGB(242, 230, 200));
+    wchar_t balance[32];account::format(balance,account::money()); // JOY account
+    text(L,balance,L.f_small,L.w-m-L.h/7,m+L.h*17/1000,1,RGB(242,210,145));
     // Compass in the top right corner.
     const double cs = std::max(14.0, L.h * 0.022);
     const double ccx = L.w - m - cs, ccy = m + cs * 1.9;
@@ -1127,6 +1131,7 @@ void tick_big(ULONGLONG now) {
         mix(sheet::dark());
     }
     mix(guide::focus+1);
+    mix(uint64_t(account::money())); // JOY account
     mix(static_cast<uint64_t>(std::llround(g_cx * 4.0)));
     mix(static_cast<uint64_t>(std::llround(g_cz * 4.0)));
     mix(static_cast<uint64_t>(std::llround(g_ppu * 1e7)));
@@ -1739,6 +1744,18 @@ bool minimap_init() {
 
 }  // namespace
 
+bool map_talk_mark(float x,float z) {
+    std::unique_lock<std::mutex> guard(sheet::store().gate,std::try_to_lock);
+    if(!guard) return false;
+    sheet::live.way.aim(x/1024.,z/1024.,2560,true);
+    return true;
+}
+bool map_talk_target(float& x,float& z) {
+    std::unique_lock<std::mutex> guard(sheet::store().gate,std::try_to_lock);
+    if (!guard || !sheet::live.way.set) return false;
+    x=float(sheet::live.way.tx*1024); z=float(sheet::live.way.tz*1024);
+    return true;
+}
 bool map_is_open() { return g_open; }
 
 int map_sheet() { return sheet::g_light; }

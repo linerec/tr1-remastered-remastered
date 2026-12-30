@@ -1,5 +1,5 @@
 # What the rooms say to Lara. key | English | Korean. {t} is a time or a sum.
-old_dock|The Old Dock|디 올드 독
+old_dock|The Old Dock|올드 독
 shut|Shut. Opens at {t}.|닫혀 있다. {t}에 연다.
 shut_day|Shut today.|오늘은 쉬는 날이다.
 last|Last orders at the bar, please!|마지막 주문 받습니다!

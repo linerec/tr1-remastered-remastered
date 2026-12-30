@@ -888,3 +888,5 @@ int wmain(int argc, wchar_t** argv) {
     printf("%s  %d checks, %d failed\n", errors ? "RESULT FAIL" : "ALL PASS", checks, errors);
     return errors != 0;
 }
+
+#include "stubs_section.h"

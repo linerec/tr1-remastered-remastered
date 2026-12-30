@@ -2,9 +2,14 @@
 //   cityview FOLDER WIDTH HEIGHT VIEWS.txt OUT_DIR
 // VIEWS: name  u v height(m)  yaw pitch  hour  [fov]   one a line; u v in blocks from the city's corner, yaw 0 looks north.
 // "path name u0 v0 u1 v1 height frames" flies a line and prints the times instead of keeping pictures.
+// "go METRES BEARING TURN SECONDS [SMALLER]": the glides after it go that fast that way, the look turning so many degrees a second; the film a so many times smaller picture.
 // "film" before a view keeps ten seconds of it (ffmpeg), "glide" the same going forward half a metre a second; "side" and "film side" look at the first of the crowd from its
 // right, the numbers after the name being metres away, metres up, turn against its own, pitch, hour, fov. "on": the
 // height counts from the ground there. "game" on a line of its own turns the axes over as the game has them, and back.
+// WITH_STREET (year_gl.cpp, street_life.cpp): "street 0|1", "startle U V RUN", "shot". Trial 1024 skips street life.
+// "seconds T" pins a still at T (-1 resumes), "settle N" chooses its warm-up pictures.
+// "holds 1" colours climbing grips by kind on stills. "holds 0" switches them off.
+// "holdtime N" measures N pairs of groups of frames with and without the climbing furniture in the same shot.
 // "time N": the views after it are drawn N times more and every pass's share of the card is printed (card_clock.h); "tier N": 0 low .. 3 ultra; "shapes": is city::shape() right;
 // "trials A B ..": every view in each of these ways (card::trial), timed turn and turn about; the first as NAME, the others as NAME_B.
 // "day N [WIND]": the day of the year from there on, how hard it blows. crowd.h: people. Built with /DWITH_MARKET and
@@ -20,12 +25,28 @@
 #include "../src/city_gl.h"
 #include "../src/card_clock.h"
 #include "crowd.h"
+#ifdef WITH_STREET
+#include "../src/street_life.h"
+#include "../src/year_air.h"
+#endif
+#ifdef CITY_PLAY_VIEW
+#include "../src/city_play_view.inl"
+#endif
 #include "../src/city_moves.h"
 #ifdef WITH_MARKET
 #include "../src/city_market.h"
 #endif
 #ifdef WITH_ROOMS
 #include "../src/city_rooms_gl.h"
+#include "../src/city_deep_picture.h"
+#include "../src/city_deep.h"
+#ifdef WITH_TUBE
+#include "../src/city_tube.h"
+#endif
+#include "../src/city_deep_folk.h"
+#ifdef WITH_WILD
+#include "../src/city_wild_detail.h"
+#endif
 #endif
 namespace trmod { namespace city { bool bus_aboard() { return false; } } }      // nobody rides here (city_bus.cpp)
 namespace trmod { namespace citizens { class Citizens; }                        // nor has the town a book (city_life.cpp)
@@ -36,6 +57,7 @@ namespace city { const citizens::Citizens* life_book() { return nullptr; } unsig
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -57,10 +79,55 @@ static void* load(const char* n) {
 }
 template<class F> static F get(const char* n) { return reinterpret_cast<F>(load(n)); }
 
+// Draw on the readback only. Test against the picture's depth so another street won't show through.
+static void grips(const city::View& v, std::vector<unsigned char>& px, const std::vector<float>& depth) {
+    struct Hold { float a[3], b[3], n[2]; uint16_t kind, flags; float room; uint32_t owner, pad; };
+    static_assert(sizeof(Hold) == 48, "holds.py");
+    size_t size = 0;
+    const auto* h = static_cast<const Hold*>(city::section("HOLD", size));
+    if (!h || size % sizeof(Hold)) return;
+    const unsigned colours[] = {0x50eaff, 0xff784d, 0xffcc52, 0xf788fe, 0xa980ff, 0xff527b, 0x6cff95, 0xffefe0};
+    const int w = v.width, height = v.height;
+    const auto* r = v.rows;
+    for (size_t i = 0; i < size / sizeof(Hold); ++i) {
+        const Hold& a = h[i];
+        const float dx = a.a[0] - r[3], dz = a.a[2] - r[11];
+        if (a.kind >= 8 || dx * dx + dz * dz > 32000.f * 32000 || a.n[0] * dx + a.n[1] * dz > 50) continue;
+        const unsigned c = colours[a.kind];
+        const int radius = (a.flags & 32) ? 3 : (a.kind ? 2 : 1);
+        const auto point = [&](const float* p, int j) {
+            return (p[0] - r[3]) * r[j] - (p[1] + r[7]) * r[j + 1] + (p[2] - r[11]) * r[j + 2];
+        };
+        float z0 = -point(a.a, 8), z1 = -point(a.b, 8);
+        if (std::min(z0, z1) < 64) continue;
+        const auto project = [&](const float* p, int j, float d) {
+            return .5f * float(j ? height : w) * (1 + point(p, j) * v.proj[j ? 5 : 0] / d);
+        };
+        const float x = project(a.a, 0, z0), y = project(a.a, 4, z0);
+        const float u = project(a.b, 0, z1) - x, t = project(a.b, 4, z1) - y;
+        int steps = 1 + int(std::min(16000.f, std::max(fabsf(u), fabsf(t))));
+        for (int k = 0; k <= steps; ++k) {
+            const float f = float(k) / float(steps), z = 1 / ((1 - f) / z0 + f / z1);
+            const int X = int(x + f * u), Y = int(y + f * t);
+            if (X < 0 || X >= w || Y < 0 || Y >= height) continue;
+            if (.5f * (1 - v.proj[10] + v.proj[14] / std::max(32.f, z - 135)) > depth[Y * w + X]) continue;
+            for (int b = -radius; b <= radius; ++b) for (int j = -radius; j <= radius; ++j) {
+                if (X+j < 0 || X+j >= w || Y+b < 0 || Y+b >= height || j*j+b*b > radius*radius) continue;
+                auto* p = px.data() + 4 * ((Y+b)*w+X+j);
+                for (int l = 0; l < 3; ++l) p[l] = static_cast<unsigned char>(c >> (l*8));
+            }
+        }
+    }
+}
+
+#ifdef WITH_ROOMS
+#include "deep_stage.inl"
+#endif
 static int today = 200;
 static float blows = .2f, trades = -1;
 static int timed = 0, tier = 3;
 static std::vector<int> modes = {0};
+static struct { bool on; double speed, way, turn, seconds; int less; } going = {false, .225, 0, 0, 10, 1};
 static card::Clock passes[8], *clock_ = passes;
 static bool upside = false;      // as the game has it: the view's second axis points down, the projection turns it back
 static void look(city::View& v, double u, double w, double metres, float yaw, float pitch, float hour, float fov, int W, int H) {
@@ -226,13 +293,30 @@ int wmain(int argc, wchar_t** a) {
     finish();
     printf("people in %.0f ms\n", since());
     city::place(0, 0, 0);
+#ifdef WITH_STREET
+    if (!yeargl::open(load, why)) { printf("no year: %s\n", why.c_str()); return 1; }
+    highstreet::open();
+    city::also_cast(yeargl::cast);
+    bool alive = true;
+    highstreet::Visitor visitor;
+    double spent = 0;
+    int samples = 0;
+    size_t pieces = 0;
+#endif
 #ifdef WITH_ROOMS
     if (!roomgl::open(a[1], load, why)) printf("no rooms: %s\n", why.c_str());
     finish();
     printf("rooms in %.0f ms\n", since());
     size_t rooms_n = 0;
     const auto* rooms_ = roomgl::file() ? roomgl::file()->get<rooms::Plan>("PLAN", rooms_n) : nullptr;
+    static DeepStage stage;
+    bool wild_below = false;                                // a room of the closed line is looked at
+    (void)wild_below;
+    stage.open(rooms_, rooms_n);
     roomgl::set(std::vector<roomgl::State>(rooms_n), {}, {});
+#ifdef WITH_WILD
+    if (roomgl::file()) city::wild::open(*roomgl::file(),roomgl::house);
+#endif
 #endif
     bindf(0x8D40, fb); view(0, 0, W, H);
 
@@ -240,13 +324,24 @@ int wmain(int argc, wchar_t** a) {
     if (_wfopen_s(&in, a[4], L"r") || !in) { puts("no views"); return 1; }
     char line[400];
     std::vector<unsigned char> px(size_t(W) * H * 4);
-    double seconds = 40;
+    std::vector<float> depth;
+    int holds = 0, holdtime = 0;
+    float graded = 0;
+    double seconds = 40, exact = -1;
+    int settle = 160;
+#ifdef CITY_PLAY_VIEW
+    playview::open(load,why);
+#endif
     while (fgets(line, sizeof line, in)) {
         std::istringstream s(line);
         std::string name;
         if (!(s >> name) || name[0] == '#' || crowd::command(name, s)) continue;
+#ifdef CITY_PLAY_VIEW
+        if (playview::command(name,s)) continue;
+#endif
         if (name == "game") { upside = !upside; continue; }
         if (name == "clock") { s >> trades; continue; }
+        if (name == "graded") { s >> graded; continue; }            // as the game with its finish at that strength
         if (name == "day") { s >> today >> blows; continue; }
         if (name == "car") {                        // car NAME U V YAW FLAGS [TINT]: one that moves stands there from now on; car off: none
             std::string kind;
@@ -264,6 +359,15 @@ int wmain(int argc, wchar_t** a) {
             cars.push_back(m);
             continue;
         }
+        if (name == "seconds") { s >> exact; continue; }       // exact picture time, including the warm-up
+        if (name == "settle") { s >> settle; settle = std::clamp(settle, 2, 240); continue; }
+#ifdef WITH_STREET
+        if (name == "street") { s >> alive; continue; }
+        if (name == "startle") { s >> visitor.feet.x >> visitor.feet.z >> visitor.brisk; visitor.feet = visitor.feet * 1024; continue; }
+        if (name == "shot") { highstreet::shot(); continue; }
+#endif
+        if (name == "holdtime") { s >> holdtime; continue; }
+        if (name == "holds") { s >> holds; continue; }
         if (name == "time") { s >> timed; continue; }
         if (name == "shapes") {                     // city::shape() against the file itself, for every prop
             city::File f;
@@ -284,6 +388,7 @@ int wmain(int argc, wchar_t** a) {
             printf("shapes: %u right, %u wrong, %u empty\n", good, bad, none);
             continue;
         }
+        if (name == "go") { s >> going.speed >> going.way >> going.turn >> going.seconds; if (!(s >> going.less)) going.less = 1; going.on = true; continue; }
         if (name == "tier") { s >> tier; continue; }
         if (name == "trials") { modes.clear(); for (int k; s >> k && modes.size() < 8;) modes.push_back(k); continue; }
         if (name == "ram") { s >> ram.row >> ram.v[0] >> ram.v[1] >> ram.wait; ram.at = seconds; ram.on = true; continue; }
@@ -323,10 +428,12 @@ int wmain(int argc, wchar_t** a) {
         if (film || glide) s >> name;
         const bool side = name == "side", on = name == "on";
         if (side || on) s >> name;
+        const float more = on ? 1.f : 0.f;
         city::View v;
         auto frame = [&]() {
             clearc(v.mist[0], v.mist[1], v.mist[2], 1); clear(0x4100);
             v.give = card::trial >> 4 & 7;
+            v.graded = graded;
             v.seconds = seconds; seconds += film || glide ? 1 / 30. : 1 / 60.;
             static std::vector<city::Moving> loose;
             if (hers) {
@@ -351,8 +458,40 @@ int wmain(int argc, wchar_t** a) {
             if (ram.on) shove(ram, v.seconds);
             { city::View by = v; if (trades >= 0) by.hour = trades; market::draw(by, loose); }
             market::join(crowd::others);
+#ifdef WITH_ROOMS
+            roomgl::sets(stage.on || wild_below, true, city::kPerPicture);
+            if (stage.on) {
+                static bool half = false;
+                half = !half;
+                if (!stage.pinned && (film || glide || half)) stage.step();
+                if (stage.pinned) v.seconds+=stage.epoch; // separate foot and pose history for independent stills
+                stage.draw(rooms_n, v.night);
+                crowd::others.insert(crowd::others.end(), stage.folk.people.begin(), stage.folk.people.end());
+            }
 #endif
+#ifdef CITY_PLAY_VIEW
+            playview::before(v,loose,crowd::others);
+#endif
+#endif
+#ifdef WITH_STREET
+            crowd::advance(v, false);
+            const auto air = year::air(v.day, v.hour);
+            std::copy_n(air.from, 2, v.from);
+            const bool street_on = alive && !(card::trial & 1024);
+            if (street_on) {
+                LARGE_INTEGER c0, c1;
+                QueryPerformanceCounter(&c0);
+                highstreet::draw(v, visitor, air.warm, nullptr, crowd::me.out, loose);
+                highstreet::join(crowd::me.out);
+                QueryPerformanceCounter(&c1);
+                spent += (c1.QuadPart - c0.QuadPart) * 1000. / f0.QuadPart;
+                ++samples;
+                pieces = highstreet::items().size();
+            }
+            city::people(crowd::me.out.data(), unsigned(crowd::me.out.size()), float(1 - (crowd::me.at - v.seconds) * 30));
+#else
             crowd::advance(v);
+#endif
             city::moves_draw(loose, {v.seconds, v.hour, 0, v.rows[3], v.rows[11]});
             city::move(loose.data(), unsigned(loose.size()));
             static int pictures = 0;
@@ -362,6 +501,15 @@ int wmain(int argc, wchar_t** a) {
 #ifdef WITH_ROOMS
             card::part(card::Glass);
             roomgl::glass(v);
+#ifdef CITY_PLAY_VIEW
+            playview::after(v);
+#endif
+            card::part(card::None);
+#endif
+#ifdef WITH_STREET
+            card::part(card::Year);
+            if (street_on) yeargl::draw(v, highstreet::items(), {});
+            else yeargl::draw(v, {}, {});
             card::part(card::None);
 #endif
             clock_->turn();
@@ -391,6 +539,7 @@ int wmain(int argc, wchar_t** a) {
         }
 #ifdef WITH_ROOMS
         const rooms::House* home = nullptr;
+        stage.on = false;
         if (name == "in") {
             std::string which;
             s >> name >> which;
@@ -405,12 +554,72 @@ int wmain(int argc, wchar_t** a) {
         city::ship(mode != "away", mode != "dark");
 #ifdef WITH_ROOMS
         if (home) {
+            const int part = stage.room_of(home);
+            if (part >= 0) stage.start(part, float(u), float(w2), float(m), hour, mode.empty() ? "c24" : mode); else stage.on = false;
+#ifdef WITH_WILD
+            wild_below = false;
+            for (int j=0; j<int(rooms_n); ++j) if (roomgl::house(j)==home) {
+#ifdef WITH_TUBE
+                const int tube=city::deep::tube_number(home->name);
+#else
+                const int tube=0;
+#endif
+                if (part>=0 || (strncmp(home->name,"kc_",3) && !tube)) continue;
+                wild_below = rooms_[j].deep!=0;
+                roomgl::sets(wild_below,true,city::kPerPicture);
+                std::vector<roomgl::Extra> extras;
+                std::vector<roomgl::Screen> screens;
+                city::wild::P feet{home->o[0],home->o[1],home->o[2]};
+                if (mode=="wade") {
+                    feet.x+=float((home->along[0]*u+home->along[1]*(m-2))*434);
+                    feet.z+=float((home->along[1]*u-home->along[0]*(m-2))*434);
+                }
+                int ticks = 14;
+                if (mode=="half" || mode=="high" || mode=="drain") {
+                    float t = mode=="high" ? 1.f : mode=="half" ? .5f : 0.f;
+                    city::wild::set("kc_water",t);
+                    city::wild::set("kc_float",t);
+                    ticks = 362;
+                }
+                if (mode=="turn" || mode=="home") {
+                    city::wild::set("kc_table",mode=="turn" ? 1.f : 0.f);
+                    ticks = 182;
+                }
+                for (int i=0;i<ticks;++i) city::wild::step(j,feet,false);
+                city::wild::dress(extras,screens);
+                std::vector<roomgl::State> state(rooms_n);
+#ifdef WITH_TUBE
+                if (tube) {
+                    using namespace city::deep;
+                    Travel travel;
+                    travel.hour=hour; travel.rate=0;
+                    const int l=2*(tube-1);
+                    travel.clock=9600+offset(l)+kGo+stops[tube-1].seconds*.5+(mode=="pass" ? -3.31 : -17);
+                    travel.step(0);
+                    if (mode=="empty") travel.midnight=18;
+                    tube_mood(travel,tube,state[j].lamps,state[j].day);
+                    std::vector<Put> pieces;
+                    dress_tube(travel,tube,{},pieces);
+                    for (const auto& a_:pieces) {
+                        roomgl::Extra e{};
+                        e.room=j; e.model=stage.model(a_.name);
+                        e.p[0]=a_.p.x; e.p[1]=a_.p.y; e.p[2]=a_.p.z;
+                        const float cy=cosf(a_.yaw*.5f),sy=sinf(a_.yaw*.5f),cz=cosf(a_.tilt*.5f),sz=sinf(a_.tilt*.5f);
+                        e.q[0]=sy*sz; e.q[1]=sy*cz; e.q[2]=cy*sz; e.q[3]=cy*cz; e.scale=a_.scale;
+                        extras.push_back(e);
+                    }
+                }
+#endif
+                roomgl::set(state,extras,screens);
+            }
+#endif
             const double x = u, y = w2, z = m;
             u = (home->o[0] + (home->along[0] * x + home->along[1] * z) * 434.) / 1024; m = home->o[1] / 434. + y; w2 = (home->o[2] + (home->along[1] * x - home->along[0] * z) * 434.) / 1024;
             const float t = yaw * .01745329f, dx = sinf(t), dz = cosf(t);
             yaw = atan2f(home->along[0] * dx + home->along[1] * dz, home->along[1] * dx - home->along[0] * dz) * 57.29578f;
         }
 #endif
+        const double man = m;
         if (on) m += city::height(float(u * 1024), float(w2 * 1024)) / 434;
         const auto aim = [&]() {
             if (!side || crowd::me.men.empty()) { look(v, u, w2, m, yaw, pitch, hour, fov, W, H); if (hers) v.rows[7] += 2560; return; }
@@ -422,26 +631,38 @@ int wmain(int argc, wchar_t** a) {
         aim();
         card::trial = modes[0];
         clock_ = passes;
-        for (int i = 0; i < 7; ++i) { frame(); finish(); aim(); }
+        for (int i = 0; i < settle; ++i) { if (exact >= 0) seconds = exact; frame(); if (i % 8 == 7) finish(); aim(); }     // the bounced light comes to rest
         for (; ram.wait > 0; ram.wait -= 1 / 60.) { frame(); finish(); }
         if (film || glide) {
             char cmd[900];
-            sprintf_s(cmd, "ffmpeg -loglevel error -y -f rawvideo -pix_fmt bgra -s %dx%d -r 30 -i - -vf vflip -c:v libx264 -crf 17 -pix_fmt yuv420p \"%ls\\%s.mp4\"", W, H, a[5], name.c_str());
+            sprintf_s(cmd, "ffmpeg -loglevel error -y -f rawvideo -pix_fmt bgra -s %dx%d -r 30 -i - -vf vflip,scale=%d:-2:flags=area -c:v libx264 -crf 17 -pix_fmt yuv420p \"%ls\\%s.mp4\"", W, H, W / going.less, a[5], name.c_str());
             FILE* pipe = _popen(cmd, "wb");
-            for (int i = 0; pipe && i < 300; ++i) {
+            for (int i = 0; pipe && i < int(going.seconds * 30); ++i) {
                 aim();
                 frame();
                 finish();
                 read(0, 0, W, H, 0x80E1, 0x1401, px.data());
                 fwrite(px.data(), 1, px.size(), pipe);
-                if (glide) { u += sinf(yaw * .01745329f) * .0075; w2 += cosf(yaw * .01745329f) * .0075; }     // half a metre a second
+                if (glide && going.on) {
+                    const double t = going.way * .01745329, soft = (std::min)(1., (std::min)(i / 45., (going.seconds * 30 - i) / 45.));
+                    u += sin(t) * going.speed * soft * 434 / 30 / 1024; w2 += cos(t) * going.speed * soft * 434 / 30 / 1024; yaw += float(going.turn * soft / 30);
+                    if (more > 0) m += (man + city::height(float(u * 1024), float(w2 * 1024)) / 434 - m) * .15;
+                } else if (glide) { u += sinf(yaw * .01745329f) * .0075; w2 += cosf(yaw * .01745329f) * .0075; }     // half a metre a second
             }
             if (pipe) _pclose(pipe);
             printf("%-14s filmed\n", name.c_str());
             continue;
         }
+#ifdef CITY_PLAY_VIEW
+        playview::measured();
+#endif
         const auto st = city::count();
         read(0, 0, W, H, 0x80E1, 0x1401, px.data());
+        if (holds && !hers) {
+            depth.resize(size_t(W) * H);
+            read(0, 0, W, H, 0x1902, 0x1406, depth.data());
+            grips(v, px, depth);
+        }
         wchar_t path[500];
         swprintf_s(path, L"%ls\\%hs.bmp", a[5], name.c_str());
         FILE* o = nullptr;
@@ -463,15 +684,66 @@ int wmain(int argc, wchar_t** a) {
         }
         printf("%-14s card %.2f ms  %u things, %.2f M triangles, %u chunks%s\n", name.c_str(), st.gpu_ms, st.instances, st.triangles / 1e6, st.chunks,
                err() ? "  GL ERROR" : "");
+        if (holdtime > 0 && city::file()) {
+            const auto* file = city::file();
+            size_t nt = 0, bytes = 0;
+            const auto* things = file->get<city::Thing>("THNG", nt);
+            const auto* names = file->get<char>("PNAM", bytes);
+            std::vector<bool> grip(file->first_chunk);
+            size_t at = 0;
+            for (unsigned k = file->first_prop; k < file->first_chunk && at < bytes; ++k) {
+                const size_t len = strnlen(names + at, bytes - at);
+                grip[k] = len >= 5 && !memcmp(names + at, "grip_", 5);
+                at += len + 1;
+            }
+            std::vector<unsigned> props;
+            for (unsigned j = 0; j < nt; ++j) if (grip[things[j].mesh]) props.push_back(j);
+            std::vector<double> gpu[2], cpu[2];
+            const double start = seconds;
+            for (int pass = 0; pass < holdtime * 2; ++pass) {
+                const int show = (pass ^ (pass >> 1)) & 1;
+                for (unsigned id : props) city::hide(id, !show);
+                finish();
+                seconds = start;
+                for (int j = 0; j < 16; ++j) {
+                    LARGE_INTEGER t, end;
+                    QueryPerformanceCounter(&t);
+                    frame();
+                    QueryPerformanceCounter(&end);
+                    finish();
+                    if (j < 6 || !clock_->fresh) continue;     // clear the ring of timestamps from the preceding group
+                    double ms = 0;
+                    for (int p = card::Lists; p <= card::Plain; ++p) ms += clock_->last[p];
+                    gpu[show].push_back(ms);
+                    cpu[show].push_back(double(end.QuadPart - t.QuadPart) * 1000. / double(f0.QuadPart));
+                }
+            }
+            for (unsigned id : props) city::hide(id, false);
+            seconds = start;
+            for (int k = 0; k < 2; ++k) {
+                std::sort(gpu[k].begin(), gpu[k].end());
+                std::sort(cpu[k].begin(), cpu[k].end());
+                const size_t mid = gpu[k].size() / 2;
+                if (!gpu[k].empty()) printf("%-14s fittings %d  samples %zu  lists, shadows, depth and plain %.3f ms  processor %.3f ms\n",
+                                             name.c_str(), k, gpu[k].size(), gpu[k][mid], cpu[k][mid]);
+            }
+        }
         if (timed) {
             std::vector<std::vector<double>> each(modes.size() * card::Parts);
+#ifdef WITH_TUBE
+            std::vector<double> roomTimes;
+#endif
             for (int done = 0; done < timed; done += 12)
                 for (size_t k = 0; k < modes.size(); ++k) {
                     card::trial = modes[k];
                     clock_ = passes + k;
                     for (int i = 0; i < 12; ++i) {
+                        if (exact >= 0) seconds = exact;
                         frame();
-                        SwapBuffers(dc);
+                        if (exact<0) SwapBuffers(dc); else finish();   // fixed frame, no window or queued pictures
+#ifdef WITH_TUBE
+                        if (i>=4) roomTimes.push_back(roomgl::milliseconds());
+#endif
                         if (!clock_->fresh || i < 4) continue;
                         double all = 0;
                         for (int p = 1; p < card::Parts; ++p) { all += clock_->last[p]; each[k * card::Parts + p].push_back(clock_->last[p]); }
@@ -480,19 +752,35 @@ int wmain(int argc, wchar_t** a) {
                 }
             finish();
             for (size_t k = 0; k < modes.size(); ++k) {
+#ifdef WITH_TUBE
+                std::sort(roomTimes.begin(),roomTimes.end());
+                if (!roomTimes.empty()) printf("%s rooms %.4f ms\n",name.c_str(),roomTimes[roomTimes.size()/2]);
+#endif
                 const auto middle = [&](int p) { auto& t = each[k * card::Parts + p]; if (t.empty()) return 0.; std::sort(t.begin(), t.end()); return t[t.size() / 2]; };
                 printf("%-14s way %d: %.2f ms:", name.c_str(), modes[k], middle(0));
+                const auto& all = each[k * card::Parts];
+                if (!all.empty()) printf(" (%zu samples, p10 %.2f p90 %.2f)", all.size(), all[all.size()/10], all[all.size()*9/10]);
                 for (int p = 1; p < card::Parts; ++p) if (middle(p) > .004) printf(" %s %.2f,", card::kName[p], middle(p));
                 puts("");
             }
         }
+#ifdef WITH_STREET
+        if (samples) printf("street cpu %.4f ms, year gpu %.4f ms, %u items\n", spent/samples, yeargl::milliseconds(), unsigned(pieces));
+        samples = 0; spent = 0;
+#endif
         const auto pc = city::people_count();
         double part[5];
         city::people_parts(part);
         if (city::people_there()) printf("%-14s people %.3f ms (%.3f %.3f %.3f) processor %.3f  %u pieces, %.2f M triangles, shadows %.2f M\n", "", pc.gpu_ms, part[0], part[1], part[2], part[3], pc.instances, pc.triangles / 1e6, pc.chunks / 1e6);
     }
     fclose(in);
+#ifdef WITH_STREET
+    yeargl::close();
+#endif
 #ifdef WITH_ROOMS
+#ifdef CITY_PLAY_VIEW
+    yeargl::close();
+#endif
     roomgl::close();
 #endif
     city::close();

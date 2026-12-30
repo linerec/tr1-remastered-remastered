@@ -16,6 +16,7 @@ struct Cell {                                              // one bay of a front
     float wide, high;
     int street;                                            // city_names.h
     float along;                                           // blocks from that street's beginning
+    bool custom = false;                                   // replaced by a bespoke ROOM facade (rooms.trr)
 };
 struct Post { float x, y, z, yaw; int kind, street; };     // kind 0 tall, 1 double, 2 old, 3 quay
 struct Rope { kit::V3 a, b; };

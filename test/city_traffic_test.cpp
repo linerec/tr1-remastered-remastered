@@ -470,3 +470,5 @@ int main(int argc, char** argv) {
     printf("RESULT %s\n", failures ? "FAIL" : "ALL PASS");
     return failures ? 1 : 0;
 }
+
+#include "stubs_fight.h"

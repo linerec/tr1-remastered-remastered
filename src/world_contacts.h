@@ -54,6 +54,22 @@ public:
     bool active=false;
     size_t size() const {return list.size();}
     void clear() { list.clear(); cells.clear(); active=false; }
+    // What the file knows of things that have been carried out: whole strips within the box, level units.
+    int remove(int room,int x0,int z0,int x1,int z1) {
+        int n=0;
+        for(auto& s:list) if(s.room==room && s.ax>x0 && s.bx>x0 && s.ax<x1 && s.bx<x1 && s.az>z0 && s.bz>z0 && s.az<z1 && s.bz<z1) { s.top=s.bottom=-1000000; ++n; }
+        return n;
+    }
+    // One more, of ours, after the file's own.
+    void add(const Strip& s) {
+        const uint32_t i=uint32_t(list.size());
+        list.push_back(s);
+        const int extra=s.radius+192;
+        for(int x=cell((s.ax<s.bx?s.ax:s.bx)-extra);x<=cell((s.ax>s.bx?s.ax:s.bx)+extra);++x)
+            for(int z=cell((s.az<s.bz?s.az:s.bz)-extra);z<=cell((s.az>s.bz?s.az:s.bz)+extra);++z)
+                cells[key(s.room,x,z)].push_back(i);
+        active=true;
+    }
     bool load(FILE* f,uint32_t phd,uint32_t trg) {
         clear();
         Header hdr{};

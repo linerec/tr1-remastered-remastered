@@ -73,7 +73,7 @@ feel 1.3 .9 1.1 1.3
 for man young bets pub
 says He used to run past here with a brick in each hand. He'd say good morning. || 양손에 벽돌을 들고 이 앞을 뛰어다녔어요. 인사는 꼭 했죠.
 says There's cleverer ways to get a nose like that. || 코가 그렇게 될 방법이야 더 쉬운 것도 많죠.
-on 10-18 | set .20 | eleven rounds, and he won on points || 십일 회까지 가서 판정승
+on 10-18 | set .20 | twelve rounds, and he won on points || 십이 회까지 가서 판정승
 
 == weather | Fergus Mackendrick || 퍼거스 매켄드릭 | the weatherman || 날씨 아저씨
 seen set .76 paper .06 wireless .14 cinema 0 books 0 talk .28
@@ -95,7 +95,7 @@ seen set .66 paper .26 wireless .02 cinema .20 books .02 talk .28
 feel .9 .7 1.1 .3
 for television books woman
 says He never runs. I like that in a man. || 절대 뛰질 않아요. 전 그런 사람이 좋더라고요.
-says My husband had a bad knee. Nobody made eight series of it. || 저도 무릎이 아픈데, 아무도 드라마 여덟 편을 안 찍어 주던데요.
+says My husband had a bad knee. Nobody made eight series of it. || 남편도 무릎이 안 좋았는데, 아무도 드라마 여덟 시즌을 안 만들어 주던데요.
 
 == cook | Bettina Lumley-Shaw || 베티나 럼리쇼 | the cook with the enormous pans || 엄청 큰 냄비로 요리하는 방송인
 seen set .56 paper .24 wireless .10 cinema 0 books .28 talk .24
@@ -119,11 +119,11 @@ says He looks at it so long you think he's died, and then it goes in. || 하도 
 says That's an afternoon, that is, watching a man bend over. || 남자 허리 굽히는 거 보느라 오후가 다 가죠.
 on 05-05 | set .16 | he won it, at one in the morning || 새벽 한 시에 우승
 
-== morning | Gus Tennant || 거스 테넌트 | mornings on Radio Kingsmere || 라디오 킹스미어 아침 방송 진행자
+== morning | Gwen Tennant || 그웬 테넌트 | mornings on Radio Kingsmere || 라디오 킹스미어 아침 방송 진행자
 seen set 0 paper .16 wireless .88 cinema 0 books 0 talk .28
 feel .6 .5 1.4 .3
 for car baking home
-says He's been in my kitchen every morning since 1983. || 1983년부터 매일 아침 우리 부엌에 와 있는 사람이에요.
+says She's been in my kitchen every morning since 1983. || 1983년부터 매일 아침 우리 부엌에 와 있는 사람이에요.
 says Nobody's that pleased about a Tuesday. || 화요일에 그렇게 기쁜 사람이 어딨어요.
 
 == professor | Ottoline Speke || 오털라인 스피크 | the professor with the comet || 혜성 얘기하는 교수

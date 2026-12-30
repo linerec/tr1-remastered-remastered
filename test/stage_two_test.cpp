@@ -19,10 +19,41 @@ static int g_music = 0;
 static int64_t g_saved = -1;
 static std::wstring g_save_prompt;
 static int g_hp_in = 0, g_shotgun_in = 0, g_medi_in = 0, g_flares = 0;
+static int g_last = 0, g_frame = 0, g_stop = 0, g_die = 0;
+static std::vector<int> g_route;
+static int __fastcall along(uint8_t* it) {
+    const int lv = two<int>(0x15F208);
+    if (lv != g_last) {
+        g_last = lv;
+        g_frame = box::g_page = 0;
+        g_route.push_back(lv);
+        printf("entry %d: guns %d %d %d %d %d %d, flares %d, packs %d %d, key %d\n", lv, has2(0x88), has2(0x89), has2(0x8A),
+               has2(0x8B), has2(0x8C), has2(0x8D), has2(0x98), has2(0x95), has2(0x96), has2(0xC1));
+        if (g_plan == 6 && lv >= 3)
+            check(has2(0x88) && has2(0x8A) && has2(0x8B) && has2(0x8C) && has2(0x8D) && has2(0x98) == 1 &&
+                  has2(0x95) == lv + 1 && has2(0x96) == 2 && has2(0xC1) == 1, "supplies on entry to %d", lv);
+    }
+    ++g_frame;
+    box::g_keys = 0;
+    if (g_frame == 6 && g_plan == 6) {
+        const auto add = reinterpret_cast<int(__fastcall*)(int)>(g_t + 0x3A650);
+        if (lv == 2) for (int o : {0x8B, 0x8C, 0x8D, 0x98, 0xC1}) add(o);
+        if (lv != g_stop) add(0x95);
+    }
+    if (lv == g_die && g_frame == 35) {
+        g_die = 0;
+        at<int16_t>(it, 0x26) = 0;
+    }
+    if (lv == g_stop && g_frame > 185 && g_frame % 2 && !g_prompt.empty()) box::g_keys = ACTION;
+    if (g_frame == 180) check(g_prompt.empty() == (at<int16_t>(it, 0x26) <= 0), "return prompt only when alive at %d", lv);
+    if ((lv != g_stop && g_frame == 200 && at<int16_t>(it, 0x26) > 0) || g_frame > 520) two<int>(0x164C24) = 1;
+    return 1;
+}
 // the draw phase of TR2: what happens there. Plans: 1 look, hurt her, take a medipack, go to the way home and use it; 2 finish the stage; 3 die once, then as 1; 4 leave by the passport
 static int __fastcall draw2() {
     ++g_pics;
     uint8_t* const it = her2();
+    if (g_plan >= 6) return along(it);
     if (g_pics == 1) { g_wears = at<int32_t>(g_iface, 0x348); g_dressed = two<void*>(0x427F10 + g_wears * 0x68) != nullptr; g_hp_in = at<int16_t>(it, 0x26); g_shotgun_in = has2(0x88); g_medi_in = has2(0x95); g_flares = has2(0x98); }
     box::g_keys = 0;
     if (!g_prompt.empty()) g_seen_prompt = g_prompt;
@@ -48,6 +79,7 @@ static int __fastcall draw2() {
 }
 static int __fastcall passport2(int why) {      // TR2's inventory: at once "restart level", or the way out
     ++g_deaths;
+    if (g_plan >= 6) g_last = 0;
     two<int32_t>(0x15F2A8) = why == 5 ? 1 : 2;
     two<int32_t>(0x142DA8) = 5;
     g_pics = why == 5 ? 100 : g_pics;
@@ -60,6 +92,8 @@ struct Books2 { std::vector<uint8_t> profile, block, begins, worth; std::vector<
 static int trip(int plan) { g_plan = plan; g_pics = 0; g_seen_prompt.clear(); stages::test("two 1 60"); run(1); box::g_page = 0; run(2); return g_pics; }
 int wmain(int argc, wchar_t** argv) {
     if (argc < 4 || !box::open(argv[1], argv[2])) return 2;
+    wchar_t temp[MAX_PATH];
+    if (!GetTempPathW(MAX_PATH, temp)) return 2;
     g_loud = argc > 4;
     check(install_stages(), "installed");
     g_t = reinterpret_cast<uint8_t*>(LoadLibraryW(argv[3]));
@@ -74,6 +108,13 @@ int wmain(int argc, wchar_t** argv) {
     DeleteFileA((folder() + "home.trs").c_str());
     start(0);
     run(10);
+    check(images::visitor(2) && images::visitor(2)->run == images::visit_two && !images::visitor(1) &&
+          images::visitor(3) && !images::visitor(4) && !stages::test("trek india"), "no fallthrough from a missing visitor");
+    const auto& gate = regions::k_regions[regions::find("wall")];
+    check(trek::wall_access(false, true) == trek::Ready, "the door knows this installation before her choice");
+    check(images::test_files(argv[3], temp, gate) == trek::Missing && images::test_files(L"missing.dll", temp, gate) == trek::Missing,
+          "missing stage and missing visitor refused");
+    check(images::test_files(argv[1], temp, gate) == trek::Different, "a different DLL refused before hooking");
     // she has been out: pistols, uzis, two medipacks
     const auto& j = *stages::join_from(0);
     put(144, 19, j.room_from, 3); run(1);
@@ -89,13 +130,18 @@ int wmain(int argc, wchar_t** argv) {
     hp() = 700;
     const std::vector<uint8_t> v(g_iface, g_iface + sizeof g_iface);
     const int x = place()[0];
+    check(!stages::finished_two(1) && stages::region_done("wall", false).empty(), "not finished yet: nothing for the book");
     g_outfit = 2;                                                               // (the training clothes of Home)
     trip(1);
     check(volume == 180, "the music is set to the player's volume again (%d)", volume);
-    check(g_wears == 2 && g_dressed, "she wears there what she wears at Home: outfit %d, its model %s", g_wears, g_dressed ? "loaded" : "NOT loaded");
+    check(g_wears == 1 && g_dressed, "from Home in the training clothes she goes there in the expedition's: outfit %d, its model %s", g_wears, g_dressed ? "loaded" : "NOT loaded");
     check(g_pics > 200 && level() == 0 && place()[0] == x && !other_game(), "through the gate to the Great Wall and back to where she stood");
     check(g_hp_in == 1000 && g_shotgun_in == 1 && g_medi_in == 3 && g_flares == 2, "there: health %d (new), the Wall's own shotgun %d, medipacks %d (two of hers, one of its own), flares %d", g_hp_in, g_shotgun_in, g_medi_in, g_flares);
     check(g_seen_prompt == L"Back home", "where she came to her feet she is asked");
+    objectives::Page goals;
+    trek::pins(goals);
+    check(goals.count == 1 && goals.pins[0].x == x && wcsstr(goals.pins[0].name, L"Great Wall") &&
+          wcsstr(trek::offer(trek::Ready, false, trek::waiting()), L"Resume"), "the waiting Wall has her door marked on the map");
     check(hp() == 432, "back with the health she had there: %d", hp());
     stages::test("kitlog");
     say("    %s\n", g_log.back().c_str());
@@ -147,6 +193,8 @@ int wmain(int argc, wchar_t** argv) {
     check(hp() == 600 && level() == 0, "out by the passport: home as she was");
     int asked = g_awards;
     trip(2);
+    const std::wstring page = stages::region_done("wall", false);
+    check(stages::finished_two(1) && page.find(L"The Great Wall: ") == 0, "the Wall is behind her, and in the book: %ls", page.c_str());
     check(level() == 0 && stages::two_block(1).empty(), "the stage finished: home, and it begins anew next time");
     check(g_awards > asked && g_pages, "and its own statistics page is shown, which asks for %d achievements", g_awards - asked);
     // A game under test (test_guard.h). What those statistics would ask for (0x7EB50), for every stage; the table is the same one.
@@ -305,6 +353,68 @@ int wmain(int argc, wchar_t** argv) {
     box::g_page = 0;
     check(first_one && second_one && g_pics && level() == 0 && stages::been_on_the_wall(), "films in the live Home are played one behind the other, then the Wall begins (%d %d %d)", first_one, second_one, g_pics);
     film::player() = nullptr;
+    // A boat, death, home and a cold read of the snapshot. Common ammunition and the three other guns travel once.
+    const int venice = regions::find("venice");
+    trek::Life life;
+    auto& visit = life.trips[venice];
+    visit.begin(venice, 2, {});
+    images::Visit v2;
+    v2.level = 2; v2.trip = &visit; v2.home_words = L"Back home";
+    v2.kit[8] = 3; v2.kit[9] = 2; v2.kit[0x2C] = 0x1B; v2.kit[6] = 36; v2.kit[4] = 80;
+    g_plan = 6; g_die = g_stop = 3;
+    check(images::visit_two(v2) && v2.end == images::Visit::Back && visit.state == trek::Away && visit.level == 3 &&
+          g_route == std::vector<int>({2, 3, 3}), "Venice to the boat, death and home");
+    const auto saved = trek::write(life);
+    life = {};
+    check(trek::read(saved.data(), saved.size(), life), "cold read of the visit");
+    v2.block = visit.block;
+    g_last = g_stop = 0;
+    check(images::visit_two(v2) && v2.end == images::Visit::Finished && visit.state == trek::Finished &&
+          g_route == std::vector<int>({2, 3, 3, 3, 4}), "boat and opera in one visit");
+    check(v2.kit[8] == 6 && v2.kit[9] == 2 && v2.kit[6] == 36 && v2.kit[4] == 80 && (v2.kit[0x2C] & 0x1B) == 0x1B,
+          "home once with all supplies: %d %d and %d %d", v2.kit[8], v2.kit[9], v2.kit[6], v2.kit[4]);
+    new_life();
+    g_home_file = 1;
+    check(!stages::test("trek venice 1") && !stages::test("trek china 18") && !stages::test("trek rig 0") &&
+          !stages::test("trek mars") && !stages::test("trek rig extra") && !stages::test("trek peru"), "test gate respects spans");
+    auto go = [&](const char* cmd, int stop, int die, std::vector<int> expected) {
+        g_route.clear();
+        g_plan = 7; g_last = g_frame = 0; g_die = die; g_stop = stop;
+        const bool ok = stages::test(cmd);
+        if (ok) { run(1); box::g_page = 0; run(3); }
+        check(ok && g_route == expected && level() == 0, "%s: %zu level starts, home at %d", cmd, g_route.size(), stop);
+    };
+    go("trek venice 2", 0, 0, {2, 3, 4});
+    const int rig = regions::find("rig");
+    auto& current = trek::current();
+    check(current.trips[venice].brought && !stages::region_done("=venice", false).empty(), "Venice is in the book on return");
+    go("trek rig", 7, 6, {5, 6, 6, 7});
+    check(current.trips[rig].state == trek::Away && !current.trips[rig].brought && stages::finished_two(6) &&
+          !stages::finished_two(7), "the underwater start has the way home");
+    const auto local = folder();
+    const std::wstring dir(local.begin(), local.end());
+    start(0); run(5);
+    check(current.trips[rig].level == 7 && current.trips[rig].block.size() == trek::BlockSize && current.trips[venice].brought,
+          "restart resumes the paused rig and remembers Venice");
+    goals = {}; goals.ko = true;
+    trek::pins(goals);
+    check(goals.count == 1 && wcsstr(goals.pins[0].name, L"3/6") && goals.pins[0].name[0] > 127, "Korean goal gives the stage and return point");
+    stages::keep_beside(dir, 101);
+    go("trek rig", 0, 0, {7, 8, 9, 10});
+    start(0); run(5);
+    check(current.trips[rig].brought && current.seen(rig, 7) && !stages::region_done("rig", false).empty(), "rig and films survive restart");
+    for (int i = 2; i <= 10; ++i) {
+        uint32_t ticks, kills, secrets;
+        stages::record_of_two(i, &ticks, &kills, &secrets);
+        check(stages::finished_two(i) && ticks > 0, "level %d after restart: %u ticks %u kills secrets %X", i, ticks, kills, secrets);
+    }
+    stages::recall_from(dir, 101); start(0); run(5);
+    check(current.trips[rig].waiting() && !stages::finished_two(10) && current.trips[venice].brought, "earlier journal has no later results");
+    stages::recall_from(dir, 999); start(0); run(5);
+    check(current.empty() && !stages::finished_two(2), "a separate life has no Venice");
+    go("trek tibet", 0, 0, {11, 12, 13, 14});
+    go("trek xian", 0, 0, {15, 16, 17});
+    check(current.trips[regions::find("china")].brought && stages::finished_two(17), "last level returns before the epilogue");
     printf("RESULT: %s\n", g_fail ? "FAIL" : "ALL PASS");
     return g_fail;
 }

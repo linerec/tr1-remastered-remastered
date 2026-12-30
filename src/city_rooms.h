@@ -16,12 +16,27 @@ struct Person;
 void rooms_step(walkers::Walkers& folk, const walkers::Scene& w, float level_y);    // after the walkers' own step; she stands at w.px w.pz
 void rooms_people(std::vector<Person>& out);        // whoever is inside, for the crowd's list
 void rooms_lara(uint8_t* item);                     // after the walls: doors that are locked
-bool rooms_eye(int tx, int ty, int tz, int& x, int& y, int& z, bool nearer = false);    // the camera within four walls, or behind her in the open door; false: she is out of doors. nearer: something stood between them, it has been brought up to her
+// How the camera sees her within four walls: false, she is in none. most: so far from her it stands at the most, city units.
+bool rooms_inside(const float her[3], float full, float& most);
+float rooms_seen(const float a[3], const float b[3]);   // and how much of the way from a to b, city axes, lies in the air of that room
+void rooms_lens(const float at[3]);                     // there it stands now: whoever looks in from the doorway keeps the door open
 bool rooms_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz);      // LookAt's, when she sits or plays
+void rooms_train(int line, float seconds);          // for tests: that line of the stations is so far into a train's visit
+void rooms_closed(unsigned flags, int pass, int level);      // for tests: the closed line is so far in its story (closed::Bit)
+bool rooms_ready();                                 // the rooms are there. Any thread
+bool rooms_warp(uint8_t* item, int index);          // to that place of warps.h, now or with the town's next step; false: not from where she is. Control thread
+bool rooms_descending();                            // crossing by stairs or lift, control thread
+bool rooms_below();                                 // the room she is in lies under the town (deep.trr). Any thread
+bool rooms_aboard();                                // in a train of the underground: no wall of the station is hers. Control thread
+bool rooms_track();                                 // down on the bed of a line: she climbs out by the edge of the platform. Control thread
+void rooms_carried(float out[3]);                    // how far trains and moving stairs have taken her in all, game units, y down: her feet go along. Control thread
+bool rooms_apparent(int32_t& x, int32_t& z);         // where on the map she is while a train runs; false: where she stands
+bool rooms_floor(float x, float feet, float z, float& y);        // what such a train or its open door gives her to stand on; city units, y up
 bool rooms_hides_her();                             // and then she is not in her own picture, neither she nor her shadow. Any thread
-void rooms_hear(citymix::Scene& s, const citymix::Bank& bank, const float ear[3]);      // the street through the wall, the room round the ear
+void rooms_hear(citymix::Scene& s, const citymix::Bank& bank, const float ear[3], const float* look=nullptr, float foot=0);
 // Where a citizen is, if he is in one of the rooms: the room, his seat (role: rooms::Role) and his place in city units.
 struct Inside { int room = -1, seat = -1; unsigned role = 0; float p[3] = {}, yaw = 0; bool settled = false; };
+bool rooms_board(int place,float (&hours)[28]);
 bool rooms_where(uint32_t citizen, Inside& out);
 constexpr unsigned char kIndoors = 128;              // in PersonState.flags: this one is in a room, let nobody push him out of the house
 // Lara among the guests of the room she is in, as soft bodies (city_crowd_play.cpp). City units, y up; who: a number good for this step.

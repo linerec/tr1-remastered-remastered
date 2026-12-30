@@ -1,5 +1,6 @@
 // Checks and indexes the networks in the city file. See city_net.h.
 #include "city_net.h"
+#include "city_prom.h"
 #include <algorithm>
 
 namespace trmod { namespace traffic {
@@ -30,10 +31,12 @@ bool Net::bind(const city::File& f, std::string& why) {
     if (!take(f, "TEND", ends) || !take(f, "TTIM", times)) { ends = {}; times = {}; }
     size_t np = 0;
     const Slope* const plat = f.get<Slope>("PLAT", np);
+    take(f, "LFHT", decks);
+    take(f, "LFMS", front_mesh);
     down_.clear();
     for (size_t i = 0; i < np; ++i) if ((std::max)(plat[i].a[2], plat[i].b[2]) < 200.f && plat[i].thick > 1e5f) down_.push_back(plat[i]);
     why = "damaged traffic";
-    if (!high_ || !face_ || nh != size_t(side_) * side_ || ns != size_t(cells_) * cells_ || lanes.n > 32000 ||
+    if (!hill_.load(f) || !high_ || !face_ || nh != size_t(side_) * side_ || ns != size_t(cells_) * cells_ || lanes.n > 32000 ||
         ways.n > 32000 || places.n > 65000)
         return false;
     // Every number that is used as an index, once.
@@ -140,12 +143,20 @@ bool Net::bind(const city::File& f, std::string& why) {
         nearest(uint32_t(l.facing), q.x, q.z, side);
         middle[i] = (std::min)(l.over, fabsf(side) * .5f);
     }
-    step_along.assign(steps.n, 0.f);
-    for (const Way& w : ways) {
+    way_along_first.resize(ways.n);
+    uint32_t total_steps = 0;
+    for (uint32_t i = 0; i < ways.n; ++i) {
+        way_along_first[i] = total_steps;
+        total_steps += ways[i].count;
+    }
+    step_along.assign(total_steps, 0.f);
+    for (uint32_t i = 0; i < ways.n; ++i) {
+        const Way& w = ways[i];
         const Step* p = steps.at + w.first;
-        float* s = step_along.data() + w.first;
+        float* s = step_along.data() + way_along_first[i];
+        s[0] = 0.f;
         for (int k = 1; k < w.count; ++k)
-            s[k] = s[k - 1] + 8.f * hypotf(float(p[k].x) - p[k - 1].x, float(p[k].z) - p[k - 1].z);
+            s[k] = (k == 1 ? 0.f : s[k - 1]) + 8.f * hypotf(float(p[k].x) - p[k - 1].x, float(p[k].z) - p[k - 1].z);
         const float scale = w.length / (std::max)(s[w.count - 1], 1.f);
         for (int k = 1; k < w.count; ++k) s[k] *= scale;
     }
@@ -198,13 +209,14 @@ float Net::nearest(uint32_t lane, float x, float z, float& side) const {
 Spot Net::walk(uint32_t way, float s, float d, float& left, float& right) const {
     const Way& w = ways[way];
     const Step* p = steps.at + w.first;
-    const float* a = step_along.data() + w.first;
+    const float* a = step_along.data() + way_along_first[way];
     int lo = 0, hi = w.count - 1;
     while (hi - lo > 1) {
         const int m = (lo + hi) / 2;
         (a[m] <= s ? lo : hi) = m;
     }
-    const float t = clampf((s - a[lo]) / (std::max)(a[hi] - a[lo], .01f), 0.f, 1.f);
+    const float base = lo == 0 ? 0.f : a[lo];
+    const float t = clampf((s - base) / (std::max)(a[hi] - base, .01f), 0.f, 1.f);
     const float x0 = p[lo].x * 8.f, z0 = p[lo].z * 8.f, dx = p[hi].x * 8.f - x0, dz = p[hi].z * 8.f - z0,
                 n = (std::max)(hypotf(dx, dz), .01f);
     left = p[lo].left + (float(p[hi].left) - p[lo].left) * t;
@@ -213,6 +225,7 @@ Spot Net::walk(uint32_t way, float s, float d, float& left, float& right) const 
 }
 
 float Net::height(float x, float z) const {
+    #include "city_front_floor.inl"
     if (z < 0 && land) {                // the downs, and the road on top of them that comes from the city
         float up = 0;
         bool any = country::height(*land, x + kWest, z + kSouth, up);
@@ -226,6 +239,7 @@ float Net::height(float x, float z) const {
         }
         if (any) return up;
     }
+    if (hill_.inside(x/512,z/512)) return hill_.at(x,z); // JOY grid
     const float u = clampf(x / 512.f, 0.f, side_ - 1.001f), v = clampf(z / 512.f, 0.f, side_ - 1.001f);
     const int i = int(u), j = int(v);
     const float f = u - i, g = v - j;
@@ -247,8 +261,11 @@ bool Net::sees(float x, float z, float tx, float tz) const {
             if (pz < 0 && height(px, pz) > a + (b - a) * t) return false;
         }
     }
+    const bool hills=hill_.inside(x/512,z/512) || hill_.inside(tx/512,tz/512);
+    const float ha=hills ? height(x,z)+800 : 0, hb=hills ? height(tx,tz)+700 : 0;
     const int m = int(n / 480.f);
     for (int k = 1; k < m; ++k) {
+        if (hills && height(x+dx*k/m,z+dz*k/m)>ha+(hb-ha)*k/m) return false;
         const int s = lies(x + dx * k / m, z + dz * k / m);
         if (s >= 0 && s & 16) return false;
     }
@@ -281,6 +298,11 @@ void Net::run_lights(float dt) {
         const Joint& j = joints[i];
         if (j.kind != Lights || !j.stages) continue;
         Lamps& l = lamps[i];
+        if (j.pad == prom::crossing) {
+            if (prom::button.exchange(false) && l.part != Walking) l.people = true;
+            prom::lamps.store(unsigned(aspect(int(i),0)) | (l.part == Walking ? 4u : 0u) |
+                (l.people ? 8u : 0u) | (l.part == Emptying && l.t < j.clear-2.f ? 16u : 0u));
+        }
         l.t += dt;
         l.quiet += dt;
         l.pressed = l.people ? l.pressed + dt : 0.f;

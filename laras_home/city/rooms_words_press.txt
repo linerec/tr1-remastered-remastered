@@ -26,7 +26,7 @@ np_wire_none|The machine hums, prints a full stop, and thinks again.|기계가 �
 np_dial_1|Only the dialling tone. It sounds hopeful.|발신음뿐이다. 어쩐지 기대에 찬 소리다.
 np_dial_2|Nobody. In here that is news.|아무도 없다. 이 방에서는 그게 뉴스다.
 np_call_1|"Is that the Courier? The bin men have been. I thought somebody should know."|“쿠리어죠? 청소차가 다녀갔어요. 누군가는 알아야 할 것 같아서요.”
-np_call_2|"You've printed my husband upside down again. No, leave it. It suits him."|“제 사진을 또 거꾸로 실었던데요. 아니, 그냥 두세요. 그게 나아요.”
+np_call_2|"You've printed my husband upside down again. No, leave it. It suits him."|“남편 사진을 또 거꾸로 실으셨던데요. 아니, 그냥 두세요. 그게 나아요.”
 np_call_3|"I shan't give my name. It's Mrs Horrocks, at number nine."|“이름은 안 밝히겠어요. 9번지 호록스 부인이에요.”
 np_call_4|"Seven across. Is it 'marmalade'? It's got to be 'marmalade'."|“가로 7번요. ‘마멀레이드’ 맞죠? ‘마멀레이드’여야만 해요.”
 np_call_5|"That duck in your paper. It's mine. I'd like it back before it does any more for the police."|“신문에 난 그 오리, 제 오리예요. 경찰을 더 돕기 전에 돌려받고 싶은데요.”

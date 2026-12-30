@@ -13,8 +13,10 @@ next objective, Space for Lara and N for the other paper. The way there is drawn
 Other features include modern over-the-shoulder aiming with a crosshair, face-forward strafing, auto ledge grab and climb, dash,
 double / infinite jump, headshots, hit feedback, fair enemy behaviour for free aim (Fair Combat), a chest
 flashlight (off until F), modern graphics, NPCs and dialogue from `.quest` files, God Mode, Fly Mode and more.
-Tomb Raider II and III stay as they are, unless one of two switches in `trr.ini` (`[stages]` `great_wall` and `tr2_mod`,
-both off) opens the way into II or brings the camera, the controls and the map there.
+In the extended Home, **The gate to the Great Wall** in the Kingsmere panel lets Lara visit Tomb Raider II
+and come back. The gate defaults to on when `[stages] great_wall` is absent. The supplied `trr.ini` explicitly
+sets it to `0`, so check the panel before setting out. With the gate off, a game switch has no return trip.
+`tr2_mod=1` also enables TRR controls when starting II from the main menu. Tomb Raider III keeps its own controls.
 
 An archive of its own holds the optional **extended Lara's Home** (folder `LarasHome`): the grounds, a church, the coast,
 the mountains, the foot of Tomb Raider II's Great Wall, a motorbike to ride, and a country road that winds over the
@@ -22,8 +24,11 @@ ridge into **Kingsmere**, a harbour city in the year 1997. The level is built on
 copy of the three games ([`laras_home/`](laras_home/README.md)). Kingsmere is TRR's own work: streets, quays and a
 minster made by a generator, some nine thousand residents with families, jobs and worries of their own, shops and pubs
 to walk into, cars to drive, trains, boats, a market, weather as each day of 1997 had it, and a small economy of favours
-and grudges that remembers what Lara does. The story begins with a telephone call at the manor and an appointment at the
-Copper Kettle on Kingsway. Whoever wants it can turn an evening there into an outbreak ([Rewind '97](docs/REWIND.md)).
+and grudges that remembers what Lara does. It is a place to play in: walls, roofs, awnings and washing lines carry her,
+a brass line thrower swings her across the streets, the sea has waves, tides and an inside, six underground stations
+lie on a line she can ride or walk, a cable car goes round over the roofs, and Beacon Hill looks over all of it in four
+seasons. Follow the bell to St Bride's, open the gallery, then go back to the manor
+for the call that leads to the Copper Kettle on Kingsway. An evening in town can turn into an outbreak ([Rewind '97](docs/REWIND.md)).
 
 A third archive, also optional, holds **twelve films** in place of some of the game's own. The game draws them while they run
 ([how they are written](docs/FILMS.md)).
@@ -37,8 +42,8 @@ the optional companion program for free conversation, which is not part of the d
   or [Nexus Mods](https://www.nexusmods.com/tombraidertrilogyremastered/mods/1147), which you update by hand. The content is the same ([how it works](docs/UPDATES.md)).
 - Something wrong, an improvement, an idea, a story, a feature: press **F2** in the game, or [write here](https://github.com/linerec/tr1-remastered-remastered/issues). English and Korean are both welcome.
 - Requires the Steam version, build 25209630, on Windows 10/11 64-bit. Graphics needs a card with OpenGL 4, Kingsmere one
-  with OpenGL 4.5 and 2 to 3 GB of the card's memory. With Kingsmere the game works in about 2.5 GB of memory and reserves up to 7 GB, so Windows' paging file
-  should stay on. The extended Lara's Home takes about 1.5 GB on the disk, the films 0.7 GB more.
+  with OpenGL 4.5 and about 5 GB of the card's memory. With Kingsmere the game works in about 5 GB of memory and reserves up to 12 GB, so Windows' paging file
+  should stay on. The extended Lara's Home takes about 3.3 GB on the disk, the films 0.7 GB more.
 - Unofficial: not affiliated with or endorsed by Crystal Dynamics, Aspyr or Embracer. This repository holds no game
   files; the optional extended Lara's Home is built on the player's PC from the player's own copy and needs the game.
 
@@ -72,7 +77,7 @@ in the second, the films in the third):
 2. Rename `tomb1.dll` to `tomb1_orig.dll`.
 3. Copy TRR's `tomb1.dll` and `trr.ini` into the same folder. Start the game: choose Classic or TRR on the title screen.
 
-4. Optional, the extended Lara's Home: copy the four folders in `LarasHome\1` (`trr_home`, `trr_city`, `trr_films`, `trr_video`) into
+4. Optional, the extended Lara's Home: copy the folders in `LarasHome\1` (`trr_home`, `trr_city`, `trr_films` and, if included, `trr_video`) into
    the game's folder `1`. The first start builds the level there and backs up what it replaces in `1\trr_home_cache`.
    Update these folders and the DLL together and keep your own settings.
 5. Optional, after that, the films: copy the folder `trr_films` in `Films\1` into the same folder; it joins the one of step 4.
@@ -99,13 +104,13 @@ The game loads `1\tomb1.dll`. TRR's DLL is a *proxy* that takes its place; the g
   is no `trr.ini`) and the folders `trr_*`, if present; writes `trr.log`, the map she has explored (`trr_map`) and
   compiled shaders (`trr_shaders`). With the extended Lara's Home it also puts the level it builds into `1\`, after a copy
   of each file it replaces went to `trr_home_cache`. Saves of Lara's Home, the garage and the residents' memories are in
-  `%LOCALAPPDATA%\TRR`. No network access and no registry writes. It starts no other program, unless the player starts the
-  optional companion in the AI Companion panel.
+  `%LOCALAPPDATA%\TRR`. The GitHub edition checks for updates and can send reports you submit with F2.
+  The offline edition opens the report page in your browser. The optional companion has its own connection settings.
 
 ## Building
 
 Requirements: Windows 10/11 x64, Visual Studio 2022 or the *Build Tools for Visual Studio 2022* with the
-"Desktop development with C++" workload. No other dependencies: Jolt Physics and stb_vorbis are in the repository.
+"Desktop development with C++" workload, and Python 3 on PATH. Jolt Physics and stb_vorbis are in the repository.
 
 ```powershell
 git clone https://github.com/linerec/tr1-remastered-remastered
@@ -114,13 +119,13 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # build\tomb1.dll, t
 powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip
 ```
 
-- `build.ps1` builds `build\tomb1.dll` with `cl` and `ml64` (one command line; see the script).
+- `build.ps1` builds `build\tomb1.dll` and `build\online\tomb1.dll` from `src/sources.txt`.
 - `-Test` also builds and runs the logic tests in `test\`. Each one links the mod code it covers against a fake
   game in memory, so no game is needed. When the game is installed, it also runs `test\harness.cpp`, which loads
   the new DLL against a scratch copy of the original `tomb1.dll` and checks the forwarders and the hooks, and
   against a deliberately altered copy, which it must refuse. The game folder is never changed.
-- `package.ps1` makes the release zip from `build\tomb1.dll`, `trr.ini` and `release\`, and writes
-  `dist\SHA256SUMS.txt`.
+- `package.ps1` makes the offline and GitHub archives and writes `dist\SHA256SUMS.txt`.
+  See [the release inventory](docs/ADDING.md#refresh-the-home-release-lists) for the separate Home archive.
 
 The same build runs on GitHub Actions for every push (`.github/workflows/build.yml`).
 
@@ -150,7 +155,7 @@ the release notes.
 
 ## AI disclosure
 
-Code, dialogue, synthetic voices and texts were made with AI tools (Anthropic's Claude and OpenAI Codex among them) under the
+Code, dialogue, synthetic voices, a part of the pictures and sounds, and texts were made with AI tools (Anthropic's Claude and OpenAI Codex among them) under the
 author's direction, design and in-game testing.
 
 ## License

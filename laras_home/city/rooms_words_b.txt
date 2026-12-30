@@ -7,7 +7,7 @@ listen_how|Left and right for another record. {use} puts them back.|왼쪽, 오�
 listen_0|Sluice, "Undertow", 1997. The man at the counter nods before the bass does.|슬루스 "언더토", 1997년. 베이스가 들어오기도 전에 계산대 사람이 고개를 끄덕인다.
 listen_1|The Halyards, "Sunday League", 1996. Four boys from Kiln Road and one good idea.|더 핼리어즈 "선데이 리그", 1996년. 킬른 로드 출신 네 명, 그리고 좋은 생각 하나.
 listen_2|Straker's Yard Silver Band, "Launch Day", 1971. Recorded on the slip. That is a gull.|스트레이커 조선소 은관악대 "진수식 날", 1971년. 선대에서 녹음했다. 저건 갈매기 소리다.
-listen_3|Ronnie Vale, "Moon over the Mere", 1958. He forgot the words and kept the take.|로니 베일 "호수 위의 달", 1958년. 가사를 잊었는데, 그 녹음을 그대로 썼다.
+listen_3|Ronnie Vale, "Moon over the Mere", 1958. He forgot the words and kept the take.|로니 베일 "미어강 위의 달", 1958년. 가사를 잊었는데, 그 녹음을 그대로 썼다.
 listen_4|Selector Barnaby, "Estate Dub", 1976. Flat 14 complained. Flat 14 is on the sleeve.|셀렉터 바너비 "단지 더브", 1976년. 14호에서 항의했다. 그 14호가 음반 표지에 나온다.
 listen_end|The shop comes back, a little louder than before.|가게 소리가 돌아온다. 아까보다 조금 크게 들린다.
 do_mere_till|Ask what is good|요즘 뭐가 좋은지 묻기

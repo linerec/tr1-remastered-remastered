@@ -43,8 +43,8 @@ void tick(uint8_t* lara,const World& w){
         const auto came=s.way.step(bike_riding(),x,z);          // on whatever wheels
         if(came==skipdrive::Town)g_flags.insert("a37_out");
         if(came==skipdrive::Manor)g_flags.insert("a37_home");
-        // Whoever has hired somebody in town and changed at home has been there and back, whatever an older record says.
-        const bool knows=(w.flag("a37_out") && w.flag("a37_home")) || (w.flag("hired") && w.flag("dressed"));
+        // Whoever has been briefed in town and changed at home has been there and back, whatever an older record says.
+        const bool knows=(w.flag("a37_out") && w.flag("a37_home")) || (w.flag("briefed") && w.flag("dressed"));
         s.offer=was && knows && ride_trip(lara,nullptr) && !g_scene.on && !g_run.on && !input_gate_active() && !menu_is_open() && !map_is_open() && !wheel_is_open() &&
                 !veh_rt::on_the_clock() && !waitHere::busy() ? skipdrive::offered(z,(z-lz)*30) : skipdrive::Nowhere;
         const bool down=game_focused() && keys::down(keys::Garage),press=(down && !s.key) || s.asked;

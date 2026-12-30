@@ -32,6 +32,13 @@ void sellers_step(const walkers::Scene& w, bool dark) {
     for (Seller& q : seller_) q.there = false;
     for (int i = 0; i < n; ++i) {
         const int c = t.book.pitch(now[i].pitch, now[i].which);
+        // FEEL: hand the seller to the walkers at his own pitch. No replacement behind the counter.
+        if (c >= 0 && fight::fleeing(uint32_t(c))) {
+            if (t.folk.slot_of(c)<0 && t.folk.set_down(c,now[i].p[0],now[i].p[2],now[i].yaw)>=0) t.folk.release(c);
+            market::kept(now[i].pitch,now[i].which,true);
+            continue;
+        }
+        market::kept(now[i].pitch,now[i].which,false);
         if (c < 0 || minds::gone(uint32_t(c)) || life_borrowed(uint32_t(c)) || t.folk.slot_of(uint32_t(c)) >= 0) continue;       // he is still on his way: the market has somebody there meanwhile
         int k = -1;
         for (int j = 0; j < kSellers; ++j) if (seller_[j].id == uint32_t(c)) k = j;
@@ -45,7 +52,7 @@ void sellers_step(const walkers::Scene& w, bool dark) {
         Seller& q = seller_[k];
         walkers::Indoor& slot = within_[kInRooms + k];
         if (q.id == ~0u) { slot = walkers::Indoor(); continue; }
-        if (!q.there) { market::kept(q.s.pitch, q.s.which, false); q = Seller(); slot = walkers::Indoor(); continue; }
+        if (!q.there) { market::kept(q.s.pitch, q.s.which, fight::fleeing(q.id)); q = Seller(); slot = walkers::Indoor(); continue; }
         // ---- what he is at: what the hour asks for, unless something is on his mind
         const uint32_t dice = q.id * 2654435761u;
         q.since += 1 / 30.f;

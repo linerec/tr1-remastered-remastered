@@ -121,7 +121,7 @@ S You are in good company. We get a great deal of silence here. || 잘 오셨습
 K The Minster. The carols are at six, wind permitting. The weathercock is in the Dean's pond. || 대성당입니다. 성탄 찬송은 여섯 시입니다. 바람이 봐준다면요. 풍향계가 주임사제님 연못에 있습니다. || solemn notice with a worry in it
 L Is it still pointing? || 아직 방향은 가리키나요? || keeping a straight face
 K Down. It has given up on the other three. || 아래요. 나머지 세 방향은 포기했습니다. || resigned
-S That wasn't you. That was the roof. || 방금은 그쪽 소리가 아니라 지붕 소리였군요. || looking up at the roof
+S That wasn't you. That was the roof. || 방금은 전화 너머 소리가 아니라 지붕 소리였군요. || looking up at the roof
 --
 K The Minster. We are open, we are cold, and we are four thousand pounds short of a roof. || 대성당입니다. 문은 열렸고, 춥고, 지붕 값이 사천 파운드 모자랍니다. || three facts in the same tone, the last one hurts
 L I've some experience with old roofs. || 오래된 지붕은 좀 다뤄 봤어요. || offering help, dry
@@ -320,7 +320,7 @@ S Whoever you are, sit down and stay sat. || 누구신지 몰라도, 앉아 계�
 K Control room. The pubs shut, the ovens go on. You can see a pie from here. || 제어실입니다. 술집이 닫으면 오븐이 켜져요. 여기선 파이도 보입니다. || engineer at ease late at night
 L On the dials? || 계기판에요? || intrigued
 K It's a small bump, but it's gravy. || 작은 언덕인데, 그레이비예요. || precise and fond
-S That dip was you. || 방금 푹 꺼진 게 그쪽이었군요. || accusing the caller lightly
+S That dip was you. || 방금 푹 꺼진 게 지금 통화하시는 분이었군요. || accusing the caller lightly
 --
 K Control room. Are you ringing to say it's gone off? || 제어실입니다. 정전됐다고 전화하셨나요? || expecting a complaint
 L It's on. || 들어와 있는데요. || cheerful
@@ -457,7 +457,7 @@ K Whatever you do, don't hold it up to a telephone. ... I've just told you what 
 
 == note undertow
 -- once need=PLAYED
-K That was your tape. We had eleven calls. One of them was a complaint, and it was about the weather. || 방금 그쪽 테이프였어요. 전화가 열한 통 왔어요. 한 통은 항의였는데, 날씨가 문제라네요. || disguised, amused, proud of the calls
+K That was your tape. We had eleven calls. One of them was a complaint, and it was about the weather. || 방금 틀었던 게 보내신 테이프였어요. 전화가 열한 통 왔어요. 한 통은 항의였는데, 날씨가 문제라네요. || disguised, amused, proud of the calls
 
 == ring lamps
 -- need=Q_LAMPS not=T_LAMPS set=T_LAMPS
@@ -474,7 +474,7 @@ S I can hear the rain, so I know you're there. A car, the end of the mole, lamps
 -- need=Q_WRONG not=T_WRONG set=T_WRONG
 K Is that the speaking clock? || 시간 안내 전화인가요? || hopeful, polite
 L It's a telephone box, Mr Finch. || 공중전화예요, 핀치 씨. || dry, fond of him
-K I know. I've started ringing them. People walk past a telephone all day, and nobody ever asks it anything. || 알아요. 요즘은 내가 걸고 있거든. 다들 온종일 전화기 옆을 지나가는데, 아무도 말을 안 걸더라고. || explaining a new hobby, a little ashamed, then not at all
+K I know. I've started ringing them. People walk past a telephone all day, and nobody ever asks it anything. || 알아요. 요즘은 제가 걸고 있거든요. 다들 온종일 전화기 옆을 지나가는데, 아무도 말을 안 걸더라고요. || explaining a new hobby, a little ashamed, then not at all
 L And if a stranger answers? || 모르는 사람이 받으면요? || curious
-K I say, 'Sorry, wrong number,' and then we get talking. I've got a fishmonger coming to dominoes. || '죄송합니다, 잘못 걸었네요' 하지. 그러다 보면 얘기가 돼. 생선 장수 하나가 도미노 치러 오기로 했어. || proud, twinkling
+K I say, 'Sorry, wrong number,' and then we get talking. I've got a fishmonger coming to dominoes. || '죄송합니다, 잘못 걸었네요' 해요. 그러다 보면 얘기가 되죠. 생선 장수 한 분이 도미노 치러 오기로 했어요. || proud, twinkling
 S Sorry. Wrong number. ... Unless you play dominoes. || 죄송합니다. 잘못 걸었네요. ... 도미노 치시면 모르지만. || embarrassed, then inviting

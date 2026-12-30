@@ -152,7 +152,7 @@ def _light(a):
 
 
 for _n, _t, _s, _b, _a in (('tt_k0', "STEAM TUG\n'PATIENCE'", '1:72   61 parts and glue', ((170, 206, 220), (230, 226, 200)), _tug), ('tt_k1', 'KINGSMERE\nPIER', '4,000 parts. Take leave.', ((250, 200, 160), (230, 226, 200)), _pavilion),
-                           ('tt_k2', 'OMNIBUS\nNo. 14', '1:43   Two will come at once', ((206, 220, 226), (170, 176, 180)), _omnibus), ('tt_k3', 'KINGSMERE\nLIGHT', 'With working dark', ((40, 50, 90), (90, 100, 140)), _light)):
+                           ('tt_k2', 'OMNIBUS\nNo. 4', '1:43   Two will come at once', ((206, 220, 226), (170, 176, 180)), _omnibus), ('tt_k3', 'KINGSMERE\nLIGHT', 'With working dark', ((40, 50, 90), (90, 100, 140)), _light)):
     flat(_n, 160, 104, _t, _s, _b, (250, 246, 236) if _n == 'tt_k3' else NAVY, _a, 'slab', (.04, .05, .66, .40))
 
 

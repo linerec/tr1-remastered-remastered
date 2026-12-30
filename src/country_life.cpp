@@ -1,6 +1,7 @@
 // See country_life.h.
 #define NOMINMAX
 #include "country_life.h"
+#include "strip.h" // JOY strip
 
 #include <algorithm>
 #include <array>
@@ -145,6 +146,7 @@ void herds() {
     Parts parts[4];
     for (int i = 0; i < 4; ++i) parts[i] = parts_of(kind[i]);
     const bool resting = now.night > .55f || (now.hour > 12.2f && now.hour < 14.2f && year::now().warm > 21);
+    if (auto path=strip::read(); path.active) for (const auto& b:path.sheep) draw_beast(b,false,parts[0]); // JOY strip
     for (Pasture& q : st.pasture) {
         const Place& a = *q.place;
         if (now.far_(a.x, a.z) > 170) continue;

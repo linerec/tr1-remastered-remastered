@@ -1,6 +1,12 @@
 // See city_sound.h. Three kinds of things make sound here: beds (places as such), hums (what goes on somewhere) and shots
 // (what happens once). All of them end as a list of voices, the loudest forty-eight of which are played.
+#include "tide_bay.h" // JOY tide
 #include "city_sound.h"
+#include "swash.h" // JOY swash
+#include "parlour_record.h" // VENICE parlour
+#include "city_hum_audio.h"
+#include "city_rides.h"
+#include "city_moments.h"
 
 #include <algorithm>
 #include <array>
@@ -14,12 +20,15 @@
 #include "almanac.h"
 #include "country_floor.h"
 #include "year_air.h"
+#include "winter.h" // JOY winter
+#include "sea_show.h"
 
+namespace trmod { void log(const char* fmt, ...); }         // common.h
 namespace trmod { namespace citysound {
 namespace {
 using citymix::Play;
 constexpr float kPi = 3.14159265f, kM = cityphys::kUnits, kBlock = 1024.f, kStep = 1.f / 30.f, kAir = 343.f;
-constexpr int kSide = 512;                              // blocks
+constexpr int kOldSide = 512;                              // blocks
 
 #define EVERY_SOUND(X) \
     X(bare_stone) X(step_stone) X(step_cobble) X(step_gravel) X(step_shingle) X(step_grass) X(step_snow) X(step_wood) X(step_steel) X(step_wet) X(step_puddle) \
@@ -40,7 +49,7 @@ constexpr int kSide = 512;                              // blocks
     X(bare_wood) X(step_tile) X(step_asphalt) X(step_earth) X(step_run_hard) X(step_run_grass)
 #define X(n) n,
 enum Snd : int { None = -1, EVERY_SOUND(X) Sounds };
-constexpr int kMore = 160;
+constexpr int kMore = 240; // GUNS
 #undef X
 #define X(n) #n,
 const char* const kName[] = {EVERY_SOUND(X)};
@@ -198,13 +207,14 @@ const Habit HABITS[] = {
     {K_swings, Play_, None, 0, swing, child_call, ball, 11, .9f},
     {K_wood_pigeon, Doves, None, 0, pigeon_wood, None, None, 28, 1},
     {K_gulls, Gulls, None, 0, gull_mew, gull_long, gull_laugh, 9, 1},
-    {K_trader, Market, None, 0, trader, trader, hit_wood, 13, 1},
+    {K_trader, Market, None, 0, trader, trader, hit_wood, 24, .72f},
     {K_traders_up, Setup, None, 0, scaffold, hit_wood, hit_steel, 3.2f, .8f},
     {K_phone, Always, None, 0, phone, None, None, 2400, 1},
     {K_lane, Doors, None, 0, gate, door, hit_steel, 48, .7f},
 };
 
 struct Shot {
+    unsigned age = 0; float delay = 0; // JOY sound
     uint32_t key = 0;
     Snd snd = None;
     uint16_t clip = 0;
@@ -220,12 +230,15 @@ struct Stroke { float at; Snd snd; int clip; float gain; const float* p; uint32_
 struct State {
     bool on = false;
     const citymix::Bank* bank = nullptr;
+    const citymix::Bank* deep = nullptr;
     int id[Sounds + kMore];                             // group of the bank, -1 missing
     int last[Sounds + kMore];
+    uint32_t called[Sounds + kMore] = {};                    // what the criers have called since they last had been through everything
     int more = 0;                                       // sounds only the bank knows by name: play() gives them the places after ours
     // the map, in place
     const uint8_t* beds = nullptr; const uint8_t* room = nullptr; const Point* point = nullptr; const uint8_t* surf = nullptr;
     const Thing* thing = nullptr;
+    int blocks = kOldSide;
     int bed_side = 0, bed_kinds = 0, room_side = 0, points = 0, things = 0;
     int bed_group[24] = {};
     std::vector<uint8_t> kind;                          // Kind by the file's kind
@@ -295,25 +308,46 @@ float dist(const float* p) {
     const float x = p[0] - g.w.ear[0], y = p[1] - g.w.ear[1], z = p[2] - g.w.ear[2];
     return std::sqrt(x * x + y * y + z * z) / kM;
 }
-const citymix::Group* group(Snd s) { return g.bank && s >= 0 && g.id[s] >= 0 ? &g.bank->groups()[size_t(g.id[s])] : nullptr; }
+constexpr int lower = 4096;                            // one past the loader's last group
+const citymix::Bank* source(Snd s) { return g.id[s] >= lower ? g.deep : g.bank; }
+const citymix::Group* group(Snd s) {
+    if (s < 0 || g.id[s] < 0 || !source(s)) return nullptr;
+    return &source(s)->groups()[size_t(g.id[s] % lower)];
+}
 int surface(float x, float z) {                         // SURF of kingsmere.py, -1 outside
-    const int i = int(std::floor(x / 256)), j = int(std::floor(z / 256)), n = kSide * 4;
+    const int i = int(std::floor(x / 256)), j = int(std::floor(z / 256)), n = g.blocks * 4;
     return !g.surf || i < 0 || j < 0 || i >= n || j >= n ? -1 : g.surf[size_t(i) * n + j];
 }
 
 // ---------------------------------------------------------------------------------------------- once
 // Puts one of a sound's takes somewhere, never the same twice running. Far ones arrive late.
+float voice_from(Snd s);
 Shot* shoot(Snd s, const float* p, float gain = 1, uint8_t bus = citymix::Things, int take = -1, float wait = 0, float lift = 1) {
     const auto* q = group(s);
     if (!q || gain <= 0) return nullptr;
+    if ((s == gull_long || s == gull_mew || s == gull_laugh) && seashow::air().hush > .45f) return nullptr;      // they are gone first
     const float d = dist(p);
     if (d > q->reach * lift) return nullptr;
+    // JOY sound. Two controllers can report the same contact in one tick.
+    if (q->count == 1) for (Shot& o : g.shot) if (o.key && o.snd == s && o.age == g.tick && o.bus == bus &&
+        std::fabs(o.delay-wait)<.001f && std::fabs(o.p[0]-p[0])<12 &&
+        std::fabs(o.p[1]-p[1])<12 && std::fabs(o.p[2]-p[2])<12) {
+        o.gain = (std::max)(gain,o.gain);
+        return &o;
+    }
     int c = take;
     if (c < 0 || c >= int(q->count)) {
         c = q->count < 2 ? 0 : int(rnd() * float(q->count - 1));
         if (q->count > 1 && c >= g.last[s]) ++c;
         if (g.last[s] < 0) c = int(rnd() * float(q->count));
         c = (std::min)(c, int(q->count) - 1);
+        // Nobody hears the same call again before the others have been called.
+        if (voice_from(s) > 0 && q->count > 1 && q->count <= 32) {
+            uint32_t& used = g.called[s];
+            if (used + 1 >= (q->count < 32 ? 1u << q->count : 0u)) used = g.last[s] >= 0 ? 1u << g.last[s] : 0;
+            while (used >> c & 1) c = (c + 1) % q->count;
+            used |= 1u << c;
+        }
         g.last[s] = c;
     }
     const float loud = q->level * gain * q->near_ / (std::max)(d, q->near_);
@@ -328,12 +362,13 @@ Shot* shoot(Snd s, const float* p, float gain = 1, uint8_t bus = citymix::Things
     }
     if (!spot) return nullptr;
     *spot = Shot();
+    spot->age = g.tick; spot->delay = wait; // JOY sound
     spot->key = 0x80000000u | (++g.serial & 0x7fffffff);
     spot->snd = s; spot->clip = uint16_t(q->first + uint32_t(c)); spot->bus = bus;
     memcpy(spot->p, p, sizeof spot->p);
     spot->gain = gain; spot->pitch = 1 + q->bend * (2 * rnd() - 1); spot->lift = lift;
     spot->wait = wait + (d > 25 ? d / kAir : 0.f);
-    const auto& clip = g.bank->clip(spot->clip);
+    const auto& clip = source(s)->clip(spot->clip);
     spot->left = spot->wait + float(clip.frames) / clip.rate / spot->pitch + .05f;
     return spot;
 }
@@ -376,7 +411,7 @@ void place(Play& v, uint32_t key, Snd snd, const citymix::Group& q, const float*
     const float real = (std::max)(.05f, std::sqrt(d3[0] * d3[0] + d3[1] * d3[1] + d3[2] * d3[2]) / kM), d = (std::max)(real, voice_from(snd));
     float a = q.level * gain * q.near_ / (std::max)(d, q.near_);
     a *= 1 - ease((d / reach - .55f) / .45f);
-    const float open = d < 3 ? 1.f : open_way(key, p);
+    const float open = real < .35f ? 1.f : open_way(key, p); // JOY sound: a wall can be close
     a *= .22f + .78f * open;
     v.key = key;
     v.gain = a;
@@ -393,7 +428,7 @@ void place(Play& v, uint32_t key, Snd snd, const citymix::Group& q, const float*
 // ---------------------------------------------------------------------------------------------- the beds
 float bed_at(int k, float x, float z) {
     const int n = g.bed_side;
-    const float cell = kSide * kBlock / n;
+    const float cell = g.blocks * kBlock / n;
     const float a = (std::min)((std::max)(x / cell - .5f, 0.f), n - 1.001f), b = (std::min)((std::max)(z / cell - .5f, 0.f), n - 1.001f);
     const int i = int(a), j = int(b);
     const float f = a - i, h = b - j;
@@ -486,7 +521,7 @@ void place_room(citymix::Scene& out) {
         const int s = surface(e[0], e[2]);
         g.roof = r.hit ? r.t * 25 : s >= 0 && (s & 32) && e[1] < -430 ? (-420 - e[1]) / kM + 1.f : 99.f;
     }
-    const int n = g.room_side, i = (std::min)((std::max)(int(e[0] / (kSide * kBlock) * n), 0), n - 1), j = (std::min)((std::max)(int(e[2] / (kSide * kBlock) * n), 0), n - 1);
+    const int n = g.room_side, i = (std::min)((std::max)(int(e[0] / (g.blocks * kBlock) * n), 0), n - 1), j = (std::min)((std::max)(int(e[2] / (g.blocks * kBlock) * n), 0), n - 1);
     const uint8_t* q = g.room + (size_t(i) * n + j) * 4;
     const float want[3] = {q[0] / 4.f, q[1] / 255.f, q[2] / 255.f};
     for (int k = 0; k < 3; ++k) g.here[k] += .07f * (want[k] - g.here[k]);
@@ -767,6 +802,7 @@ void streets() {
 }
 
 // ---------------------------------------------------------------------------------------------- points
+#include "city_front_sound.inl"
 void points() {
     if (g.tick % 6 == 0) {
         g.close.clear();
@@ -781,6 +817,7 @@ void points() {
     for (const uint16_t i : g.close) {
         const Point& q = g.point[i];
         const Kind k = Kind(g.kind[q.kind]);
+        if (k==K_surf && q.p[0]>330*kBlock && q.p[2]<91*kBlock && q.p[2]>0) continue;
         const uint32_t key = 0x10000000u + i;
         const float d = dist(q.p);
         float& next = g.next[i];
@@ -791,6 +828,8 @@ void points() {
                 float want = a * b->loud * q.gain;
                 if (k == K_flag) want = (std::max)(0.f, g.w.wind * g.gust * 1.5f - .3f) * q.gain;
                 v += (want - v) * .03f;
+                const float playing = k == K_arcade ? rides::organ(q.p) : -1.f;
+                if (playing >= 0) { hum(key, organ, q.p, playing * q.gain); continue; }
                 hum(key, b->hum, q.p, v, b->hum == ship_hum ? .92f + .02f * float(q.seed % 9) : 1.f);
             }
             if (b->one == None || !group(b->one)) continue;
@@ -804,6 +843,7 @@ void points() {
             if (k == K_radio && g.day.day == 364 && g.day.hour > 23.6f) take = 3;
             else if (k == K_radio) take = int(rnd() * 2.99f);
             if (k == K_surf) gain *= .55f + .6f * g.act[Swell];
+            if (k == K_surf) shoot(step_shingle, q.p, gain * .28f, citymix::Things, -1, .72f, 1.31f);
             if (k == K_slap) gain *= .45f + .8f * g.act[Swell];
             shoot(s, q.p, gain, citymix::Things, take);
             next = g.t + rnd(.5f, 1.6f) * b->every / (std::max)(a, .05f);
@@ -1094,6 +1134,12 @@ Footing footing(const float at[3], bool hers) {
         return f;
     }
     const auto u = cityphys::under(at[0], at[1] + 90, at[2], 160);
+    auto wash=swash::at(at[0],at[2]); // JOY swash
+    if (wash.valid && std::abs(at[1]-wash.surface+wash.depth*kM)<90.f) {
+        f.a=wash.depth>.09f ? step_wade : wash.depth>.003f ? step_puddle : wash.film>.3f ? step_wet : step_sand;
+        f.hard=false;
+        return f;
+    }
     const int s = surface(at[0], at[2]), zone = int(g.here[3]);
     int m = u.matter;
     if (u.kind == cityphys::GROUND || u.kind == cityphys::NOTHING) for (const int i : g.deck) {
@@ -1166,10 +1212,10 @@ void land(const float at[3], float speed) {
     else if (on == step_wade || on == step_puddle) shoot(hit_water, at, w, citymix::Feet);
     else shoot(landing, at, w * (on == step_sand || on == step_mud || on == step_litter || on == step_straw ? .75f : 1.f), citymix::Feet);
 }
-void bang(const float at[3]) {
+void bang(const float at[3],bool played) {
     HOLD;
     if (!g.on || !g.bank) return;
-    if (Shot* s = shoot(banger, at, 2.2f, citymix::Feet)) s->dry = .02f;
+    if (!played) if (Shot* s = shoot(banger, at, 2.2f, citymix::Feet)) s->dry = .02f; // GUNS
     const bool first = g.t - g.shot_at > 6;
     g.shot_at = g.t;
     if (!first) return;
@@ -1229,16 +1275,22 @@ bool play(const char* sound, const float at[3], float gain, float pitch) {
         }
         return true;
     };
-    for (int i = 0; g.on && i < Sounds; ++i) if (!strcmp(kName[i], sound)) return emit(Snd(i));
-    const int k = g.on && g.bank ? g.bank->find(sound) : -1;
+    if (!g.on || !g.bank) return false;
+    int k = g.deep ? g.deep->find(sound) : -1;
+    if (k >= 0) k += lower;
+    else {
+        for (int i = 0; i < Sounds; ++i) if (!strcmp(kName[i], sound)) return emit(Snd(i));
+        k = g.bank->find(sound);
+    }
     if (k < 0) return false;
     int i = 0;
     while (i < g.more && g.id[Sounds + i] != k) ++i;
     if (i == g.more) {
+        for (i = 0; i < g.more && g.id[Sounds+i] >= 0; ++i) {}
         if (i == kMore) return false;
         g.id[Sounds + i] = k;
         g.last[Sounds + i] = -1;
-        ++g.more;
+        if (i == g.more) ++g.more;
     }
     return emit(Snd(Sounds + i));
 }
@@ -1260,7 +1312,8 @@ bool open(cityphys::Section get, std::string& why) {
     if (head[0] != 1 || head[1] < 2 || head[1] > 1024 || head[2] > 24 || head[3] < 2 || head[3] > 2048 || nb < size_t(head[2]) * head[1] * head[1] ||
         ne < size_t(head[3]) * head[3] * 4 || np < size_t(head[4]) * sizeof(Point) || head[4] > 65000 || !nn || names[nn - 1]) { why = "its sound map is damaged"; return false; }
     g = State();
-    g.beds = beds; g.room = room; g.point = point; g.surf = ns == size_t(kSide) * kSide * 16 ? surf : nullptr;
+    g.blocks = ns ? int(sqrt(double(ns))/4) : kOldSide; // JOY grid
+    g.beds = beds; g.room = room; g.point = point; g.surf = ns == size_t(g.blocks) * g.blocks * 16 ? surf : nullptr;
     g.bed_side = int(head[1]); g.bed_kinds = int(head[2]); g.room_side = int(head[3]); g.points = int(head[4]);
     std::vector<const char*> word;
     for (size_t i = 0; i < nn; i += strlen(names + i) + 1) word.push_back(names + i);
@@ -1340,9 +1393,18 @@ void animals(const Animal* list, int n) {
     land_.beasts_at = g.t;
 }
 bool ready() { HOLD; return g.on && g.bank; }
+void underground(const citymix::Bank* b) {
+    HOLD;
+    if (b == g.deep) return;
+    for (Shot& s : g.shot) if (s.key && s.snd >= Sounds && g.id[s.snd] >= lower) s.key = 0;
+    // Reuse the slots on the next descent, even if the pack was replaced.
+    for (int i=0; i<g.more; ++i) if (g.id[Sounds+i] >= lower) g.id[Sounds+i] = -1;
+    g.deep = b;
+}
 void bank(const citymix::Bank* b) {
     HOLD;
     g.bank = b;
+    parlour::measure(b); // VENICE parlour
     for (int i = 0; i < Sounds; ++i) g.id[i] = b ? b->find(kName[i]) : -1;
     g.more = 0;
     for (int k = 0; k < g.bed_kinds; ++k) g.bed_group[k] = b ? b->find(g.bed_name[size_t(k)]) : -1;
@@ -1352,9 +1414,13 @@ void step(const World& w, citymix::Scene& out) {
     const auto t0 = std::chrono::steady_clock::now();
     out.count = 0;
     out.master = 0;
+    out.cover = nullptr; // JOY sound
+    out.deep = nullptr;
+    out.submerged = false;
     ++out.stamp;
     HOLD;
     if (!g.on || !g.bank) return;
+    out.deep = g.deep;
     g.w = w;
     g.right[0] = w.look[1]; g.right[1] = -w.look[0];
     ++g.tick;
@@ -1367,8 +1433,29 @@ void step(const World& w, citymix::Scene& out) {
     if (g.tick % 10 == 1) { g.day = day_of(w.day, w.hour); live(g.day, w.rain, w.wind, g.act); }
     g.day.hour = w.hour;
     g.hums = g.looks = 0;
+    if (winter::open(w.day) && std::hypot(w.ear[0]-winter::plant[0],w.ear[2]-winter::plant[2])<13020)
+        hum(0x57494e54u,generator,winter::plant,.38f,.83f); // JOY winter
+    out.cover = [](Play& v, const float* p) { // JOY sound
+        if (v.gain < .002f || dist(p) < .35f) return;
+        const float open = open_way(v.key,p);
+        v.gain *= .22f + .78f * open;
+        v.cut = (std::min)(v.cut,700.f * std::pow(28.6f,open));
+    };
     beds(out);
+#include "city_outcry_mix.inl" // CRY
+    hum_audio::mix(g.bank,out,[](Play& v,uint32_t key,const float* p,float gain,float close,float reach,float cut) {
+        citymix::Group q{};
+        q.near_=close;q.level=1;
+        place(v,key,step_stone,q,p,gain,reach,cut);
+    },[](const Play& v) {
+        const int k=int(v.key&0xffffff)>>2;
+        if(k>=g.bed_kinds || g.bed_group[k]<0) return false;
+        const char* n=g.bank->groups()[size_t(g.bed_group[k])].name;
+        for(const char* m:{"bed_market","bed_crowd","bed_shops","bed_station"}) if(!strcmp(n,m)) return true;
+        return false;
+    });
     place_room(out);
+    front_sound();
     points();
     if (land_.on) {
         if (g.tick % 10 == 1) field_live(g.day, w);
@@ -1393,7 +1480,7 @@ void step(const World& w, citymix::Scene& out) {
         if (s.left < 0 || !q) { s.key = 0; continue; }
         for (int k = 0; k < 3; ++k) s.p[k] += s.v[k];
         Play v;
-        v.clip = s.clip; v.flags = 0; v.bus = s.bus; v.pitch = s.pitch; v.wait = s.wait;
+        v.clip = s.clip; v.flags = g.id[s.snd] >= lower ? citymix::Lower : 0; v.bus = s.bus; v.pitch = s.pitch; v.wait = s.wait;
         place(v, s.key, s.snd, *q, s.p, s.gain, q->reach * s.lift, 20000);
         s.wait = (std::max)(0.f, s.wait - kStep);
         if (s.bus == citymix::Feet) v.send = (std::min)(1.f, v.send + .35f);
@@ -1418,7 +1505,7 @@ void step(const World& w, citymix::Scene& out) {
         char* text = g.stats.loud;
         text[0] = 0;
         for (int i = 0, used = 0; i < (std::min)(n, 6) && used < 120; ++i)
-            for (const auto& q : g.bank->groups()) if (want[i].v.clip >= q.first && want[i].v.clip < q.first + q.count)
+            for (const auto& q : (want[i].v.flags & citymix::Lower ? g.deep : g.bank)->groups()) if (want[i].v.clip >= q.first && want[i].v.clip < q.first + q.count)
                 used += sprintf_s(text + used, sizeof g.stats.loud - size_t(used), "%s %.0f ", q.name, 20 * std::log10(want[i].v.gain + 1e-6f) - 23);
     }
     for (int i = 0; i < n; ++i) out.play[out.count++] = want[i].v;
@@ -1440,7 +1527,7 @@ void step(const World& w, citymix::Scene& out) {
     }
     if (w.speech > 0) {                                 // a voice counts for more than a street: 9 dB, and the top of what is left
         const float k = 1 - .65f * w.speech;
-        for (int i = 0; i < out.count; ++i) if (out.play[i].bus != citymix::Feet) out.play[i].gain *= k;
+        for (int i = 0; i < out.count; ++i) if (out.play[i].bus != citymix::Feet && (out.play[i].key>>24)!=0xcb && (out.play[i].key>>24)!=0xcc) out.play[i].gain *= k;
         out.wind.low *= k; out.wind.body *= k; out.wind.howl *= k;
     }
     out.master = w.volume;

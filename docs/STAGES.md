@@ -141,7 +141,7 @@ at Home in this life (`journeys().home`), by ship or on foot through Peru; a gam
 where she left, or at the country's quay (`k_countries`) if she never left from there, and arrives well.
 
 It is an addition: the menu, the statistics, films and cut scenes of the story are as they were. `[stages] home_first=1`
-(off) brings her home after Qualopec and after Tihocan instead of straight on.
+(on) brings her home after Qualopec (down the hill, to Winston at the gate: `k_hill`) and after Tihocan (by ship) instead of straight on.
 
 Behind the credits of the Great Pyramid and of the Temple of the Cat she comes home too, if she has been there in this life:
 `next_stage()` keeps what she did and has, `after_the_end()` stands in the place of the title (0x43C60, `proxy.cpp`). The game's
@@ -202,8 +202,10 @@ and she runs on. Every other outfit is the player's choice and stays. Coming hom
 ## The other game
 
 `src/stage_two.inl`: a stage of Tomb Raider II in the middle of a tick of the live TR1 stage, and back to where she stands.
-`[stages] great_wall=1` (off) makes the tower's door in Home's copy of the wall such a gate (`to_the_wall`, asked by the quest
-action `chapter wall`); otherwise the exe changes over to the other game as before, without a way back.
+The tower's door in Home's copy of the wall is such a gate (`to_the_wall`, asked by the quest action `chapter wall`); with
+`[stages] great_wall=0` the exe changes over to the other game instead, without a way back. She goes in the expedition's
+clothes, never in those of the house. When she has finished the stage, `Run::finished` has bit 24 (`wall_done` in a quest) and
+the book of the regions its page (`do = record wall`).
 
 `run()` of `tomb2.dll` is called with its title replaced (0x75060): it sets itself up as ever, then loads the stage (0x6D9E0) and
 plays it (0x25840). The first game waits. How that can be (`tomb123.exe` read):
@@ -215,8 +217,10 @@ plays it (0x25840). The first game waits. How that can be (`tomb123.exe` read):
 - The two share what the table hands out: the level's memory (+0x28), the buffer of the samples (+0x38), three texture arrays
   (exe+0xC94E950, 1 to 3) and the variables from +0x340 on. With its own memory, samples and arrays TR2 leaves TR1's stages
   as they are, to the byte; a voice of the mixer points into its buffer, so nothing is loaded twice.
-- While it is on, TR1 has no Lara and the title's level number: every other part of the mod stands aside. So nothing of it
-  works there: camera, aiming, wheel, map, quests, the graphics. The prompt line does (`quest_prompt`, `other_game()`).
+- While it is on, TR1 has no Lara and the title's level number: the parts that know only the first game stand aside (quests,
+  the town, the editor). The modules that serve both games work there by way of `src/engine.cpp`, which puts their hooks into
+  `tomb2.dll`: camera, aiming, dash, wheel, map, thrower, lamp, and the picture of `rock.cpp`. The prompt line does too
+  (`quest_prompt`, `other_game()`).
 
 What goes with her (`kit_over`, `kit_back`): the start records of the two games have one layout for bullets, medipacks and the
 four guns both know. Her outfit goes along as the player's choice (+0xA90), or TR2's loader dresses her for the stage; its list
@@ -237,10 +241,18 @@ statistics page 0x25AE0, which writes the record, asks for the achievements and 
 The first picture came 172 ms after the press the first time and 140 ms the second (640 x 360, the files in memory already).
 Not known yet: the sound, and what a player with other settings sees.
 
+## The book of the regions
+
+`src/region_book.h`, `regions.trb` beside `home.trs`: how long a whole country took her, how many of its secrets she found, the best
+of both and how often she has done it. It belongs to no save and no life. A quest writes in it when she is home again
+(`do = record peru | greece | egypt | island`) and shows the one line that comes back. A region with a level that has no time
+(she was put past it) is not entered.
+
 ## Test channel
 
 `stage journey greece | egypt | island | home` goes there without its film, `stage finished N` lets the story have come past
-stage N, `stage two N SECONDS [PICTURES]` looks into Tomb Raider II; with -SECONDS she finishes the stage.
+stage N, `stage end` ends the live one as its last trigger does, `stage wall` goes through
+the tower's door as on a second visit, `stage two N SECONDS [PICTURES]` looks into Tomb Raider II; with -SECONDS she finishes the stage.
 
 
 `stage goto N` starts level N without films, `stage state` logs Lara, `stage kit HP` gives all guns and that much

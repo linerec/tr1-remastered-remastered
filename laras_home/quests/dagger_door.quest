@@ -1,0 +1,227 @@
+; Survey of the lower gallery. The chalk lines and seven key stones use the same measures as the mason.
+[quest]
+level = 0
+
+[zone door_phone]
+area = 37.5 47.1 38.6 48.4
+height = -1650 -1010
+pin = -1280
+
+[zone door_hill]
+area = 149 34 152 38
+height = -19826 -19186
+pin = -19456
+
+[zone door_outside]
+area = 151.09 34.08 151.39 34.48
+height = -19826 -19186
+pin = -19456
+
+[zone door_inside]
+area = 149.31 37.39 149.59 37.63
+height = -19826 -19186
+pin = -19456
+
+[zone door_wall]
+area = 149.31 34.64 150.69 34.91
+height = -19826 -19186
+pin = -19456
+
+[zone door_lamp]
+area = 39.02 38.55 39.98 39.46
+height = -1650 -1010
+pin = -1280
+
+[zone door_through]
+area = 149.85 34.11 150.15 34.495
+height = -19826 -19186
+pin = -19456
+
+[talk door_ring]
+on = call home
+when = relic_peru, !dagger_call
+camera = none
+where = door_phone
+captions = yes
+at_once = yes
+prompt = The foreman
+say = foreman: Miss Croft? I've had three men up that tower. Four, if you count me.
+say = lara: How many came down?
+say = foreman: All four! It's the bloody... the length, ma'am. Thirteen paces outside. Eleven in.
+say = foreman: Built to your drawings. You try it. Start at the red peg against the cliff.
+do = set dagger_call
+do = note Up the hill, left of the Peru gateway. Chalk the red peg by the cliff.
+
+[talk door_early]
+on = enter door_hill
+when = !dagger_call, !dagger_light, !dagger_wish, door_story
+camera = none
+captions = yes
+at_once = yes
+once = yes
+say = lara: He's even copied the drain.
+
+[talk door_outside]
+on = use door_outside
+when = dagger_call, !door_long, !dagger_paced, !dagger_light
+camera = none
+where = door_outside
+prompt = Chalk the cliff end
+do = set door_mark_out
+
+[talk door_inside]
+on = use door_inside
+when = door_long, !door_short, !dagger_paced
+camera = none
+where = door_inside
+prompt = Chalk the inside corner
+do = set door_mark_in
+
+[talk door_wall]
+on = use door_wall
+when = door_short, !dagger_paced, !dagger_light
+camera = none
+where = door_wall
+prompt = Knock along the end wall
+do = set door_tap
+
+[talk door_sound]
+on = auto
+when = door_found, !dagger_paced
+camera = none
+where = door_wall
+captions = yes
+at_once = yes
+say = lara: Two hollow spots. That's where my two paces have gone.
+say = lara: I paid for forty-seven rubbings of this gate. Time I counted those as well.
+do = set dagger_paced
+do = note Count the rubbings in the lamp table drawer in the museum.
+
+[talk door_drawer]
+on = use door_lamp
+when = dagger_paced, !dagger_sheets, !dagger_dragon, !dagger_light
+camera = none
+where = door_lamp
+captions = yes
+at_once = yes
+prompt = Count the rubbings
+say = lara: Forty-five. Forty-six. And a lovely clean sheet of blotting paper.
+say = lara: No seller on the receipt. Brenda keeps the auction book down at the fish quay.
+do = set door_drawer
+do = set dagger_sheets
+do = note Who sold sheet forty-six? Ask Brenda at the fish quay.
+
+[talk door_early_glass]
+on = use door_lamp
+when = !dagger_paced, !dagger_dragon, !dagger_light
+camera = none
+captions = yes
+at_once = yes
+prompt = Read the label
+say = lara: The gate survey. Masons have had it out again.
+
+[talk door_missing]
+on = use door_lamp
+when = dagger_sheets, !dagger_dragon, !dagger_light
+camera = none
+captions = yes
+at_once = yes
+prompt = Look for the last sheet
+say = lara: Still one short.
+
+[talk door_lay]
+on = use door_lamp
+when = dagger_dragon, !dagger_light
+camera = none
+where = door_lamp
+prompt = Lay 47 over 46
+do = set door_paper
+
+[talk door_read]
+on = auto
+when = door_register, !dagger_light
+camera = none
+captions = yes
+at_once = yes
+say = lara: The broom goes in handle first. Start in the middle. Sweep left, then right, a little wider each time.
+say = lara: I'll try it in the copy after dark. No workmen. No audience.
+do = set dagger_light
+do = note The tower after dark. I can sleep in the study chair until nine.
+
+[talk door_again]
+on = use door_lamp
+when = dagger_light
+camera = none
+where = door_lamp
+prompt = Read the sweep again
+do = set door_paper
+
+[talk door_night]
+on = enter door_hill
+when = dagger_light, !dagger_door, !is night
+camera = none
+where = door_wall
+captions = yes
+at_once = yes
+once = yes
+prompt = Return at night
+say = lara: After dark. I can put my feet up in the study till nine.
+
+[talk door_key]
+on = use door_wall
+when = dagger_light, !dagger_door, is night
+camera = none
+where = door_wall
+prompt = Fit the broom handle
+; The press at this position is handled at the socket.
+
+[talk door_lunch]
+on = auto
+when = door_swung, !dagger_door
+camera = none
+captions = yes
+at_once = yes
+say = lara: Oh. There's a note with the sandwiches.
+say = lara: “Two paces, as drawn. Sandwiches to show I got here first.”
+say = lara: Well played. I'd better find Mr Shen at the Pavilion.
+do = set dagger_door
+do = note Mr Shen and his case, on the Pavilion stage.
+
+[talk door_note]
+on = use door_through
+when = dagger_door, !dagger_wish
+camera = none
+captions = yes
+at_once = yes
+prompt = Read the pencil note
+say = -: Two paces, as drawn. Sandwiches to show I got here first.
+
+[talk door_cross]
+on = use door_through
+when = dagger_wish
+camera = none
+where = door_through
+prompt = Through to the Great Wall
+do = chapter wall
+
+; Individual lines called at the heel strikes by the survey controller.
+
+[talk door_count]
+on = auto
+when = door_voice_bank
+camera = none
+captions = yes
+say = lara: One.
+say = lara: Two.
+say = lara: Three.
+say = lara: Four.
+say = lara: Five.
+say = lara: Six.
+say = lara: Seven.
+say = lara: Eight.
+say = lara: Nine.
+say = lara: Ten.
+say = lara: Eleven.
+say = lara: Twelve.
+say = lara: Thirteen.
+say = lara: Shall I time myself as well?

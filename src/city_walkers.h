@@ -4,13 +4,15 @@
 // is out of sight. Ask the diary for any citizen at any hour and it answers; those who are out of doors near the middle
 // of interest become walkers, and go on with the same day when they are followed. No game, no renderer.
 #pragma once
-#include "city_crowd.h"
+#include "city_passing.h" // JOY q_folk
 #include "city_mind.h"
 #include "city_net.h"
+#include "city_steps.h" // JOY folk
 
 namespace trmod { namespace traffic { class Traffic; } }
 namespace trmod { namespace walkers {
 struct Person;
+constexpr float kSeatFront = .54f * traffic::kMetre;          // from sitting hips to shoes
 
 enum Doing : uint8_t {
     Away,
@@ -61,6 +63,8 @@ struct Walker {
     uint8_t as = 0xFF;                  // Act he walks in, if it is not his own
     uint8_t act = 0xFF, manner = 0, eyes = 0;       // eyes: minds::Look
     bool arrived = false, hid = false;
+    uint8_t visit = 0, work_clothes = 0;
+    int16_t speaker = -1, facing = -1;
     bool leapt = false, struck = false; // out of the way of the player's car; it has touched him
     int32_t at = -1;
     uint16_t card = 0;
@@ -70,6 +74,7 @@ struct Walker {
     // her hand does to him, right and ahead; both -127..127
     uint8_t touch = 0;
     int8_t turned = 0, sway[2] = {};
+    int8_t kerb_look = 0;                 // JOY q_folk. Check traffic before stepping down.
     bool glances = false, smiles = false;       // at her, of his own accord
     bool gives = false;                 // he is making way for her, or her hand moves him
     uint8_t react = 0xFF;               // city::Act he does because of her, if he only stands there
@@ -98,6 +103,8 @@ struct Scene {
     int day = 1;                        // 0 Sunday
     int plan = -1;                      // which day of the book: 0 Monday .. 6 Sunday, 7 school holidays; -1 from day
     float rain = 0;
+    bool summer = false, snow = false;
+    bool picnic = true;
     bool person = false;                // the player, on foot or in a car
     float px = 0, pz = 0, pvx = 0, pvz = 0, phalf = 110, plen = 110, pyaw = 0;
     double minute = 0;                  // of the town's clock, for whoever decides
@@ -105,12 +112,35 @@ struct Scene {
     float crowd = 1;                    // how people and Lara on foot get past each other: city_crowd.h; 0 the old rule
     // Does something solid that the net knows nothing of, a stall, stand between two points? nullptr: nobody can say.
     bool (*solid)(float x0, float z0, float x1, float z1) = nullptr;
+    // Street physics at the walker's own height, including the treads underfoot.
+    float (*floor)(float x, float y, float z) = nullptr;
+    bool (*free)(float x, float y, float z) = nullptr;
+    bool (*canopy)(float x, float y, float z) = nullptr;
+    bool (*obstacle)(float x, float y, float z, float dx, float dy, float dz, float& nx, float& nz) = nullptr;
     // How much of its way somebody has gone, 0..1, who has been in such an act (city::ActAsideLeft..ActStaggered) for so long, and how
     // long it lasts. nullptr: a soft second.
     float (*stepped)(const Walker& w, uint8_t act, float since, float& lasts) = nullptr;
     struct Still { float x, z; };
     const Still* still = nullptr;       // people who are none of the book's and only stand there: one walks round them
     int stills = 0;
+    struct Box { float x, z, fx, fz, hw, hd; bool stall; };
+    const Box* boxes = nullptr;         // active market stalls & open seafront counters: walkers steer clear & never clip
+    int nboxes = 0;
+    bool market_ready = false;          // true once market::draw has reported active stalls/counters
+    struct Ride {
+        float x, y, z, yaw, vx, vz;
+        float front, rear, half;
+        uint8_t kind;                   // 0=bicycle, 1=moped/motorbike, 2=pushed bicycle
+        bool bell;                      // bell rang recently
+    };
+    const Ride* rides = nullptr;
+    int nrides = 0;
+    struct Parked {
+        float x, y, z, yaw;
+        float front, rear, half;
+    };
+    const Parked* parked = nullptr;
+    int nparked = 0;
 };
 struct Settings {
     int citizens = 9000;
@@ -119,6 +149,7 @@ struct Settings {
     uint32_t seed = 1997;
 };
 struct Stats {
+    int populate_us = 0, walkers_us = 0;
     int out = 0, waiting = 0, queueing = 0, sitting = 0, stuck = 0, most_stuck = 0, stepped = 0;
     // lost: found themselves beside their way, which must not happen; abroad_all: how many of all are out of doors
     // now
@@ -201,6 +232,7 @@ public:
     // city_walk_crowd.inl. Those near a point as bodies, who = slot; what Lara's hand or shoulder does to one of them in
     // the step to come; whether he could stand there: no road, no house, no stall.
     int bodies(float x, float z, float reach, crowd::Body* out, int room) const;
+    int near_walkers(float x, float z, float reach, int* out, int room) const;
     void nudge(const crowd::Push& p);
     bool can_stand(int slot, float x, float z, const Scene& w) const;
     void explain(int slot, char* text, int size) const;         // in a line, for whoever looks into it
@@ -212,6 +244,8 @@ private:
         uint8_t doing = 0, mood = 0, extra = 0, purpose = 0, nleg = 0, leg = 0, there = 0, every = 1;
         bool back = false, last = false, crossing = false, bold = false, seated = false, fled = false, stared = false,
              struck = false;
+        int16_t visit = -1;
+        float ring_x = 0, ring_z = 0;
         bool mills = false;             // on the market, with every spot at the boards taken: he stands about in the aisle, or drifts
         uint8_t tries = 0;
         // over: the crossing whose carriageway he is on; aim: the place in his diary
@@ -224,8 +258,16 @@ private:
         float phase = 0, wait = 0, until = 0, stuck = 0, fear = 0, fx = 0, fz = 0, stare = 0, chat = 0, ax = 0, az = 0,
               since = 0, push = 0, swept = 0;     // swept: the crowd takes him where he does not want to go
         float left = 0, right = 0;
+        float rest = 0, folded = 0, skirt = 0, turn = 0;
+        city::Course course; // JOY folk
+        float gait() const {
+            const float paceLimit = (doing==Run || leapt ? 4.5f : doing==Hurry ? 3.f : 2.f) * traffic::kMetre;
+            return brisk>paceLimit ? brisk : paceLimit;
+        }
         uint16_t route[64]{};           // ways to come; the high bit: from b to a
         float ox = 0, oz = 0, oyaw = 0; // where he was the step he was thought about before this one
+        float fax = 1e9f, faz = 1e9f, fay = 0, lift = 0;    // where the floor was asked for last, the ground there, how far above it he stood
+        float clx = 0, clz = 0, clear = 0;      // the way he looked along last, and how much of it is still known to be free
         float party = 0;                // which side of the one he goes with
         uint16_t line = 0;              // of the book: which one of today's he is at
         // What the mind wants of him: ask, seconds until it is asked again; halt: he stands where he walked; aside: on a
@@ -244,14 +286,33 @@ private:
         float offr = 0, shy = 0;        // shy: how much wider a berth than others he gives it
         uint32_t turned = 0;            // the step he last looked for a way round it
         uint8_t turns = 0;              // and how often he has
+        passing::Bend bend;
+        bool outer = false;
+        float partner_side = 0, kerb_check = 0;
+        crowd::V2 inland;
         crowd::Nearby by;               // what he makes of Lara
     };
     void grid();
+    void conversations(const Scene&);
+    void add_to_grid(int me);
+    bool vacant(const Man&, int first, const int* party, int count) const;
+    uint32_t fill_ = 0;
+    bool placing_ = false;
+    int64_t deadline_ = 0;
     bool route(Man&, int place);
     bool route(Man&, uint32_t way, float s, float x, float z);
     bool up_to(Man&);
     bool way_at(float x, float z, float reach, uint16_t& way, float& s) const;
-    bool wake(const Scene&, uint32_t citizen, bool anywhere);
+    bool wake(const Scene&, uint32_t citizen, bool anywhere, int outing = -1);
+    struct Outing { uint16_t from, to; uint8_t purpose, trade; };
+    std::vector<Outing> outings_;
+    std::vector<int16_t> visiting_;
+    std::vector<std::vector<uint16_t>> nearby_;
+    unsigned next_outing_ = 0, guest_ = 0;
+    float centre_x_ = 0, centre_z_ = 0;
+    int opening_ = -1;
+    void invitations(const Scene& w);
+    void invite(const Scene& w, unsigned count);
     void errand(Man&, int me, const Scene&);
     void set_out(Man&, int me, int place);
     void think(Man&, int me, const Scene&, float dt);
@@ -304,14 +365,26 @@ private:
     float pace(uint32_t citizen) const;
     float walk_hours(int from, int to, float pace) const;       // on the clock, by the crow and a third
     int now_line(const Entry* e, int n, float hour) const;
-    void queue_spot(int place, int rank, float& x, float& z, float& yaw) const;
+    void queue_spot(int place, int rank, float& x, float& z, float& yaw, float rain = 0.f, float* out_s = nullptr) const;
+    void alight_at(int stop, const Scene& w);
+    void build_vehs(const Scene& w);
+    bool safe_spot(const Man& m, float tx, float tz, const Scene& w, bool allow_road) const;
+    bool clear_of_vehs(float x, float y, float z, float pad, const Man* from=nullptr) const;
+    void dodge_traffic(Man& m, const Scene& w, float dt);
+    void spot(int place, int rank, float& x, float& z, float& yaw) const;
+    passing::View view_{};
+    void leave_room(const Scene&);
+    void pass_step(Man&, int, const Scene&, float);
+    void space(Man&, int me, const Scene&, float dt);
 
     traffic::Net* net_ = nullptr;
+    const traffic::Traffic* traffic_ = nullptr;
     Settings set_;
     const Book* book_ = nullptr;
     Will will_;
     int plan_ = 0;
     uint32_t citizens_ = 0, cursor_ = 0, tick_ = 0;
+    float rain_ = 0;                                        // of this step: umbrellas need more room in a queue
     int64_t followed_ = -1;
     std::vector<Man> men_;
     std::vector<Walker> out_;
@@ -322,9 +395,20 @@ private:
     int milling_ = 0;                                           // Man::mills, and who is with them
     std::vector<uint8_t> side_;                                 // where several have room: which of their spots are taken
     std::vector<uint16_t> by_kind_[traffic::PlaceKinds];
+    std::vector<uint8_t> by_market_;                            // within thirty metres of a pitch: the market draws people there on its days
     std::vector<std::pair<float, uint16_t>> homes_;             // by the room in them, added up
     std::vector<int32_t> cell_, next_;                          // who is near whom
     std::vector<int32_t> cell_used_;
+    struct VehBox {
+        float x, y, z, sn, cs, vx, vz, speed;
+        float front, rear, half, rad;
+        uint8_t kind;                   // 0=car/bus/van, 1=bicycle, 2=moped/moto, 3=parked car, 4=pushed bike
+        bool heavy, bell;
+    };
+    static constexpr int kVCells = 64;
+    static constexpr float kVCell = 8 * traffic::kBlock;
+    std::vector<VehBox> vehs_;
+    std::vector<int16_t> vcell_, vnext_, vcell_used_;
     std::vector<float> path_cost_;
     std::vector<uint32_t> path_mark_;
     std::vector<int32_t> path_from_;

@@ -490,3 +490,5 @@ int main(int argc, char** argv) {
     std::printf("%s: %d failed\n", failed ? "FAILED" : "ALL PASS", failed);
     return failed != 0;
 }
+
+#include "stubs_fight.h"

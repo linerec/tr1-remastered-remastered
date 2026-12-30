@@ -19,7 +19,7 @@ def materials():
     """The town's own numbers of its materials (city/mesh.py)."""
     s = (Path(__file__).resolve().parent.parent/'city'/'mesh.py').read_text()
     names = re.findall(r"'(\w+)'", s[s.index("'wall'"):s.index("'paintline'")+12])
-    return {n: names.index(n) for n in ('asphalt', 'grass', 'paintline')}
+    return {n: names.index(n) for n in ('asphalt', 'grass', 'paintline', 'rustic', 'limestone')}
 
 
 def part(land):
@@ -41,6 +41,11 @@ def part(land):
         q = np.stack([k[:-1, :-1], k[:-1, 1:], k[1:, 1:], k[1:, :-1]], -1).reshape(-1, 4)
         f = v['fade']
         some = (f[:-1, :-1]+f[:-1, 1:]+f[1:, 1:]+f[1:, :-1]).ravel() > 0
+        if m == mat['grass']:
+            # The zero-fade corner of a two-block cell can be in the sea. Keep its whole face inland.
+            shore = plan.coast_x(z)
+            offshore = (z >= plan.BEND) & (x > shore)
+            some &= ~offshore.ravel()[q-base].any(1)
         q = q[some]
         tris.append(q[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3))
         out.append(v.ravel())
@@ -80,7 +85,31 @@ def part(land):
         keep *= (x < plan.coast_x(zz)-1.5) & (x > plan.LAND[0]+1)
         order = slice(None, None, -1) if sg < 0 else slice(None)
         lay(x[:, order], zz[:, order], 5-low[:, None]*.4, mat['grass'], keep[:, order])
+    # West of the first country room the sector rim was an invisible wall. Face it in stone.
+    wall(out, tris, mat, land.edge['H'][:, 0])
     v, q = np.concatenate(out), np.concatenate(tris)
     data = struct.pack('<II', len(v), q.size)+v.tobytes()+q.astype('<u4').tobytes()
     print(f'join: {len(v)} corners, {len(q)} triangles')
     return b'JOIN'+struct.pack('<I', len(data))+data
+
+
+def wall(out, tris, mat, height):
+    def face(points, normal, stone):
+        v = np.zeros(4, VERTEX)
+        v['p'], v['n'][:, :3], v['mat'], v['fade'] = points, normal, mat[stone], 1
+        a = sum(len(row) for row in out)
+        out.append(v)
+        tris.append(a+np.array([[0, 1, 2], [0, 2, 3]]))
+
+    z = int(plan.NORTH*S)
+    for u in range(132):
+        a, b = (u-180)*S, (u-179)*S
+        y = height[2*u:2*u+3]
+        top = int(max(y))+960
+        for lo, hi, depth, stone in ((int(min(y))-870, top, 178, 'rustic'), (top, top+70, 200, 'limestone')):
+            face([(a, lo, z), (b, lo, z), (b, hi, z), (a, hi, z)], (0, 0, 127), stone)
+            face([(b, lo, z-depth), (a, lo, z-depth), (a, hi, z-depth), (b, hi, z-depth)], (0, 0, -127), stone)
+            face([(a, hi, z), (b, hi, z), (b, hi, z-depth), (a, hi, z-depth)], (0, 127, 0), stone)
+            for x, side in ((a, -1), (b, 1)):
+                p = [(x, lo, z), (x, lo, z-depth), (x, hi, z-depth), (x, hi, z)]
+                face(p[::side], (127*side, 0, 0), stone)

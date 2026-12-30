@@ -7,7 +7,7 @@
 #include <cstdint>
 
 namespace trmod { namespace thought {
-constexpr uint32_t kMagic = 0x32485454, kNobody = ~0u;      // "TTH2"
+constexpr uint32_t kMagic = 0x33485454, kNobody = ~0u;      // "TTH3"
 constexpr int kNear = 7, kMoves = 16, kWaits = 16, kOn = 16; // near: [0] the one she speaks to, then at most six candidates
 enum : uint32_t { Sleeping = 1, Listening = 2, Rain = 4, Fog = 8, Snow = 16, Korean = 32, CarTalk = 64 };          // CarTalk times small::car_talk()
 enum Next : uint8_t { Stay, Go, Along };                    // after an answer: he stays, goes on, walks a little way with her
@@ -47,10 +47,19 @@ struct More { uint32_t pair[2], serial, spare; Line line[4]; };                 
 struct Moved { uint32_t citizen; int8_t scale[5]; uint8_t deed, promise, outcome, feel[8]; float due; uint32_t matter; };
 struct Wait { uint32_t citizen, from, to, place, why; };
 struct Budget { uint32_t state, hour, hour_most, day, day_most, requests, share, price; };        // tokens; share: % without a model
+// Last six moves, claim sources, legal answer and legal rows. Metadata is ASCII, words UTF-16.
+struct Frame {
+    uint32_t serial,citizen;
+    char meta[512];
+    wchar_t line[192],claims[3][96],rows[3][80];
+};
+static_assert(sizeof(Frame)==1960,"thoughtwire frame");
+bool connected();
 struct Block {
     Ask ask;
     Mind near_[kNear];
     On on[kOn];
+    Frame frame;
     Give give;
     Ready ready[kNear];
     Shown shown, beat;                                      // beat: the breath while a model writes
@@ -61,13 +70,14 @@ struct Block {
     Budget budget;
 };
 static_assert(sizeof(Mind) == 3780 && sizeof(Ready) == 840 && sizeof(Shown) == 28 && sizeof(Moved) == 28 &&
-              sizeof(Block) == 35260, "thoughtwire.py has the same layout");
+              sizeof(Block) == 37220, "thoughtwire.py has the same layout");
 
 struct Now {
     double minute = 0, town = 0;                            // of the minds, by the calendar; and town::minutes, by which her fame goes
     uint32_t tick = 0, flags = 0, with = kNobody;           // with: the citizen she speaks to
     uint32_t pair[2] = {kNobody, kNobody};                  // two she listens to, and for how long already
     float listened = 0;
+    const Frame* frame = nullptr;
     const On* on = nullptr;
     int on_n = 0;
     uint32_t finished = 1u << 21;                                // chapters of the games: fame::finished()

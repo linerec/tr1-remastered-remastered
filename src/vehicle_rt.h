@@ -40,6 +40,8 @@ void rest_boarding();                   // she has just got off something: for 0
 bool boarding_rests();
 // Room for her to stand near something she cannot get off otherwise, from so far on outwards: into c its place (common.h).
 bool room_beside(float x, float y, float z, int room, float from, Carry& c);
+bool strike_lara(uint8_t* lara, float vx, float vz, bool dead);    // by a train; dead: she stays down until raise_lara
+void raise_lara(uint8_t* lara);
 bool knock_lara(uint8_t* lara, float vx, float vz, float speed);   // run into on foot: she rolls and gets up; units a tick
 bool is_garage_ui_open();
 bool at_garage();                 // the garage key is the garage's: her car or she herself stands in a bay, or its list is open
@@ -61,7 +63,7 @@ struct TourerState { float x = 0, y = 0, z = 0, yaw = 0, speed = 0; bool engine 
 bool tourer(TourerState& out);
 bool horn_just_now();                   // she has sounded the horn of whatever she drives within the last second
 void tourer_lamps(bool on);             // its lamps while it stands, until told otherwise
-void earn(int pence);                   // into her purse, and kept
+bool earn(int pence);                   // into her purse, and kept
 motionkit::RoadGrade exchange_road(int car);
 owner::Window owner_window(int car,int driver,bool latch,float& progress);
 

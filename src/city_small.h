@@ -32,6 +32,7 @@ struct Now {
     float deed_ago = 0;                                     // minutes
     bool deed_good = false;
     std::wstring teller;                                    // who told him, as he calls him
+    bool waiting_together = false;
     bool panel = true;                                      // she has the rows for an answer, should he ask her something
     const thought::On* on = nullptr;                        // the occasions with somebody in the street now (small_hints.txt)
     int on_n = 0;

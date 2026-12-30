@@ -28,6 +28,7 @@
 
 namespace trmod {
 uint8_t* g_base = nullptr;
+namespace gaze { void poll(void*, int16_t, int16_t) {} void rest() {} }      // (the heavier look: gaze_test)
 void log(const char* fmt, ...) {
     va_list a;
     va_start(a, fmt);
@@ -959,9 +960,9 @@ int main() {
         check(view().cheat_n==oldRows+1,"Home adds one driving submenu");
         for(int i=0; i<ui::kMaxCheats && view().cheat_sel!=oldRows; ++i) key(K_DOWN);
         key(K_ENTER);
-        check(view().roads && view().cheat_n==roads::count,"driving submenu lists all checkpoints");
+        check(view().cheat_page==2 && view().cheat_n==roads::count,"driving submenu lists all checkpoints");
         key(K_ESC);
-        check(!view().roads && roads::pending()==-1,"back cancels the trip");
+        check(view().cheat_page==0 && roads::pending()==-1,"back cancels the trip");
         key(K_ENTER); key(K_DOWN); key(K_ENTER);
         check(roads::pending()==1 && !roads::request(3),"one request per trip");
         roads::reset();
@@ -1342,3 +1343,5 @@ int main() {
     printf(g_fail ? "RESULT: FAIL (%d)\n" : "RESULT: ALL PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }
+
+#include "stubs_fight.h"

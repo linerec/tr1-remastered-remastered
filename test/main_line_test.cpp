@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <deque>
 #include <map>
+#include <algorithm>
+#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
@@ -26,6 +28,7 @@ static int bad = 0;
 static void fail(const std::string& what) { if (++bad <= 30) printf("FAIL %s\n", what.c_str()); }
 
 // What quest.cpp's GameWorld says, from what a record holds (home_resume.inl).
+static bool films = false;                  // are the films of the mod shown
 struct Life : World {
     std::set<std::string> flags, seen_;
     bool key = false, guns = false, watched = false, complete = false;
@@ -34,8 +37,10 @@ struct Life : World {
         if (n == "tr1_complete") return complete;
         if (n == "prologue") return !complete;
         if (n == "gate_open" && complete) return true;
-        if (n == "door_open") return complete || flags.count("town_clothes") != 0;
-        if (n == "contract") return complete || (watched && flags.count("hired"));
+        if (n == "door_open") return complete || !flags.count("called") || flags.count("town_clothes") != 0;
+        if (n == "contract") return complete || watched;
+        if (n == "telephone_film") return films;
+        if (n == "museum_open") return flags.count("(lever)") != 0;
         return flags.count(n) != 0;
     }
     bool has(int o) const override { return (o == item_object("key1") && key) || (o == item_object("pistols") && guns); }
@@ -52,7 +57,6 @@ struct Life : World {
 static Script s;
 // Of the talks played only those that somebody asks about, or that play once, make one life different from another.
 static std::set<std::string> counts;
-static bool films = false;                  // are the films of the mod shown
 
 static void play(Life& w, int t, int depth, bool broken) {
     if (t < 0 || depth > 8) return;
@@ -61,7 +65,7 @@ static void play(Life& w, int t, int depth, bool broken) {
     if (broken) return;                     // the level ended under the scene: heard, but nothing came of it
     int next = -1;
     for (const Action& a : q.actions) switch (a.kind) {
-        case Action::kSet: w.flags.insert(a.arg); break;
+        case Action::kSet: if (a.arg != "line_photo_seen" && a.arg != "line_nell" && a.arg != "line_thanks") w.flags.insert(a.arg); break;     // (looks at a photograph)
         case Action::kClear: w.flags.erase(a.arg); break;
         case Action::kChapter: if (a.arg == "briefing" && w.flag("town_clothes") && !w.watched) { w.watched = true; w.flags.insert("briefed"); } break;
         case Action::kPlay: next = s.talk_index(a.arg); break;
@@ -88,10 +92,11 @@ static void load(Life& w) {                 // home_resume.inl settle()
     }
     if (!w.flag("briefed")) for (const char* t : {"rain_entrance", "appointment", "hill_call"}) w.seen_.erase(t);
 }
-// Where she can get to: the study and the library until she is dressed for town; past Winston when he lets her.
+// Where she can get to: everywhere before the call, then the study, the library and the gallery until she is dressed for town; past Winston when he
+// lets her. The gallery is shut until the lever in the tower is pulled, and stays open.
 static bool reaches(const Life& w, const std::string& place) {
-    static const std::set<std::string> in = {"desk", "study_exit", "wardrobe"}, over = {"china", "peru_door", "lookout"};
-    if (in.count(place)) return true;
+    static const std::set<std::string> in = {"desk", "study_exit", "wardrobe", "gallery", "line_case", "line_six", "line_seven", "line_portrait", "line_roll"}, over = {"china", "peru_door", "lookout"};
+    if (in.count(place)) return place == "desk" || place == "study_exit" || place == "wardrobe" || w.flags.count("(lever)") != 0;
     return w.flag("door_open") && (!over.count(place) || w.flag("gate_open"));
 }
 static bool in_town(const Life& w, const std::string& id) {         // he is there on some day at some hour
@@ -125,13 +130,14 @@ static std::vector<Did> all_she_can(const Life& w, const std::set<std::string>& 
         const int t = pick(s, 0, Trigger::kTalk, id, w);
         if (t >= 0 && in_town(w, id)) add("talks to " + id, w, t);
     }
+    if (w.flag("door_open") && !w.flags.count("(lever)")) { Life v = w; v.flags.insert("(lever)"); by_itself(v); r.push_back({"enters line_gate", v}); }      // and climbs
     if (w.flag("door_open") && !w.key) { Life v = w; v.key = true; by_itself(v); r.push_back({"takes the key", v}); }
     if (w.flag("door_open") && !w.guns) { Life v = w; v.guns = true; by_itself(v); r.push_back({"takes the pistols", v}); }
     { Life v = w; load(v); by_itself(v); r.push_back({"saves and loads", v}); }
     return r;
 }
 static bool away(const Life& w) {           // the road to the caves is open to her (quest.cpp, Action::kChapter)
-    return w.complete || (w.flags.count("gate_open") && w.flags.count("hired") && w.flags.count("dressed") && w.watched && w.guns);
+    return w.complete || (w.flags.count("gate_open") && w.flags.count("dressed") && w.watched && w.guns);
 }
 
 static void every_way(bool complete, const std::set<std::string>& people) {
@@ -180,7 +186,7 @@ static void every_way(bool complete, const std::set<std::string>& people) {
                 bool leads = false;
                 for (const auto& d : can) {
                     const bool there = d.what == "enters " + place || d.what == "uses " + place || d.what == "talks to " + place ||
-                        (place == "poolkey" && d.what == "takes the key") || (place == "pistols" && d.what == "takes the pistols") || (place == "winston" && d.what == "enters gate");
+                        (place == "line_case" && d.what == "uses line_seven") || (place == "poolkey" && d.what == "takes the key") || (place == "pistols" && d.what == "takes the pistols") || (place == "winston" && d.what == "enters gate");
                     leads |= there && (d.then.flags != w.flags || d.then.key != w.key || d.then.guns != w.guns || d.then.watched != w.watched);
                 }
                 if (!leads) fail("the journal sends her to " + place + " for nothing, after: " + story(k) + "   [" + w.name() + "]");
@@ -201,10 +207,31 @@ static void every_way(bool complete, const std::set<std::string>& people) {
     printf("  %s: %zu lives, %zu of them at the mountain, %zu without a way there\n", complete ? "TR1 finished" : "a new game", life.size(), ends, lost);
     if (life.size() < 20) fail("so few lives: something is not read");
 }
-int main() {
+int main(int argc, char** argv) {
     load_dir(L"laras_home\\quests", L"en", s);
     for (const auto& p : s.problems) fail(p);
     if (s.talks.size() < 60) { printf("RESULT: no quests read (run from the root of the tree)\n"); return 1; }
+    // The gallery and the four parts of the dagger's story stand beside the way to the mountain: each is walked with the main line on its
+    // own (all at once they would only multiply the lives), and what they set may not decide anything on the main line.
+    static const char* const beside[] = {"museum.quest", "dagger_door.quest", "dagger_shen.quest", "dagger_play.quest", "dagger_roofs.quest", "venice.quest", "ropeway.quest", "rig.quest"};
+    const Script whole = s;
+    const auto of_side = [&](const Talk& t) { for (const char* f : beside) if (t.file == f) return true; return false; };
+    std::set<std::string> theirs;
+    for (const auto& t : whole.talks) if (of_side(t)) for (const auto& a : t.actions) if (a.kind == Action::kSet || a.kind == Action::kClear) theirs.insert(a.arg);
+    for (const auto& t : whole.talks) if (!of_side(t)) for (const auto& c : t.when)
+        if (c.kind == Cond::kFlag && theirs.count(c.arg)) printf("  %s asks for %s, which the side stories set\n", t.id.c_str(), c.arg.c_str());
+    // The twelve old things in the gallery are left out of the walk: they ask for the open door and set nothing but their own marks.
+    for (const auto& t : whole.talks) if (t.id.compare(0, 6, "thing_") == 0) {
+        for (const auto& c : t.when) if (c.arg.compare(0, 7, "museum_") != 0) fail(t.id + " asks for " + c.arg);
+        for (const auto& a : t.actions) if (a.arg.compare(0, 7, "museum_") != 0) fail(t.id + " does " + a.arg);
+    }
+    const char* only = argc > 1 ? argv[1] : nullptr;
+    for (const char* side : beside) {
+    if (only && strcmp(only, side)) continue;
+    s = whole; counts.clear();
+    s.talks.erase(std::remove_if(s.talks.begin(), s.talks.end(), [&](const Talk& t) { 
+        return (of_side(t) && t.file != side) || t.id.compare(0, 6, "thing_") == 0; }), s.talks.end());
+    printf("  with %s\n", side);
     // Those of the main line; the visitors' own talks change nothing for it and would multiply the lives.
     const std::set<std::string> people = {"winston", "punk", "porter", "foreman"};
     std::set<std::string> asked;
@@ -216,13 +243,14 @@ int main() {
     }
     for (const auto& t : s.talks) if (asked.count(t.id) || t.on == Trigger::kAuto) counts.insert(t.id);
     // Of these only the ones that can differ on the way: errands and sights are walked by quest_test.
-    for (auto it = counts.begin(); it != counts.end();) it = it->compare(0, 6, "downs_") == 0 || it->compare(0, 8, "journey_") == 0 ? counts.erase(it) : ++it;
+    for (auto it = counts.begin(); it != counts.end();) it = it->compare(0, 6, "downs_") == 0 || it->compare(0, 5, "line_") == 0 || it->compare(0, 8, "journey_") == 0 ? counts.erase(it) : ++it;
     printf("  %zu talks, %zu of them remembered\n", s.talks.size(), counts.size());
     for (const bool shown : {false, true}) {            // the call at the study's door, and as a film
         films = shown;
         printf("  our films %s\n", shown ? "shown" : "switched off");
         every_way(false, people);
         every_way(true, people);
+    }
     }
     printf(bad ? "RESULT: %d FAILED\n" : "RESULT: ALL PASS\n", bad);
     return bad != 0;

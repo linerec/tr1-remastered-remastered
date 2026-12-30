@@ -52,6 +52,8 @@ struct {
     int queue = -1;                                         // the place whose queue she has joined at the end, as one does
     double joined = 0;
     double last[minds::DeedKinds] = {};
+    uint32_t grumbled[48] = {}, glance = 0;
+    int keepers = 0;
 } g;
 Said said_;
 bool saying = false;
@@ -338,6 +340,37 @@ void join(minds::World& w) {
     w.point = &point;
 }
 void close() { g = {}; saying = false; }
+void clatter(float x, float y, float z, bool hers) {
+    if (!g.on || !minds::ready() || g.tick < g.glance || g.her.room >= 0) return;
+    g.glance = g.tick + 22;                                 // one glance for the whole spill
+    const auto sees = [&](const walkers::Walker& w, float reach) {
+        if (std::fabs(w.now.y - y) > 850 || metres(w.now.x, w.now.z, x, z) > reach) return false;
+        const float a[] = {w.now.x, w.now.y + 640, w.now.z}, b[] = {x, y + 55, z};
+        return !g.was.wall || !g.was.wall(a, b);
+    };
+    for (int i = 0; i < g.w.folk->size(); ++i) {
+        const auto& w = (*g.w.folk)[i];
+        if (w.doing == walkers::Stand && sees(w, 5) && !(g.was.on_duty && g.was.on_duty(w.id)))
+            g.w.folk->hold(w.id, x, z, .65f + .5f * share(w.id, g.tick));
+    }
+    if (!hers || !g.was.indoors || saying || g.keepers == 48) return;
+    int count = 0;
+    const auto* list = g.was.indoors(count);
+    float best = 3.6f;
+    uint32_t owner = ~0u;
+    for (int i = 0; list && i < count; ++i) {
+        const auto& s = list[i];
+        if (s.room != -1 || s.within != walkers::AtCounter || s.w.id == ~0u || !sees(s.w, best)) continue;
+        best = metres(s.w.now.x, s.w.now.z, x, z);
+        owner = s.w.id;
+    }
+    if (owner == ~0u || g.w.book->age(owner) < 18 ||
+        std::find(g.grumbled, g.grumbled + g.keepers, owner) != g.grumbled + g.keepers) return;
+    g.grumbled[g.keepers++] = owner;
+    said_ = {owner, L"Mind the stock. I've only just put it out.",
+             L"\ubb3c\uac74 \uc880 \uc870\uc2ec\ud574 \uc918\uc694. \ubc29\uae08 \ub0b4\ub193\uc558\ub294\ub370."};
+    saying = true;
+}
 void step(const Her& her, const minds::Now& n) {
     if (!g.on || !minds::ready()) return;
     g.her = her;
@@ -368,15 +401,16 @@ int items(Item* out, int room) {
 }
 namespace {
 enum What : uint8_t { Nothing, PicksUp, TakesPurse, GivesBack, GivesCoin };
+What shown = Nothing;                                    // what she has been offered stays a little beyond its reach
 What within(Offer& o) {
     if (g.her.riding || g.her.armed || g.her.room >= 0) return Nothing;
     What best = Nothing;
     o.off = 9;
     const auto weigh = [&](What w, float x, float z, float reach, Key key) {
         const float dx = x - g.her.x, dz = z - g.her.z, d = std::hypot(dx, dz) / kM;
-        if (d > reach) return;
+        if (d > reach + (w == shown ? .35f : 0.f)) return;
         const float off = d < .5f ? 0.f : std::fabs(std::remainder(std::atan2(dx, dz) - g.her.yaw, 6.2831853f));
-        if (off > 1.1f || off >= o.off) return;
+        if (off > (w == shown ? 1.4f : 1.1f) || off >= o.off) return;
         const Two& t = kSaid[kFirst[key]];
         o = {t.en, t.ko, off, d};
         best = w;
@@ -389,7 +423,7 @@ What within(Offer& o) {
 }
 }
 void leapt() { if (g.on && g.step != None) over(60); g.kind_one = ~0u; g.over_her = false; }
-bool offers(Offer& out) { return g.on && within(out) != Nothing; }
+bool offers(Offer& out) { shown = g.on ? within(out) : Nothing; return shown != Nothing; }
 bool takes() {
     Offer o;
     if (!g.on) return false;

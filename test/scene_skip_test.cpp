@@ -23,6 +23,7 @@
 
 namespace trmod {
 uint8_t* g_base = nullptr;
+namespace gaze { void poll(void*, int16_t, int16_t) {} void rest() {} }      // (the heavier look: gaze_test)
 void log(const char* fmt, ...) {
     va_list a;
     va_start(a, fmt);
@@ -346,6 +347,31 @@ static void test_gate_blocks_held_jump_after_skip() {
     CHECK(poll(blk, 0) == 0);
     g_fake_poll_bits = tr1::IN_JUMP;
     CHECK(poll(blk, 0) == tr1::IN_JUMP);
+
+    constexpr uint32_t kFeet = 1;                              // forward
+    // A talk in the town she may walk about in: her feet reach the game, nothing else does, and she goes on when it ends.
+    g_fake_poll_bits = 0;
+    poll(blk, 0);
+    input_gate_set(GATE_TOWN, true);
+    g_fake_poll_bits = kFeet | tr1::IN_JUMP;
+    CHECK(poll(blk, 0) == 0);
+    input_gate_pass(15u, true);
+    CHECK(poll(blk, 0) == kFeet);
+    input_gate_take_shut();
+    poll(blk, 0);
+    CHECK((input_gate_take_shut() & (kFeet | tr1::IN_JUMP)) == (kFeet | tr1::IN_JUMP));      // the talk still sees both
+    input_gate_set(GATE_DIALOGUE, true);
+    CHECK(poll(blk, 0) == 0);                                   // something else has come up: she stands
+    input_gate_set(GATE_DIALOGUE, false);
+    CHECK(poll(blk, 0) == kFeet);
+    input_gate_set(GATE_TOWN, false);
+    CHECK(poll(blk, 0) == kFeet);                     // the jump key has to be let go first
+    g_fake_poll_bits = 0;
+    poll(blk, 0);
+    input_gate_set(GATE_TOWN, true);
+    g_fake_poll_bits = kFeet;
+    CHECK(poll(blk, 0) == 0);                                   // and the next talk begins shut
+    input_gate_set(GATE_TOWN, false);
 
     g_base = nullptr;
 }

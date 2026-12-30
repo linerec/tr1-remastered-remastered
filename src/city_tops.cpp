@@ -1,4 +1,5 @@
 #include "city_tops.h"
+#include "stride.h" // JOY stride
 
 #include <algorithm>
 #include <cmath>
@@ -7,6 +8,7 @@
 #include "city_moves.h"
 #include "city_physics.h"
 #include "city_sound.h"
+#include "feelsound.h" // JOY sound
 #include "common.h"
 #include "game_tr1.h"
 #include "home_decks.h"
@@ -24,6 +26,7 @@ CarPose perch;                                      // under her feet
 Footing foot;
 float falling = 0;                                  // her fall in the tick before, units
 bool swims = false;
+bool in_town = false;
 
 void homes(float x, float y, float z) {
     veh_rt::Standing s[16];
@@ -46,10 +49,12 @@ bool on_top(const CarTop& top, float feet, float climb) { return (top.on ? (std:
 }
 
 namespace tops {
-void nobody() { round_n = 0; perch = {}; foot.on = Footing::Nothing; falling = 0; }
+const CarPose* nearby(int& count) { count = round_n; return round_; } // JOY over
+void nobody() { round_n = 0; perch = {}; foot.on = Footing::Nothing; falling = 0; in_town = false; }
 bool on_something() { return perch.any(); }
 
 void look(uint8_t* it, bool town) {
+    in_town = town;
     const float x = float(at<int32_t>(it, tr1::ITEM_POS_X)) - kX0, y = kY0 - float(at<int32_t>(it, tr1::ITEM_POS_Y)), z = float(at<int32_t>(it, tr1::ITEM_POS_Z)) - kZ0;
     round_n = 0;
     if (town) {
@@ -90,6 +95,7 @@ bool floor(float x, float z, float feet, bool air, float& best, int* things, int
     // On a car a windscreen is a step, not a wall; from the street the same height is out of reach. Out of the water she pulls herself
     // up as at a quay.
     const float climb = air ? kLeap : swims ? 520.f : perch.any() ? 250.f : kStep;
+    if (in_town && !swims) cityphys::treads(x,feet,z,air ? kLeap : stride::link().single ? 195.3f : kStep,best); // JOY stride
     bool any = false;
     for (int i = 0; i < round_n; ++i) {
         const CarPose& c = round_[i];
@@ -148,7 +154,8 @@ void after(uint8_t* it) {
         foot.speed = speed; foot.dented = false;
         ++foot.landings;
         const float p[3] = {x, y, z};
-        citysound::hit(p, foot.on == Footing::Rail ? cityphys::WOOD : cityphys::STEEL, 500.f + 320.f * speed, 60.f, false,
+        if (!in_town || !feelsound::land(foot.on==Footing::Rail?int(cityphys::WOOD):int(feelsound::Car),speed*speed/25)) // JOY sound
+            citysound::hit(p, foot.on == Footing::Rail ? cityphys::WOOD : cityphys::STEEL, 500.f + 320.f * speed, 60.f, false,
                        (1 << 21) + (perch.thing >= 0 ? perch.thing : 100000 + (std::max)(perch.slot, perch.rail)));
         car_drop(perch, x, z, kHer, speed);
         // From a first floor a roof keeps the mark of her boots. A jump on the spot does nothing to it.

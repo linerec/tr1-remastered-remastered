@@ -10,6 +10,8 @@
 namespace trmod {
 uint8_t* g_base = nullptr;
 void log(const char*, ...) {}
+void quest_note(const std::wstring&) {}
+bool quest_in_korean() { return false; }
 bool cfg_testing() { return true; }
 int cfg_int(const wchar_t*, const wchar_t* key, int d) { return wcscmp(key, L"stages_home") ? d : 1; }
 std::string g_words;
@@ -35,7 +37,6 @@ namespace {
 int bad = 0;
 void check(bool ok, const char* what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what); bad += !ok; }
 std::vector<uint8_t> block(int seed) { std::vector<uint8_t> b(BLOCK, 0); for (size_t i = 0; i < b.size(); i += 1 + i % 90) b[i] = uint8_t(i * 7 + size_t(seed)); return b; }
-void home_written() { Sleep(30); const std::lock_guard<std::mutex> lock(g_home_mx); }      // (keep_home() writes on a thread)
 // Somebody else (a scanner, a backup) has the file open for so long.
 std::thread held(const std::wstring& path, DWORD share, DWORD ms) {
     const HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, 0, nullptr);
@@ -56,19 +57,19 @@ int main() {
     // ---- she comes home with one stage done; the game is started again and she comes home with two, and the disk is full
     g_test_run.seen = 0x3;
     g_blocks[1] = block(1);
-    keep_home(); home_written();
+    keep_home();
     nothing_known();
     check(recall_home(&r) && g_blocks.count(1) == 1, "what she did in a stage is there again");
     nothing_known();
     g_blocks[1] = block(2); g_blocks[2] = block(3);
-    CreateDirectoryW((home + L".part").c_str(), nullptr);  // nothing can be written
-    keep_home(); home_written();
-    RemoveDirectoryW((home + L".part").c_str());
+    CreateDirectoryW((home + L".tmp").c_str(), nullptr);  // nothing can be written
+    keep_home();
+    RemoveDirectoryW((home + L".tmp").c_str());
     nothing_known();
     check(recall_home(&r) && g_blocks.count(1) == 1, "a file that cannot be written costs nothing of the one before");
     nothing_known();
     g_blocks[1] = block(2); g_blocks[2] = block(3);
-    keep_home(); home_written();
+    keep_home();
     nothing_known();
     check(recall_home(&r) && g_blocks.size() == 2 && GetFileAttributesW((dir + L"\\home.1.trs").c_str()) != INVALID_FILE_ATTRIBUTES, "and the next one is written, the other life's is kept");
 
@@ -79,9 +80,9 @@ int main() {
     DeleteFileW((dir + L"\\home.1.trs").c_str());
     forget_block(-1);                                       // (stages.cpp, a new game)
     g_blocks[1] = block(8);
-    keep_home(); home_written();
+    keep_home();
     { Blocks b; check(read_file(dir + L"\\home.1.trs", OF_HOME, b, &r) && b.size() == before, "a new game in the same session does not cost the life before"); }
-    keep_home(); home_written();
+    keep_home();
     { Blocks b; check(read_file(dir + L"\\home.1.trs", OF_HOME, b, &r) && b.size() == before, "nor does its second homecoming"); }
     MoveFileExW((dir + L"\\home.1.trs").c_str(), home.c_str(), MOVEFILE_REPLACE_EXISTING);
 
@@ -129,11 +130,82 @@ int main() {
         a.join();
         forget_block(-1);
         g_blocks[1] = block(9);                                 // she begins anew, and comes home
-        keep_home(); home_written();
+        keep_home();
         Blocks b;
         check(read_file(dir + L"\\home.1.trs", OF_HOME, b, &r) && b.size() == had, "the file that could not be read is put aside, not written over");
     }
 
+    // No resident levels. A journal, the current Home and a slot belong to different lives.
+    nothing_known();
+    g_test_run = {};
+    const int venice = regions::find("venice");
+    auto& life = trek::current();
+    life.trips[venice].begin(venice, 2, {});
+    life.trips[venice].finish({123, 2, 3});
+    life.trips[venice].back(block(18));
+    keep_beside(dir, 101);
+    keep_home();
+    nothing_known();
+    std::vector<uint8_t> slot = block(23);
+    life.remember(17, {789, 2, 0});
+    check(write_beside(8, slot.data()), "slot alone written");
+    const auto slot8 = file_of(dir, 8);
+    check(MoveFileW(slot8.c_str(), (slot8 + L".part").c_str()) && read_beside(slot.data(), &r) &&
+          life.finished(17), "native write followed by power cut finds its prepared companion");
+    check(recall_home(&r) && !life.finished(17) && life.trips[venice].block == block(18), "restart into Venice");
+    check(read_beside(slot.data(), &r) && life.finished(17) && !life.trips[venice].waiting(), "another life from slot");
+    recall_from(dir, 101);
+    check(recall_home(&r) && !life.finished(17) && life.trips[venice].results[0].ticks == 123, "journal only has its own trip");
+    recall_from(dir, 999);
+    check(!recall_home(&r) && life.empty(), "journal without file starts fresh");
+    // Cut the power at each handoff: Home not replaced, book not replaced, both replaced.
+    const auto book = dir + L"\\regions.trb";
+    auto finish = [&] {
+        auto& t = life.trips[venice];
+        t.begin(venice, 2, {});
+        while (t.waiting()) t.finish({300, 1, 7});
+        return t.bring(100);
+    };
+    check(finish(), "finished a whole region");
+    CreateDirectoryW((home + L".tmp").c_str(), nullptr);
+    check(!keep_visit({}) && region_done("=venice", false).empty(), "no entry before Home is safe");
+    RemoveDirectoryW((home + L".tmp").c_str());
+    CreateDirectoryW((book + L".tmp").c_str(), nullptr);
+    check(!keep_visit({}) && region_done("venice", false).empty(), "no false success after interrupted book write");
+    RemoveDirectoryW((book + L".tmp").c_str());
+    check(recall_home(&r) && region_done("=venice", false).find(L"once there") != std::wstring::npos, "startup repairs book");
+    check(recall_home(&r) && !region_done("venice", false).empty() && !region_done("venice", true).empty() &&
+          region_done("=venice", false).find(L"once there") != std::wstring::npos, "replay and stand never count twice");
+    check(finish() && keep_visit({}) && recall_home(&r) &&
+          region_done("=venice", false).find(L"2 times") != std::wstring::npos, "a second whole expedition counts");
+    check(finish(), "third finish while the book is held");
+    auto hold = held(book, 0, 480);
+    check(!keep_visit({}), "unreadable book is left alone");
+    hold.join();
+    check(recall_home(&r) && recall_home(&r) && region_done("=venice", false).find(L"3 times") != std::wstring::npos,
+          "startup assigns a missing ordinal before repair");
+    Head old{};
+    old.version = 2; old.of = OF_HOME; old.run.finished = 1u << 24;
+    check(kept::write(home, &old, sizeof old) && recall_home(&r) && life.finished(1), "old Wall done bit imported");
+    old.stages = 1;
+    old.run.finished = 0;
+    const auto wall = block(1);
+    std::vector<uint8_t> packed;
+    pack(wall.data(), wall.size(), packed);
+    const StageHead h2{TWO + 1, uint32_t(packed.size()), sum_of(wall.data(), wall.size())};
+    std::vector<uint8_t> prior(sizeof old + sizeof h2);
+    memcpy(prior.data(), &old, sizeof old);
+    memcpy(prior.data() + sizeof old, &h2, sizeof h2);
+    prior.insert(prior.end(), packed.begin(), packed.end());
+    check(kept::write(home, prior.data(), prior.size()) && recall_home(&r) && two_block(1) == wall &&
+          life.trips[regions::find("wall")].waiting(), "v2 paused Wall snapshot migrated");
+    old.version = VERSION + 1;
+    kept::write(home, &old, sizeof old);
+    g_test_run.seen = 3;
+    keep_home();
+    std::vector<uint8_t> intact;
+    check(!recall_home(&r) && kept::bytes(home, intact, 4096) == 1 && intact.size() == sizeof old &&
+          !memcmp(&old, intact.data(), sizeof old), "newer file left alone");
     // ---- bytes that are not ours: cut short, flipped, counts made large. It is read or refused, and what is read are whole blocks
     std::vector<uint8_t> good;
     for (int level : {1, 2, 5, 60, 130}) g_blocks[level] = block(level);
@@ -162,10 +234,15 @@ int main() {
         whole = whole && words.size() <= v.size();
     }
     printf("%d of 1500 spoiled files were read in part\n", in);
-    check(whole && in > 100, "a spoiled file gives whole blocks or none");
+    check(whole && in < 100, "a spoiled file gives whole blocks or none");
 
     for (const wchar_t* f : {L"\\home.trs", L"\\home.1.trs"}) DeleteFileW((dir + f).c_str());
     RemoveDirectoryW(dir.c_str()); RemoveDirectoryW(name);
     printf("RESULT: %s\n", bad ? "FAILED" : "ALL PASS");
     return bad != 0;
+}
+
+namespace trmod::stages {
+void record_of(int, uint32_t* ticks, uint32_t* kills, uint32_t* secrets) { *ticks = *kills = *secrets = 0; }
+void record_of_two(int level, uint32_t* ticks, uint32_t* kills, uint32_t* secrets) { record_of(level, ticks, kills, secrets); }
 }

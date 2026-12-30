@@ -276,9 +276,15 @@ def main(out, city):
         tag, _, a, size = struct.unpack_from('<4sIQQ', raw, 32+24*i)
         if tag == b'HGHT':
             H = np.frombuffer(raw, '<i2', 1025*1025, a).reshape(1025, 1025)
-    x = np.arange(-48, 161.5, .5)
-    gap = abs(at(f, x, np.full(len(x), 487.999))-H[((x+180)*2).astype(int), 0])
-    gap = gap[abs(x-plan.curve('a37', .5)[-1, 0]) > 4.6]                         # the road lies a kerb lower
+        if tag == b'SURF':
+            surf = np.frombuffer(raw, 'u1', 2048*2048, a).reshape(2048, 2048)[:, 0]
+    wet = (surf & 7) == 6
+    ok(np.array_equal(wet, np.arange(2048) >= (plan.WALL_X+180)*4), 'one shore along the southern edge')
+    x = np.arange(-48, plan.WALL_X, .5)
+    k = ((x+180)*2).astype(int)
+    gap = abs(at(f, x, np.full(len(x), 487.999))-H[k, 0]+plan.KERB*((surf[2*k] & 8) != 0))
+    sea = f['h'][int((plan.WALL_X-plan.X0)*2)+1:, (plan.NORTH-plan.Z0)*2]
+    ok((sea < plan.SEA).all(), f'{len(sea)} sea bed heights under water')
     ok(gap.max() < HAND, f"Kingsmere's first row and our last: at most {gap.max():.0f} units apart")
     end, first = float(at(f, 22.6, 487.999)), H[int((22.6+180)*2), 0]-plan.KERB
     ok(abs(end-first) < HAND/2, f"the A37 hands over at {end:.0f}, Kingsway begins at {first}")

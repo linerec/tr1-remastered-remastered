@@ -1,0 +1,54 @@
+{
+    "under":  [
+                  {
+                      "id":  "under_008",
+                      "en":  "Please stand back behind the brass strip as the wooden doors close.",
+                      "ko":  "나무 출입문이 닫히오니 황동 경계선 뒤로 한 걸음 물러서 주십시오."
+                  },
+                  {
+                      "id":  "under_010",
+                      "en":  "Please mind the step between the curved platform and the carriage footboard.",
+                      "ko":  "곡선 승강장과 열차 발판 사이 단차가 있으니 발밑을 조심하시기 바랍니다."
+                  },
+                  {
+                      "id":  "under_014",
+                      "en":  "We are slowing briefly through the old Beacon Halt tunnel. This station is closed.",
+                      "ko":  "잠시 폐역인 비컨 간이역 터널을 서행 통과합니다. 이 역에는 정차하지 않습니다."
+                  },
+                  {
+                      "id":  "under_023",
+                      "en":  "Will whoever left a warm rhubarb crumble on Bench Three claim it before our guard does?",
+                      "ko":  "3번 벤치에 따뜻한 루바브 크럼블을 두고 가신 분은 차장이 먹기 전에 찾아가 주십시오."
+                  },
+                  {
+                      "id":  "under_026",
+                      "en":  "Lamps may dip passing the substation. Do not worry — the wiring is proud 1906 copper.",
+                      "ko":  "변전소를 지날 때 조명이 잠시 흐려질 수 있습니다. 1906년산 구리 배선이니 안심하세요."
+                  },
+                  {
+                      "id":  "under_028",
+                      "en":  "Lost property from the Underground goes to Station Square, not Miss Rawlings\u0027s shop.",
+                      "ko":  "지하철 유실물은 롤링스 양 가게가 아니라 스테이션 스퀘어역 보관소로 접수됩니다."
+                  },
+                  {
+                      "id":  "under_079",
+                      "en":  "Going up to the daylight! Step well clear of the brass trellis, please.",
+                      "ko":  "햇빛 보러 올라갑니다! 황동 격자문에서 한 걸음 안쪽으로 들어와 주세요."
+                  },
+                  {
+                      "id":  "under_080",
+                      "en":  "Raining up top, is it? I can always tell by the smell of wet tweed.",
+                      "ko":  "위에 비 오나 보죠? 젖은 모직 코트 냄새만 맡아도 금방 알거든요."
+                  },
+                  {
+                      "id":  "under_082",
+                      "en":  "Down we go! Don\u0027t mind the sigh on floor two — that\u0027s just the counterweight settling.",
+                      "ko":  "내려갑니다! 중간에 한숨 같은 소리 나도 놀라지 마세요 — 균형추가 자리 잡는 소리예요."
+                  },
+                  {
+                      "id":  "under_092",
+                      "en":  "Off you pop! If you\u0027re riding past Beacon Halt, look left as the tunnel widens.",
+                      "ko":  "자, 내리세요! 비컨 간이역 지나가실 거면 터널 넓어질 때 왼쪽 창밖을 유심히 보세요."
+                  }
+              ]
+}

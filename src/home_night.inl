@@ -29,12 +29,13 @@ struct Uniforms {
     GLint time = -1, pairs = -1, lamps = -1, info = -1;
     GLint shower=-1, cars=-1, car_ext=-1, car_lamp=-1, project=-1, snow=-1;
     GLint lying=-1, snowmap=-1, snowo=-1;   // home_snow.inl
-    GLint atm=-1;   // home_sky.inl
+    GLint atm=-1, veil=-1;   // home_sky.inl
     GLint glow=-1;  // city_game.h her_light()
     GLint dry=-1, drys=-1;   // home_rain.inl rk_dry()
     GLint over=-1, over_at=-1;   // and rk_under()
     void locate(GLuint q) {
         atm=g.GetUniformLocation(q,"uAtmHaze");
+        veil=g.GetUniformLocation(q,"uAtmVeil");
         glow=g.GetUniformLocation(q,"uCityGlow");
         dry=g.GetUniformLocation(q,"uDry[0]");
         drys=g.GetUniformLocation(q,"uDryN");
@@ -62,6 +63,7 @@ struct Frame {
     float snowfall=0, cover=0, pools=0, mist=0;
     float lie[4]={};   // home_snow.inl: lying 0..1, falling 0..1, -, the snow map is bound
     float atm[4]={1.f,1.f,1.f,0.f};   // home_sky.inl: the haze's colour by the hour and the weather
+    float veil[4]={};                 // and the fog's, with how much of it there is
     int cars=0;
     float engine[weather::visible*2][4]={};
     float engine_ext[weather::visible][4]={};
@@ -132,6 +134,7 @@ struct Frame {
         const float t[4] = {all ? (std::max)(light.night,1e-5f) : light.night, light.amber, light.lamps, light.hour};
         g.ProgramUniform4fv(q, u.time, 1, t);
         if (u.atm >= 0) g.ProgramUniform4fv(q, u.atm, 1, atm);
+        if (u.veil >= 0) g.ProgramUniform4fv(q, u.veil, 1, veil);
         // Kingsmere's rooms: boxes the weather stays out of. Whoever is in one still sees the rain through the window.
         static float room[32][4];
         bool within=false;
@@ -179,9 +182,10 @@ void rk_tail(int i, inout vec4 c, inout vec4 b) {
     c.xz+=t.w*vec2(b.y,-b.x); c.y+=t.x; b.zw=t.yz;
 }
 uniform vec4 uAtmHaze; // the sky by the hour (home_sky.inl): rgb the haze over the photographed hour's, w on
+uniform vec4 uAtmVeil; // in fog: its colour, and how far every haze has come to it
 float rk_driving() { return max(uHomeTime.z,smoothstep(.04,.6,uShowers.x)); }
 vec3 rk_horizon(vec3 c) {
-    if (uAtmHaze.w > .5) return c * uAtmHaze.rgb;
+    if (uAtmHaze.w > .5) return mix(c * uAtmHaze.rgb, uAtmVeil.rgb, uAtmVeil.w);
     return c * (mix(vec3(1.0), vec3(.045,.075,.15), uHomeTime.x)
                 + vec3(.20,.044,-.012) * uHomeTime.y);
 }

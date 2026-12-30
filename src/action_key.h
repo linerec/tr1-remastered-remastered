@@ -37,9 +37,9 @@ inline bool before(const Claim& a, const Claim& b, const Claim& held) {
 }
 
 struct Board {
-    static constexpr int kMost = 24;
+    static constexpr int kMost = 64;    // a market street in the rush has forty
     Claim said[kMost], holder;
-    int n = 0;
+    int n = 0, most = 0;
     uint32_t turns = 0;
     void claim(const Claim& c) {
         if (c.who == Nobody || !(c.off < 7.f) || n >= kMost) return;
@@ -56,6 +56,7 @@ struct Board {
             for (int k = 0; k < n && c.who == Thing && c.of != ~0u; ++k) his |= said[k].who == Person && said[k].of == c.of && said[k].rank <= c.rank;
             if (!his && (holder.who == Nobody || before(c, holder, was))) holder = c;
         }
+        most = n;
         n = 0;
     }
     bool mine(Who w) const { return holder.who == w; }

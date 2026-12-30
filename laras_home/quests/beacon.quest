@@ -1,0 +1,71 @@
+[quest]
+level = 0
+
+[npc vale17]
+looks = oldwoman 617
+name = Mrs Vale
+reach = 1.6
+
+[occasion vale_gate]
+title = The ten o'clock regular
+cast = vale17 24.39 763.21 -22 papers
+hours = 22..23
+
+[talk vale_book]
+on = talk vale17
+when = beacon_log, beacon_met
+prompt = Give Mrs Vale the log
+say = vale17: May I sit down with this?
+say = vale17: There's his name. They got the spelling right.
+say = vale17: I'll take it home. We can read it together.
+do = set beacon_vale
+
+[talk vale_after]
+on = talk vale17
+when = beacon_home
+say = vale17: Seventeen's in the stand. Dripping on the tiles, as usual.
+say = vale17: Alf's gone back for his paper.
+do = set beacon_met
+
+[talk vale_ticket]
+on = talk vale17
+when = !beacon_met
+say = -: A blue ticket. One umbrella. No. 17.
+say = vale17: My husband left it with me.
+say = vale17: The ticket, I mean.
+say = vale17: Alf took the eleven forty-seven. January the nineteenth, sixty-two.
+say = vale17: I like to be here by ten. I do a little knitting.
+do = set beacon_met
+
+[talk vale_again]
+on = talk vale17
+say = vale17: Len used to sit here with me. He gets cold now.
+say = vale17: They keep him a seat by the window at the Old Dock.
+
+[zone beacon_print]
+area = 43.03 46.05 43.96 46.94
+height = -1590 -1030
+
+[talk beacon_keep]
+on = use beacon_print
+camera = none
+when = beacon_log
+prompt = Keep the log in the museum
+say = lara: Between the family albums. I can make room.
+say = -: Private papers. Access by permission.
+do = set beacon_keep
+
+[talk beacon_view]
+on = use beacon_print
+camera = none
+when = beacon_kept
+prompt = Open the signalman's log
+say = lara: They still think it was a milk train.
+
+[talk beacon_photo]
+on = use beacon_print
+camera = none
+prompt = Look at the photograph
+say = -: Home. Private platform. 1908.
+say = lara: Great-grandfather. I know that coat.
+say = lara: What's the bronze meant to be holding?

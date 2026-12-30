@@ -6,8 +6,16 @@
 //
 // What somebody does is a card (minds_cards.txt), drawn from the short list of his situation: habits, not thoughts.
 #include "city_mind_in.h"
+#include "city_focus.h"
+#include "city_will.h"
+#include "city_feel.h" // FEEL
+#include "city_world.h"
 
 #include <cstring>
+#ifdef FOCUSROOM_TIME
+#include <chrono>
+extern void focus_elapsed(double);
+#endif
 
 #include "city_people.h"
 #include "year_air.h"
@@ -82,7 +90,7 @@ uint32_t nlately = 0, tick = 0, drawn = 0;
 int near_[kNear], nnear = 0;
 int six[kMost], nsix = 0;
 // Shops, seats and shelter by cell.
-constexpr int kCell = 8, kSide = 96;
+constexpr int kCell = 8, kSide = 128; // JOY grid
 std::vector<uint16_t> cell_first, cell_list;
 Errand want;
 double want_next = 240, want_until = 0, want_police = 0;
@@ -348,6 +356,8 @@ bool free_(int i) {                                         // he can be asked t
     if (!there(i)) return false;
     const Slot& a = slot[size_t(i)];
     const uint8_t d = body(i).doing;
+    int member;
+    if (will::busy(a.who) || focus::town().member(a.who, member)) return false;
     return a.play < 0 && a.tier < 4 && !busy(a) && !on_duty(a.who) && d != walkers::Run && d != walkers::Board && d != walkers::Cower && d != walkers::Away && int(want.citizen) != int(a.who);
 }
 int find_other(const Other& o, int me, int not_him, Hood& h) {                         // not_him: the second, when a third is looked for
@@ -610,6 +620,7 @@ void meets(int i) {
 }
 
 #include "city_mind_alarm.inl"
+#include "city_focus_act.inl"
 #include "city_mind_shaken.inl"
 // ---- the six she might speak to
 void choose() {
@@ -672,10 +683,11 @@ void nearest() {
 
 // ---- the director: now and then somebody has a reason to come up to her, and never more than one in six minutes
 void direct() {
+    if (g.now.armed || focus::town().active()) { if (want.citizen != kNobody) errand_done(false); return; }
     const Now& q = g.now;
     if (want.citizen != kNobody) {
         const int i = slot_of(want.citizen);
-        if (!there(i) || q.seconds > want_until || slot[size_t(i)].s.mood == Afraid) { errand_done(false); return; }
+        if ((!*want.purpose ? false : q.armed || q.riding || q.busy) || !there(i) || q.seconds > want_until || slot[size_t(i)].s.mood == Afraid) { errand_done(false); return; }
         if (want_state == 1 && to_her(i) < 2.6f) { want_state = 2; want_until = q.seconds + 14; call_[size_t(i)] = 1; }
         return;
     }
@@ -694,20 +706,30 @@ void direct() {
             return;
         }
     }
-    if (q.seconds < want_next || q.riding || q.armed || q.talking || q.rain > .5f) return;
+    int willing[kNear],n=0;
+    for(int k=0;k<nnear;++k) {
+        const int i=near_[k];
+        if(i>=outside_ || !free_(i) || (slot[size_t(i)].is&Is_late)) continue;
+        const auto& p=body(i).now;
+        const float dx=p.x-q.ex,dz=p.z-q.ez;
+        if(dx*q.lx+dz*q.lz>0 && to_her(i)<27) willing[n++]=i;
+    }
+    if(will::direct(willing,n,!q.busy && !q.talking && !q.riding)) return;
+    if (q.seconds < want_next || q.riding || q.armed || q.talking || q.busy) return;
     Promise_ due[8];
     const int promised_ = promises(due, 8);
     Waiting wait[16];
     const int waits = g.world.waits ? g.world.waits(wait, 16) : 0;
     int best = -1;
-    float most = 30;
+    float most = 0;
+    const char* purpose = "";
     uint32_t why = 0;
     for (int k = 0; k < nnear; ++k) {
         const int i = near_[k];
-        if (!free_(i) || inside(i) || body(i).with >= 0 || slot[size_t(i)].is & (Is_child | Is_late | Is_fears)) continue;
+        if (!free_(i) || inside(i) || body(i).with >= 0 || slot[size_t(i)].is & (Is_child | Is_teen | Is_late | Is_fears)) continue;
         const Slot& a = slot[size_t(i)];
         const float d = to_her(i);
-        if (d < 7 || d > 45) continue;
+        if (d < 3 || d > 15) continue;
         const Person p = person(a.who);
         float w = 0;
         uint32_t y = 0;
@@ -722,15 +744,39 @@ void direct() {
             if (u > w) { w = u; y = uint32_t(WhyDeed) << 28 | (v[j].deed & 0x0FFFFFFFu); }
         }
         if (a.s.stress > 50 && why_kind(a.s.why) == WhyMatter && p.tal + p.war > 90 && a.b.trust >= 0) { const float u = .7f * a.s.stress + (a.of_her ? 14.f : 0.f); if (u > w) { w = u; y = a.s.why; } }
-        w *= .7f + .6f * share(a.who, uint32_t(q.minute / 30));
-        if (w > most) { most = w; best = i; why = y; }
+        const char* goal = why_kind(y) == WhyMatter ? "ask_her_help" :
+            a.b.debt > 8 && a.b.liking > 0 ? "thank" : "tell_her";
+        if (a.b.liking < -12 && a.b.talks && q.minute-a.b.last < 1440) {
+            Memory m[6];
+            for(int j=0,n=memories(a.who,q.minute,m,6);j<n;++j){
+                Deed hit{};
+                if(deed_of(m[j].deed,hit) && hit.who==kLara && hit.to==as_who(a.who) &&
+                   harmful(hit.kind) && q.minute-hit.minute<1440){
+                    goal="take_it_up"; w=35.f-a.b.liking;
+                    y=uint32_t(WhyDeed)<<28 | (m[j].deed & 0x0FFFFFFFu);
+                    break;
+                }
+            }
+        }
+        if (!std::strcmp(goal,"tell_her") && !why_what(y) && w>0) goal="say_hello";
+        if (!a.b.talks && !std::strcmp(goal,"tell_her")) continue;
+        if (why_kind(y)==WhyMatter && a.b.trust<=20) continue;
+        if(a.b.talks && g.world.dispute){
+            if(const uint32_t account=g.world.dispute(a.who);account && w<70){
+                y=uint32_t(WhyDeed)<<28 | (account & 0x0FFFFFFFu);
+                goal="you_said";w=70;
+            }
+        }
+        if (w<=0) continue;
+        if (g.world.approach) w=g.world.approach(a.who,goal,int(w));
+        if (w > most) { most = w; best = i; why = y; purpose=goal; }
     }
     want_next = q.seconds + 5;
     if (best < 0) return;
-    want = {slot[size_t(best)].who, why, q.seconds};
+    want = {slot[size_t(best)].who, why, q.seconds, purpose};
     want_state = 1;
     want_until = q.seconds + 40;
-    want_next = q.seconds + 360 + 240 * share(want.citizen, uint32_t(q.minute));
+    want_next = q.seconds + 600;
     call_[size_t(best)] = 1;
 }
 }
@@ -763,6 +809,7 @@ void react(int i, uint8_t group, uint8_t part, uint32_t deed, const Deed& d, flo
     if (!group || size_t(i) >= slot.size()) return;
     Slot& a = slot[size_t(i)];
     if (on_duty(a.who)) return;
+    if (part && there(i) && !inside(i)) fight::witness(a.who,d,part == 1,far_); // FEEL
     const bool grave = d.kind == Killed || d.kind == Shot || (d.kind == KnockedDown && lies_there != ~0u);
     if (grave && inside(i)) { if (there(i) && part < 2) shaken(i, deed); return; }
     if (grave) { if (there(i)) startles(i, part, deed, d, far_); return; }
@@ -775,7 +822,27 @@ void react(int i, uint8_t group, uint8_t part, uint32_t deed, const Deed& d, flo
     a.since = g.now.seconds + (part ? .25 + .9 * share(body(i).id, deed) : .05);        // it takes a moment to sink in
     a.looked = -1e9;
 }
+int card_value(int i,int field) {
+    Hood h;
+    Eye e{i,-2,&h};
+    return value(e,uint8_t(field));
+}
+int around(int i,float reach,bool (*accept)(int,void*),void* data) {
+    return find_place(px[size_t(i)],pz[size_t(i)],reach,[&](int p){return accept(p,data);});
+}
+void wake_will(int i) { if(there(i)) call_[size_t(i)]=1; }
+bool available(int i) { return there(i) && slot[size_t(i)].who==body(i).id; }
+const int* nearby(int& n) { n=nnear;return near_; }
+void street_event(uint32_t number, const Deed& d) {
+    if (d.kind == Shot && g.now.room < 0) fight::volley(d.x,d.z,d.who); // FEEL
+    street_deed(number,d);
+}
 void act_open() {
+    fight::clear_feelings(); // FEEL
+    focus::town() = {};
+    for(auto& watch_:sights) watch_={};
+    next_focus = 0;
+    will::reset();
     outside_ = g.world.folk ? g.world.folk->size() : 0;
     inside_ = 0;
     inmates_ = g.world.folk && g.world.indoors ? g.world.indoors(inside_) : nullptr;
@@ -848,6 +915,15 @@ void act_step(const Now& n) {
     for (int k = 0; k < nnear; ++k) if (const int i = near_[k]; i < many && ((tick + uint32_t(i)) & 3u)) touch(i);
     alarm_step(n);
     if (tick % 8 == 1) nearest();
+#ifdef FOCUSROOM_TIME
+    auto before = std::chrono::steady_clock::now();
+#endif
+    street_step(n);
+    will::step();
+    fight::nearby(near_,nnear,call_.data()); // FEEL
+#ifdef FOCUSROOM_TIME
+    focus_elapsed(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-before).count());
+#endif
     if (tick % 8 == 5) choose();
     if (tick % 15 == 3) direct();
     // A scene whose people have gone their ways is over.
@@ -882,6 +958,9 @@ int candidates(Candidate* out, int most) {
     for (int k = 0; k < n; ++k) if (there(six[k])) { const Slot& a = slot[size_t(six[k])]; out[m++] = {a.who, a.score, a.chosen}; }
     return m;
 }
+void show_way(uint32_t citizen,int place) {
+    will::begin(citizen,"take_her_there","",will::Weights,will::Talk,{},place);
+}
 Move move(int i, double) {
     if (!g.on || !there(i)) return {kActNone, 0, LookAhead, kNoWhere, 2, 0};
     if (slot[size_t(i)].who != body(i).id) return {kActNone, 0, LookAhead, kNoWhere, .2f, 0};           // somebody else has just come there
@@ -890,10 +969,36 @@ Move move(int i, double) {
     call_[size_t(i)] = 0;
     const auto& w = body(i);
     Move duty;
-    if (g.world.duty && g.world.duty(i, a.who, duty)) { if (a.play >= 0) end_play(a.play); a.al = 0; a.group = 0; return duty; }
+    if (g.world.duty && g.world.duty(i, a.who, duty)) { if (a.play >= 0) end_play(a.play); a.al = 0; a.group = 0; will::stop(a.who,will::Interrupted); return duty; }
     Move scene;
-    if (a.shaken && out_of_here(i, scene)) return scene;
-    if (a.play < 0 && alarmed(i, scene)) { if (want.citizen == a.who) errand_done(false); return scene; }
+    // FEEL: keep families together and leave the rescue and the telephone to the people cast for them.
+    if (!inside(i) && fight::reaction(i,scene,a.al && (a.lot == LChild || a.lot == LHelp || a.lot == LCall || a.lot == LKeep))) {
+        if (a.play >= 0) end_play(a.play);
+        a.group = 0;
+        if (const Alarm* q = alarm_of(a.al); q && !lies(*q)) a.phase = PGone;
+        will::stop(a.who,will::Interrupted);
+        return scene;
+    }
+    if (!will::role(a.who) && focus::town().move(a.who, scene)) {
+        fight::tending(a.who,scene); // FEEL
+        if (a.play >= 0) end_play(a.play);
+        a.group = 0;
+        if (a.al) a.phase = PGone;
+        will::stop(a.who,will::Interrupted);
+        scene.manner = a.manner;
+        return scene;
+    }
+    if ((a.shaken && out_of_here(i, scene)) || (a.play < 0 && alarmed(i, scene))) {
+        if (want.citizen == a.who) errand_done(false);
+        will::stop(a.who,will::Interrupted);
+        return scene;
+    }
+    if (will::move(a.who,scene)) {
+        if(a.play>=0) end_play(a.play);
+        a.group=0;
+        scene.manner=a.manner;
+        return scene;
+    }
     if (const Perform* p = performing(a.who)) {
         const double in_ = g.now.seconds - acts_.from;
         const bool first = in_ < p->first;
@@ -942,7 +1047,8 @@ Move move(int i, double) {
     return m;
 }
 bool recognises(int i, uint8_t how) {
-    if (!g.on || !there(i) || !how || how > 8 || !free_(i) || slot[size_t(i)].group || body(i).with >= 0) return false;
+    if (g.now.armed || focus::town().bad_day == int(g.now.minute / 1440) || focus::town().active()) return false;
+    if (!g.on || !there(i) || !how || how > 8 || !free_(i) || slot[size_t(i)].group || (body(i).with >= 0 && how != 3)) return false;
     if (!draw(i, W_deeds + 3 * Groups_ + how - 1, 1, -1)) return false;
     call_[size_t(i)] = 1;
     return true;
@@ -956,6 +1062,9 @@ int tier(uint32_t c) {
 bool where_is(int32_t at, float& x, float& z) {
     if (at == kLaraAt) { x = g.now.x; z = g.now.z; return true; }
     if (at < 0) return false;
+    if ((at & will::mark)==will::mark && !(at & 0x800000)) return will::point(at,x,z);
+    if ((at & focus::mark) == focus::mark) return focus::town().point(at,x,z);
+    if ((at & fight::origin) == fight::origin) return fight::place(at,x,z); // FEEL
     if (at & kDutyAt) return g.world.point && g.world.point(at & 0xFFFFFF, x, z);
     if (at & kDeedAt) {
         Deed d;
@@ -968,6 +1077,7 @@ bool where_is(int32_t at, float& x, float& z) {
     if (at & kPlaceAt && uint32_t(n) < g.world.net->places.n) { x = g.world.net->places[size_t(n)].x; z = g.world.net->places[size_t(n)].z; return true; }
     return false;
 }
+void ask_now(uint32_t c) { const int i = slot_of(c); if (there(i)) call_[size_t(i)] = 1; } // BRAWL
 const uint8_t* called() { return call_.data(); }
 const char* lot_name(int i, int& phase) {
     static const char* const name[] = {"", "ring", "off", "child", "flees", "help", "keep", "phone", "late"};
@@ -977,10 +1087,12 @@ const char* lot_name(int i, int& phase) {
 const Shun* shunned(int& n) {
     static Shun list[kAlarms + 5];
     n = 0;
-    float her = 0;
+    float her = g.now.armed ? 6.5f : g.now.riding || g.now.room >= 0 ? 0.f : fight::berth(); // FEEL
     for (const Alarm& q : alarm_) {
         if (!q.deed) continue;
-        if (q.hers && metres(q.x, q.z, g.now.x, g.now.z) < 60) her = (std::max)(her, dangerous(q) ? 5.f : g.now.seconds - q.last < kShotLasts ? 3.2f : 0.f);
+        // FEEL: the shooter has put it away. Let help through and let the market refill.
+        if (q.hers && metres(q.x,q.z,g.now.x,g.now.z)<60 && (dangerous(q) || g.now.seconds-q.last<19))
+            her = (std::max)(her, dangerous(q) ? 5.f : 3.2f);
         if (lies(q)) list[n++] = {q.x, q.z, inner(q) * kM, false};
     }
     if (her > 0) list[n++] = {g.now.x, g.now.z, her * kM, true};
@@ -991,7 +1103,14 @@ bool rang(uint32_t deed) {
     const Alarm* q = alarm_of(deed);
     return q && q->rang;
 }
-void leapt() { for (Alarm& q : alarm_) q.ends = -1; }
+void leapt() {
+    will::reset();
+    fight::clear_feelings(); // FEEL
+    for(auto& c:focus::town().groups) c.type=nullptr;
+    focus::town().shot=-1e6;
+    next_focus=0;
+    for (Alarm& q : alarm_) q.ends = -1;
+}
 void taken_away(uint32_t citizen) { for (Alarm& q : alarm_) if (q.deed && q.dead == citizen) q.ends = (std::min)(q.ends, g.now.seconds + 4); }
 bool glance(int i, Glance& o) {
     if (!g.on || !there(i)) return false;

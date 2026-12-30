@@ -1,0 +1,41 @@
+[npc vale17]
+name = 베일 부인
+
+[occasion vale_gate]
+title = 밤 열 시의 단골
+
+[talk vale_book]
+prompt = 베일 부인에게 일지 건네기
+say = vale17: 이걸 좀 앉아서 읽어도 될까요?
+say = vale17: 여기 이름이 있네요. 철자도 맞게 썼고요.
+say = vale17: 집에 가져갈게요. 둘이 같이 읽을 수 있게요.
+
+[talk vale_after]
+say = vale17: 17번은 우산꽂이에 있어요. 늘 그렇듯 타일에 물을 뚝뚝 흘리면서요.
+say = vale17: 앨프는 신문 가지러 다시 갔어요.
+
+[talk vale_ticket]
+say = -: 파란 표 한 장. 우산 한 개. 17번.
+say = vale17: 남편이 제게 맡겼어요.
+say = vale17: 표 말이에요.
+say = vale17: 앨프는 열한 시 사십칠 분 차를 탔어요. 62년 1월 19일에요.
+say = vale17: 열 시쯤엔 여기 오는 게 좋아요. 뜨개질도 좀 하고요.
+
+[talk vale_again]
+say = vale17: 렌도 여기 같이 앉곤 했지요. 요샌 추위를 타요.
+say = vale17: 올드 독에선 그 양반 창가 자리를 비워 둔대요.
+
+[talk beacon_keep]
+prompt = 박물관에 일지 보관하기
+say = lara: 가족 앨범 사이에 두면 되겠네. 자리는 만들면 되지.
+say = -: 개인 문서. 허가 후 열람 가능.
+
+[talk beacon_view]
+prompt = 신호원 일지 펼치기
+say = lara: 아직도 우유 운반 열차인 줄 안다니까.
+
+[talk beacon_photo]
+prompt = 사진 살펴보기
+say = -: 저택. 전용 승강장. 1908년.
+say = lara: 증조할아버지네. 저 외투 알아.
+say = lara: 저 청동상 손에 원래 뭐가 있었을까?

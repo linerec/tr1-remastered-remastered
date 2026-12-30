@@ -1,4 +1,5 @@
 // See city_cars.h.
+#include "city_gunplay.h" // GUNS
 #include "city_cars.h"
 #include "city_life.h"
 #include "deck.h"
@@ -34,6 +35,7 @@ struct Table {                          // of the open city file
     const Mesh* mesh = nullptr;
     const uint8_t* body = nullptr;      // BODY of bodies.py, 48 bytes each, the mass 8 in
     uint32_t first = 0;
+    int box = -1, unload[8] = {};
     int glass = -1;                     // the crumbs of a pane, lying on the road
 } t;
 std::mutex gate;
@@ -64,6 +66,9 @@ bool table() {
     t.body = static_cast<const uint8_t*>(section("BODY", size));
     if (size < t.name.size() * 48) t.body = nullptr;
     t.glass = prop("debris.glass");
+    t.box = prop("lorry_box");
+    char name[] = "unload_1";
+    for (int& row : t.unload) { row = prop(name); ++name[7]; }
     std::vector<uint8_t> drives(t.name.size(), 0);
     for (const auto& r : t.part) if (r.kind < drives.size() && r.mesh < drives.size()) drives[r.kind] = 1;
     for (uint32_t i = 0; i < t.things; ++i) {
@@ -409,13 +414,25 @@ void car_park(int thing, float x, float y, float z, float yaw, float pitch, floa
     cityphys::put(thing, p, q);
 }
 
+// GUNS: the tyre collapses at its contact patch. Let the body down at that corner.
+static float flat(const Hurt& h, const PartRow& r) {
+    const unsigned bits=(h.broken>>24)&15u;
+    if(!bits) return 0;
+    if(r.role>=10) return r.role<14 && (bits & (1u<<(r.role-10))) ? 40.f : 0.f;
+    return 17.f;
+}
 void car_moving(std::vector<Moving>& out, int number, const float at[3], float yaw, float pitch, float wheel, float steer, uint32_t tint, uint32_t seed,
-                uint32_t flags, bool near_, int slot, uint8_t doors, float open) {
+                uint32_t flags, bool near_, int slot, uint8_t doors, float open, float lean, float dive, float shutter) {
     if (!table() || number < 0) return;
     const Q stands = stance(yaw, pitch, 0.f);
     Sag sag = {};
     const bool gives_ = slot >= 0 && sag_of(-1, slot, sag);
-    const Q body = gives_ ? settled(stands, sag) : stands;
+    // Springs move the body, never the tyre contact patches.
+    const Q tilted = lean || dive ? stance(yaw, pitch + dive, lean) : stands;
+    const Q body = gives_ ? settled(tilted, sag) : tilted;
+    Hurt damage;
+    const bool worn=slot>=0 && near_ && hurt(0x40000000|(slot<<16)|int(seed&65535),damage); // GUNS
+    const float split=worn ? build_of(uint32_t(number)).split : 0;
     near_ |= gives_ || (doors && open > 0);
     const auto add = [&](uint32_t mesh, const float* p, const Q& q) {
         Moving m = {};
@@ -429,6 +446,7 @@ void car_moving(std::vector<Moving>& out, int number, const float at[3], float y
         if (r.kind != uint32_t(number) || spare_part(r)) continue;
         Q q = body;
         if (r.role >= 10) {
+            q = stands;
             if (r.role < 12) q = mul(q, about(1, steer));
             q = mul(q, about(0, -wheel));
         }
@@ -437,12 +455,17 @@ void car_moving(std::vector<Moving>& out, int number, const float at[3], float y
             const float a = r.open * open * (kPi / 180);
             q = mul(q, r.role <= 4 ? about(1, r.role & 1 ? a : -a) : about(0, r.role == 5 ? a : -a));
         }
-        if (r.role >= 10 && gives_) { q = r.role < 12 ? mul(stands, about(1, steer)) : stands; q = mul(q, about(0, -wheel)); }
         turn(r.role >= 10 ? stands : body, r.at[0], r.at[1], -r.at[2], p);
         for (int k = 0; k < 3; ++k) p[k] += at[k];
         if (gives_ && r.role < 10) p[1] -= sag.y;
-        add(r.mesh, p, q);
+        const int up = int(shutter * 8 + .5f);
+        const int back = !r.role && number == t.box && up > 0 && up <= 8 ? t.unload[up - 1] : -1;
+        add(back < 0 ? r.mesh : uint32_t(back), p, q);
         out.back().flags |= hangs(r);
+        if(worn) {
+            out.back().p[1]-=flat(damage,r);
+            if(r.role<10) out.back().flags |= hurt_row(damage,r.at,split)<<24;
+        }
     }
 }
 
@@ -522,29 +545,49 @@ void car_struck(int thing, const float at[3], const float* way, float speed) {
     const uint32_t fresh = batter(thing, b, a, w, (std::min)(1.f, (speed - 1.2f) / 9.f));
     if (fresh & (kTempered | LampFrontLeft | LampFrontRight | LampRearLeft | LampRearRight)) strew_at(at[0], at[1], at[2]);
 }
-bool car_shot(int thing, const float at[3], const float way[3]) {
-    const int kind = kind_of(thing);
-    if (kind < 0) return false;
+int car_round(int thing, const float at[3], const float way[3], const CarPose* moving) { // GUNS
+    const int kind = moving ? moving->number : kind_of(thing);
+    if (kind < 0) return -1;
     const Build b = build_of(uint32_t(kind));
     float a[3], w[3];
-    if (!b.good || !into(thing, at, way, a, w)) return false;
+    if (!b.good) return -1;
+    if (moving) {
+        const auto* q=moving->q;
+        const Q back={-q[0],-q[1],-q[2],q[3]};
+        turn(back,at[0]-moving->p[0],at[1]-moving->p[1],at[2]-moving->p[2],a);
+        turn(back,way[0],way[1],way[2],w);
+        a[2]=-a[2]; w[2]=-w[2];
+    } else if (!into(thing, at, way, a, w)) return -1;
+    for (const auto& r:t.part) if (r.kind==uint32_t(kind) && r.role>=10 && r.role<14 &&
+        std::fabs(a[0]-r.at[0])<155 && std::hypot(a[1]-r.at[1],a[2]-r.at[2])<r.at[1]+12) {
+        hurt_break(thing,1u<<(r.role+14));
+        return cityphys::RUBBER;
+    }
+    bool windscreen=false;
     const bool ends = a[2] > b.front - 130 || a[2] < 130 - b.rear;
     if (ends && a[1] > 190 && a[1] < 430 && std::fabs(a[0]) > b.half * .42f) {
         const uint32_t lamp = a[2] > 0 ? (a[0] > 0 ? LampFrontLeft : LampFrontRight) : (a[0] > 0 ? LampRearLeft : LampRearRight);
-        if (hurt_break(thing, lamp)) { strew_at(at[0], at[1], at[2]); return true; }
+        if (hurt_break(thing, lamp)) { strew_at(at[0], at[1], at[2]); return cityphys::GLASS; }
     }
     if (a[1] > b.tall * .60f && a[1] < b.tall * .93f && a[2] < b.front * .62f) {     // the glass, or a post between
         const bool side = std::fabs(a[0]) > b.half * .70f;
-        const uint32_t pane = !side ? (w[2] < 0 ? PaneFront : PaneRear << 1) :
-                              uint32_t(a[0] > 0 ? (a[2] > b.split ? PaneLeftFront : PaneLeftRear) : (a[2] > b.split ? PaneRightFront : PaneRightRear)) << 1;
-        if (hurt_break(thing, pane) & kTempered) strew_at(at[0], at[1], at[2]);
-        if (pane != PaneFront) return true;
+        // GUNS. Keep the first strike as the centre of the crazing, let the next one take the pane out.
+        const uint32_t pane = !side ? (w[2] < 0 ? PaneFront : PaneRear) :
+            (a[0] > 0 ? (a[2] > b.split ? PaneLeftFront : PaneLeftRear) : (a[2] > b.split ? PaneRightFront : PaneRightRear));
+        if(!hurt_break(thing,pane)) {
+            if(hurt_break(thing,pane<<1)) strew_at(at[0],at[1],at[2]);
+            return cityphys::GLASS;
+        }
+        windscreen=true;
     }
     Dent d;
     std::copy(a, a + 3, d.at); std::copy(w, w + 3, d.way);
     d.depth = 5; d.reach = 20;
     hurt_dent(thing, d);
-    return true;
+    return windscreen ? fight::Crazed : int(cityphys::STEEL);
+}
+bool car_shot(int thing, const float at[3], const float way[3]) {
+    return car_round(thing,at,way)>=0;
 }
 void car_dent(int thing, float x, float y, float z, float depth) {
     const int kind = kind_of(thing);
@@ -581,6 +624,7 @@ bool car_worn(std::vector<Moving>& out, int thing, const Moving& whole) {
         turn(q, r.at[0], r.at[1], -r.at[2], m.p);
         for (int k = 0; k < 3; ++k) m.p[k] += whole.p[k];
         if (gives_ && r.role < 10) m.p[1] -= sag.y;
+        if (worn) m.p[1] -= flat(h,r); // GUNS
         m.q[0] = q.x; m.q[1] = q.y; m.q[2] = q.z; m.q[3] = q.w;
         m.mesh = r.mesh;
         m.flags = (m.flags & 0xFFFFu) | hangs(r) | (worn && r.role < 10 ? hurt_row(h, r.at, b.split) << 24 : 0u);

@@ -391,7 +391,7 @@ say | I sew, at {firm}. || {firm}에서 재봉 일 해요.
 == biscuit oven
 say | I'm at Tolliver's, on the biscuits. || 톨리버에서 과자 만들어요.
  | You can eat what you like. By the second week you don't. || 마음껏 먹어도 돼요. 이 주쯤 지나면 아무도 안 먹어요.
- | My cat won't leave my shoes alone. || 온몸에서 과자 냄새가 나서, 애들이 따라와요.
+ | My cat won't leave my shoes alone. || 우리 고양이가 제 신발을 가만두질 않아요.
  | The broken ones come home. I've never bought a whole one. || 깨진 과자는 가져가도 돼요. 멀쩡한 건 사 본 적이 없네요.
 
 == machinist_e toolmaker
@@ -518,7 +518,7 @@ knowsher | I should so like to ask you about labels. || 언제 한번 유물 설
 
 == clergy verger imam granthi
 say | I look after a congregation, at {firm}. || {firm}에서 신자들 돌봐요.
- | They come for the wedding, and then for the roof. || 다들 결혼식 때 오고, 그다음엔 장례식 때 와요.
+ | They come for the wedding, and then for the roof. || 다들 결혼식 때 오고, 그다음엔 지붕 고칠 때 와요.
  | I was asked about heaven and the heating, in that order. || 오늘 받은 질문은 천국 하나, 난방 셋이었어요.
 
 == organist musician
@@ -556,7 +556,7 @@ say | I'm in scrap. || 고물상 해요.
 == dentist dental_n
 say | I'm at the dentist's. || 치과에서 일해요.
  | They lie. About flossing. All of them. || 양치 잘한다는 말은 다 거짓말이에요. 보면 알거든요.
- | People cross the road. || 길에서 만나면 다들 입을 다물어요.
+ | People cross the road. || 길에서 만나면 다들 길 건너편으로 피해요.
 
 == vet
 say | I'm a vet. || 수의사예요.
@@ -602,4 +602,4 @@ say | I'm a milkman. || 우유 배달해요.
 
 == interpreter
 say | I'm an interpreter. || 통역해요.
- | They talk for a minute, and I say "No". || 상대가 일 분 동안 얘기하면, 저는 "안 된답니다" 한마디 해요.
+ | They talk for a minute, and I say "No". || 상대가 일 분 동안 얘기하면, 저는 "안 됩니다" 한마디 해요.

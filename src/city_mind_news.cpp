@@ -6,6 +6,11 @@
 //
 // The rules of remembering are Westborough's (town_memory.h): seen, heard and told stay apart, and who told it is kept.
 #include "city_mind_in.h"
+#include "city_will.h"
+#include "city_world.h"
+#include "city_focus.h"
+#include "city_last_train.h"
+#include "city_brawl.h" // BRAWL
 
 #include <cstring>
 #ifndef NOMINMAX
@@ -48,6 +53,8 @@ std::vector<uint16_t> head_, bond_at;                       // by citizen: his l
 uint32_t next_trace = 0, last_deed = 0;
 std::vector<Row> ring;
 std::vector<Room> room;
+std::vector<uint32_t> chain;
+uint32_t generation=0;
 std::vector<uint32_t> told;                                 // by citizen: in which rooms there is a word for him
 std::vector<Kept> kept;
 int nkept = 0;
@@ -473,12 +480,17 @@ float settled_to = 1;
 // One drive is one thing. Whoever goes through the town as if nobody lived there nearly runs down a dozen people in a minute, and nobody
 // remembers that by names: from the third on it is the drive that is seen, told and printed. Only who had to jump himself keeps that as well.
 struct Spree { uint32_t head = 0, first[4] = {}; int n = 0; double last = -1e9; float x = 0, z = 0; } spree[2];      // on wheels, on foot
+} } }
+#include "last_train_news.inl"
+namespace trmod { namespace minds { namespace in {
 void news_open() {
+    will::gifts()={};
     trace.assign(kDeltas, Delta());
     ring.assign(kRing, Row());
     room.assign(kNewsRooms, Room());
     kept.assign(kBonds, Kept());
     const size_t n = size_t(g.world.book->citizens());
+    lasttrain::begin(unsigned(n));
     head_.assign(n, 0);
     bond_at.assign(n, 0);
     told.assign(n, 0);
@@ -494,6 +506,7 @@ void news_open() {
     neased = 0;
     wave = Wave();
     wave.done.assign(n, 0);
+    chain.assign(n,0);
     wave.heap.reserve(6100);
     next_trace = last_deed = 0;
     nkept = npromise = nledger = nwaiting = 0;
@@ -503,7 +516,50 @@ void news_open() {
     nboil = next_boil = 0;
 }
 bool boils = true;
+// A conversation on the spot arrives ahead of the scheduled retelling. Word::pad was
+// always zero in old saves. The low byte is her answer, the high byte marks direct speech.
+void pass_word(uint32_t number,uint32_t c,uint32_t from,int twist,int answer) {
+    if (c>=told.size()) return;
+    const uint32_t at=clock_of(g.now.minute);
+    // A small in-person exchange can precede the pending wave or reach its limit.
+    // Re-use the last future entry only if there is no free one.
+    for (int s=0;s<kNewsRooms;++s) {
+        Room& r=room[s];
+        if (r.deed!=number) continue;
+        int j=0;
+        while (j<r.many && r.word[j].who!=c) ++j;
+        if (j==kWords) {
+            do { --j; } while(j>=0 && r.word[j].when<=at);
+            if(j<0) return;
+            told[r.word[j].who]&=~(1u<<s);
+        }
+        if (j==r.many) ++r.many;
+        else if (r.word[j].when<=at && !answer && !twist) return;
+        if(twist && from==c && r.word[j].who==c && r.word[j].when<=at) from=r.word[j].from;
+        r.word[j]={uint16_t(c),uint16_t(from<told.size()?from:c),at,uint16_t(answer?256+answer:0),1,uint8_t(twist)};
+        told[c]|=1u<<s;
+        if (wave.on && wave.deed==number) {
+            wave.done[c]=1;
+            for (auto& w:wave.heap) if (w.from==c && w.when>at) w.twist=uint8_t(twist);
+        }
+        // Later links in the same chain, in order of arrival. Never rewrite an eyewitness.
+        // The wave is ordered by arrival. A generation stamp avoids scanning the whole
+        // room for each link. The arrays are sized once when minds opens.
+        if(answer || twist) {
+            ++generation;
+            if(!generation) {std::fill(chain.begin(),chain.end(),0u);++generation;}
+            chain[c]=generation;
+            for(int i=0;i<r.many;++i) {
+                Word& w=r.word[i];
+                if(w.when<=at || (w.pad&256) || chain[w.from]!=generation) continue;
+                w.twist=uint8_t(twist);w.pad=uint16_t(answer);chain[w.who]=generation;
+            }
+        }
+        return;
+    }
+}
 void news_step(const Now& n) {
+    lasttrain::step(int(n.minute));
     run_wave(2);
     boil_step(n.minute);
     if (sweep.left > 0) run_sweep(140);
@@ -535,10 +591,12 @@ void news_step(const Now& n) {
 }
 size_t news_bytes() {
     return trace.size() * sizeof(Delta) + ring.size() * sizeof(Row) + room.size() * sizeof(Room) + kept.size() * sizeof(Kept) + head_.size() * 2 + bond_at.size() * 2 +
-           told.size() * 4 + road_.size() * 4 + wave.done.size() + wave.heap.capacity() * sizeof(Wave::Item) + sizeof promise + sizeof book_ + sizeof eased + eased_at.size() * 2;
+           told.size() * 4 + road_.size() * 4 + wave.done.size() + chain.size() * sizeof(uint32_t) + wave.heap.capacity() * sizeof(Wave::Item) + sizeof promise + sizeof book_ + sizeof eased + eased_at.size() * 2 +
+           lasttrain::known.capacity() * sizeof(lasttrain::WordOfMouth);
 }
 void sees_late(uint32_t c, uint32_t number) { if (const Row* r = row_of(number)) if (c < head_.size()) feel(c, number, r->d, 1, .42f, Saw); }
 bool is_grave(uint8_t group) { return group == G_hurt || group == G_death || group == G_steal; }
+uint8_t event_size(uint8_t kind) {return kind<DeedKinds?kDeed[kind].size:0;}
 uint8_t group_of(uint8_t kind) { return kind < DeedKinds ? kDeed[kind].group : 0; }
 }
 
@@ -549,6 +607,7 @@ bool knows_it(uint32_t c, uint32_t number) { for (uint16_t at = head_[c]; at; at
 int seen_by(uint32_t n, const Deed& d, uint32_t target, uint32_t doer, bool again) {
     const DeedRow& r = kDeed[d.kind];
     int saw = 0;
+    brawl::eyes = 0; // BRAWL
     if (!(r.see || r.hear) || !g.world.folk) return 0;
     const int where = zone_of(d);
     const auto air = g.now;
@@ -574,6 +633,7 @@ int seen_by(uint32_t n, const Deed& d, uint32_t target, uint32_t doer, bool agai
         else if (l > 15 * kM) continue;
         react(i, r.group, eyes ? 1 : 2, n, d, l / kM);
     }
+    brawl::eyes = saw; // BRAWL
     return saw;
 }
 // Which of them belong together (one_thing() below).
@@ -593,6 +653,7 @@ void one_thing(Spree& q, const Deed& last) {
     w.size = kDeed[w.kind].size;
     q.head = ++last_deed;
     ring[q.head % kRing] = {q.head, w};
+    street_event(q.head,w);
     const auto among = [&](uint32_t n) { for (uint32_t f : q.first) if (f && f == n) return true; return false; };
     // What the others have seen of the first ones was this.
     for (Delta& t_ : trace) if (t_.depth && among(number_of(t_.deed))) if (const Row* r = row_of(number_of(t_.deed)); r && r->d.to != as_who(t_.who)) t_.deed = uint16_t(q.head);
@@ -620,6 +681,7 @@ void deed(const Deed& given) {
     Spree* const q_ = spree_for(d);
     const bool part_of = q_ && q_->head;                    // more of the same
     if (!part_of) air(n, d);
+    if (!part_of && (d.kind != KnockedDown || lies_there != ~0u)) street_event(n,d);
     if (target < head_.size()) { feel(target, n, d, 0, 1, Saw); if (const int s = slot_of(target); s >= 0) react(s, r.group, 0, n, d, 0); }
     if (part_of) {
         const Row* h = row_of(q_->head);
@@ -652,6 +714,12 @@ bool run_down(uint32_t c, uint32_t who, double minute, float x, float z) {
 }
 bool deed_of(uint32_t n, Deed& out) {
     if (!g.on) return false;
+    if (lasttrain::ours(n)) {
+        const unsigned i = n - lasttrain::firstStory;
+        out = {i < 3 ? as_who(lasttrain::owner(int(i))) : kNobody, kNobody, NoDeed, 0, 0,
+               double(i < 3 ? lasttrain::book.start : lasttrain::book.given), 0};
+        return true;
+    }
     const Row* r = row_of(n);
     if (r) out = r->d;
     return r != nullptr;
@@ -777,6 +845,8 @@ int heard(uint32_t c, double minute, News* out, int most) {
         last = id;
         put({id, as_who(c), double(d.when) / 8, 0, 0});
     }
+    News train;
+    if (lasttrain::news(c,int(minute),train)) put(train);
     Told t[kTold];
     for (int i = 0, m = told_of(c, person(c), minute, t); i < m; ++i) put({t[i].deed, t[i].from, t[i].when, t[i].hops, t[i].twist});
     return n;
@@ -840,6 +910,7 @@ int memories(uint32_t c, double minute, Memory* out, int most) {
 
 void talked(uint32_t c, double minute, const Talk& t) {
     if (!g.on || c >= head_.size()) return;
+    if (brawl::private_word) brawl::private_word(c,t); // BRAWL
     Kept* k = kept_of(c, true);
     if (!k->talks) k->first = uint16_t((std::max)(0., minute / 1440));
     const int8_t by[kScales] = {t.trust, t.liking, t.respect, t.fear, t.debt, int8_t(t.respect / 3), 0, int8_t(-t.trust / 2)};
@@ -849,6 +920,12 @@ void talked(uint32_t c, double minute, const Talk& t) {
     if (!k->talks || minute - k->last > 20 || minute < k->last) k->talks = uint16_t((std::min)(int(k->talks) + 1, 65535));
     k->last = uint32_t((std::max)(0., minute));
     const uint8_t kind = t.kind && t.kind < DeedKinds ? t.kind : uint8_t(Talked);
+    if(kind==Kindness || kind==Help) for(auto& crowd:focus::town().groups)
+        if(crowd.type && !crowd.tended && crowd.event.subject==c && crowd.phase<focus::Disperse) {
+            // A private talk is also a visible kindness if she went over to someone in trouble.
+            deed({kLara,as_who(c),Kindness,crowd.event.p.x*kM,crowd.event.p.z*kM,minute,0});
+            break;
+        }
     const uint32_t n = ++last_deed;
     ring[n % kRing] = {n, {kLara, as_who(c), kind, 0, 0, minute, kDeed[kind].size}};
     Pair best[2] = {};
@@ -1026,6 +1103,7 @@ std::wstring filled(std::wstring s, uint32_t n, const Deed& d, bool ko, bool by_
 std::wstring deed_words(uint32_t n, uint8_t twist, bool ko, bool by_name) {
     Deed d;
     if (!deed_of(n, d)) return {};
+    if (lasttrain::ours(n)) return lasttrain::word(lasttrain::line(n,twist), ko);
     const DeedRow& r = kDeed[d.kind];
     // The wrong end of it is that the other one was to blame. Nobody says that of a child.
     if (twist == 2 && d.to != kNobody && d.to != kLara && person(as_citizen(d.to)).age < 14) twist = 0;
@@ -1054,6 +1132,15 @@ std::wstring to_her(uint32_t c, double minute, bool ko, uint32_t* which) {
         if (which) *which = m[i].deed;
         return filled(voice(c, *q, ko), m[i].deed, d, ko, false);
     }
+    for (int i=0,n=memories(c,minute,m,12);i<n;++i) {
+        Deed d;
+        if (m[i].source==HeardIt || !deed_of(m[i].deed,d) || d.who!=kLara || minute-d.minute>4320 || minute-d.minute<2) continue;
+        const char* key=d.kind==InHarbour?"into_the_water":d.kind==OnTheCar?"stands_on_it":d.kind==Weapon?"gun_out":nullptr;
+        if (!key) continue;
+        if (which) *which=m[i].deed;
+        auto e=world::event(key);
+        if (e) return ko ? std::wstring(L"\uc5b4, ")+e->ko+L" \ub9de\uc73c\uc2dc\uc8e0?" : std::wstring(L"You're ")+e->en+L", aren't you?";
+    }
     return {};
 }
 std::wstring met_her(uint32_t c, double minute, bool ko) {
@@ -1075,7 +1162,7 @@ std::wstring named(uint32_t n, uint32_t c, bool ko) {
 
 // ------------------------------------------------------------------------------------------------ kept with the year
 namespace {
-constexpr uint32_t kMagic = 0x31534D4B, kVersion = 3, kTail = 0x4C494154;       // "KMS1", "TAIL"
+constexpr uint32_t kMagic = 0x31534D4B, kVersion = 4, kTail = 0x4C494154;       // "KMS1", "TAIL"
 struct SaveHead { uint32_t magic, version, people, last_deed, next_trace, traces, deeds, rooms, kept, promises, ledger, lost, learned, told, check; };
 uint32_t sum_of(const uint8_t* p, size_t n) { return neighbours::hash(p, n); }
 }
@@ -1101,6 +1188,11 @@ void save(std::vector<uint8_t>& out) {
     add(laid_, sizeof(LaidUp) * size_t(nlaid));
     add(&settled_at, sizeof settled_at);
     add(&settled_to, sizeof settled_to);
+    add(&will::gifts(),sizeof(will::Gifts));
+    if (lasttrain::book.start >= 0) {
+        add(&lasttrain::book,sizeof lasttrain::book);
+        add(lasttrain::known.data(),lasttrain::known.size()*sizeof(lasttrain::WordOfMouth));
+    }
     h.check = sum_of(out.data() + sizeof h, out.size() - sizeof h);
     std::memcpy(out.data(), &h, sizeof h);
 }
@@ -1109,7 +1201,7 @@ bool load(const uint8_t* data, size_t size) {
     SaveHead h;
     if (size < sizeof h) return false;
     std::memcpy(&h, data, sizeof h);
-    if (h.magic != kMagic || h.version != kVersion || h.check != sum_of(data + sizeof h, size - sizeof h) || h.traces > kDeltas || h.deeds > kRing || h.rooms > kNewsRooms || h.kept > kBonds ||
+    if (h.magic != kMagic || (h.version != 3 && h.version != kVersion) || h.check != sum_of(data + sizeof h, size - sizeof h) || h.traces > kDeltas || h.deeds > kRing || h.rooms > kNewsRooms || h.kept > kBonds ||
         h.promises > kPromises || h.ledger > kLedger || h.lost > kLost || h.learned > kLearned) return false;
     news_open();
     if (h.people != head_.size()) return false;             // of a town with other people in it: nobody remembers
@@ -1159,7 +1251,19 @@ bool load(const uint8_t* data, size_t size) {
     }
     for (int i = 0; ok && i < npromise; ++i) ok = promise[i].citizen < head_.size();
     for (int i = 0; ok && i < nledger; ++i) { ok = book_[i].citizen < written.size() && book_[i].outcome <= Harmed; if (ok) { written[book_[i].citizen] = 1; stale(book_[i].citizen); } }
+    if(ok && h.version>=4) {
+        auto& v=will::gifts();
+        ok=take(&v,sizeof v) && v.count<=32 && (!v.loan || (v.lender<h.people && (v.loan==5 || v.loan==6)));
+        for(unsigned j=0;ok && j<v.count;++j) {
+            auto& q=v.entries[j];
+            ok=q.citizen<h.people && q.item<=11 && std::isfinite(q.minute);
+        }
+    }
+    if (ok && p != e) ok = lasttrain::read(p,size_t(e-p));
     if (!ok) news_open();
+    focus::town()={};
+    if(ok) for(const Row& r:ring) if(r.number && (r.d.kind==Killed || r.d.kind==KnockedDown))
+        focus::town().bad_day=(std::max)(focus::town().bad_day,int(r.d.minute/1440));
     return ok;
 }
 void forget() {
@@ -1171,4 +1275,16 @@ void forget() {
     news_open();
     act_open();
 }
+const char* street_claim(uint32_t citizen,uint32_t number) {
+    static const char* const answer[]={"","hot","slipped","fine","looking","sorry"};
+    if(g.on && citizen<told.size()) for(int k=0;k<kNewsRooms;++k) {
+        if(room[k].deed!=number || !(told[citizen]&(1u<<k))) continue;
+        if(auto w=word_in(k,citizen);w && w->when<=clock_of(g.now.minute) && (w->pad&255)<6)
+            return answer[w->pad&255];
+    }
+    return "";
+}
+} }
+namespace trmod { namespace focus {
+const char* claim(uint32_t citizen,uint32_t number) {return minds::street_claim(citizen,number);}
 } }

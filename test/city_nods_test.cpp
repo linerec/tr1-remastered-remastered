@@ -1,6 +1,7 @@
 // src/city_nods.cpp without a game or a graphics card: hours, dates, weather, the birds, the balloon.
 //   cl /std:c++17 /EHsc /W4 test\city_nods_test.cpp src\city_nods.cpp
 #include "../src/almanac.h"
+#include "../src/weather.h"
 #include "../src/city_data.h"
 #include "../src/city_nods.h"
 #include <cmath>
@@ -37,7 +38,12 @@ static Walker at(float u, float v, float lx = 0, float lz = 1, float speed = 0) 
     w.lx = lx; w.lz = lz; w.vx = lx * speed; w.vz = lz * speed;
     return w;
 }
+static Air clock_air;
 static std::vector<Moving> run(const Walker& w, const Air& a, int ticks, Blocked b = nullptr) {
+    clock_air = a;
+    weather::state().rain = a.rain;
+    weather::state().wet = a.wet;
+    weather::state().cover = a.snow;
     std::vector<Moving> out;
     for (int i = 0; i < ticks; ++i) { out.clear(); nods_air(a); nods_step(w, b); nods_draw(out, .5f); }
     for (const auto& m : out) {
@@ -121,4 +127,12 @@ int main() {
     nods_step(at(1, 1), nullptr); v.clear(); nods_draw(v, 1); OK(v.empty());
     printf(bad ? "%d FAILED\n" : "all good\n", bad);
     return bad;
+}
+
+namespace trmod {
+namespace year {
+int today() { return clock_air.day; }
+float hour() { return clock_air.hour; }
+}
+namespace market { void frame_up(unsigned, bool) {} }
 }

@@ -185,9 +185,9 @@ def shell(k):
         low(k, -end, D/2)
     way, lift = arch(0, 0, 3.4, 4.1, n=20), hole(-3.95, 0, -2.75, 2.30)
     with k.at(0, 0, BACK):
-        k.plate([(-W/2, 0), (W/2, 0), (W/2, HIGH), (-W/2, HIGH)], [way, lift], -.20, 0, CREAM, reveal=IVORY)
+        k.plate([(-W/2, 0), (W/2, 0), (W/2, HIGH), (-W/2, HIGH)], [way, lift], -.20, 0, CREAM, reveal=IVORY, back=True)
         k.around(way, .24, 0, .07, IVORY)
-        k.around(way, .06, 0, .085, GILT)
+        k.around(way, .06, .07, .015, GILT)
         for a, b in ((-W/2, -7.15), (-6.05, -4.15), (-2.55, -1.96), (1.96, 6.65), (7.75, W/2)):
             low(k, a, b)
         for a, b in ((-W/2+.25, -7.35), (2.2, COL-.3), (4.95, 6.55), (8.0, W/2-.3)):
@@ -241,41 +241,195 @@ def panel(k, a, b):
     k.boxes([(a, y0, 0, b, y0+t, .018), (a, y1-t, 0, b, y1, .018), (a, y0+t, 0, a+t, y1-t, .018), (b-t, y0+t, 0, b, y1-t, .018)], GILT, 'b')
 
 
-def alcove(k):
-    """Behind the arch: ten steps, a landing, and the window with the ship. The rope is not strong; it is polite."""
-    x, z1, top, n, tread = 1.9, -WALL-D, 1.70, 10, .150
-    z0 = BACK+.05
-    up = top/n
-    for i in range(n):
-        y, z = up*(i+1), z0-i*tread
-        k.box(-1.62, 0, z-tread, 1.62, y, z, STONE, 'bd')
+OAK = ('oak', rgb(232, 192, 152), SHINY)
+PEARL = ('gloss', rgb(235, 224, 197), SHINY)
+GO, RISE = .26, .17
+REAR, RETURN, LOBBY = -17.20, -15.12, -13.60
+HALF, CROWN = 2.26, 6.20
+
+
+def flight(k, count, w, runner):
+    """At the first riser, facing the hall. The bottom rod sits just above the carpet."""
+    for i in range(count):
+        z, y = -i*GO, (i+1)*RISE
+        k.box(-w, 0, z-GO, w, y-.038, z, OAK, 'bdu')
+        k.box(-w, y-.038, z-GO, w, y, z+.018, OAK, 'b')
         with k.papered('gr_carpet', 1.1):
-            k.rect(-.95, y-up, .95, y, z+.004, None)
-            k.floor(-.95, z-tread, .95, z+.004, y+.004, None)
-        k.tube([(-1.0, y-up+.012, z+.012), (1.0, y-up+.012, z+.012)], .008, BRASS, 6)
-    e = z0-n*tread
-    k.box(-x, 0, z1, x, top, e, STONE, 'bd')
+            k.rect(-runner, y-RISE+.006, runner, y+.009, z+.026, None)
+            k.floor(-runner, z-GO+.026, runner, z+.026, y+.009, None)
+        for s in (-1, 1):
+            a = runner*s
+            k.box(a-.015, y-RISE+.007, z+.017, a+.015, y+.011, z+.028, ('cloth', rgb(207, 161, 85)), 'b')
+            k.box(a-.015, y, z-GO+.026, a+.015, y+.011, z+.026, ('cloth', rgb(207, 161, 85)), 'd')
+            k.box(min(a, a+s*.024), y-RISE+.008, z, max(a, a+s*.024), y, z+.018, OAK)
+            k.box(a+s*.052-.019, y-RISE, z+.014, a+s*.052+.019, y-RISE+.046, z+.062, BRASS)
+        k.tube([(-runner-.09, y-RISE+.026, z+.044), (runner+.09, y-RISE+.026, z+.044)], .012, BRASS, 8)
+    end, top = -GO*count, RISE*count
+    with k.of(dark=True):
+        for s in (-1, 1):
+            x = s*(w-.065)
+            k.bars([(x, .055, 0)], [(x, top+.055, end)], .132, OAK, .22, caps=True)
+            k.bars([(x, .196, 0)], [(x, top+.196, end)], .14, BRASS, .014, caps=True)
+            for z, y in ((.089, 0), (end, top)):
+                with k.at(x, y, z):
+                    things_grand.stair_post(k)
+            k.tube([(x, .922, .089), (x, .922, 0), (x, top+.922, end)], .051, WALNUT, 12)
+            k.tube([(x, .87, 0), (x, top+.87, end)], .016, BRASS, 8)
+            for i in range(count):
+                z, y = -(i+.5)*GO, (i+.5)*RISE
+                k.lathe([(.032, .18), (.032, .27), (.022, .29), (.017, .50), (.032, .58),
+                         (.021, .65), (.018, .74), (.032, .77), (.032, .89)], 8, OAK, (x, y, z))
+                k.lathe([(.024, .52), (.038, .58), (.027, .617)], 8, GILT, (x, y, z), cap=False)
+
+
+def field(k, a, b, lo, hi):
+    """The mitred frame, seen from the room."""
+    for inset, thick, depth, m in ((0, .047, .035, PEARL), (.06, .015, .021, GILT)):
+        x, y, r, t = a+inset, lo+inset, b-inset, hi-inset
+        k.boxes([(x, y, 0, r, y+thick, depth), (x, t-thick, 0, r, t, depth),
+                 (x, y+thick, 0, x+thick, t-thick, depth), (r-thick, y+thick, 0, r, t-thick, depth)], m, 'b')
+
+
+def lining(k, a, b, y=0, top=CROWN):
+    with k.papered('gr_silk', 1.5):
+        k.rect(a, y, b, top, 0, None)
+    k.box(a, y, 0, b, y+.90, .025, OAK, 'bd')
+    for h, t, d, m in ((.0, .13, .067, WALNUT), (.86, .06, .062, WALNUT), (.92, .019, .071, GILT),
+                        (.94, .035, .081, OAK), (top-y-.24, .035, .035, GILT), (top-y-.15, .15, .14, PEARL)):
+        k.box(a, y+h, 0, b, y+h+t, d, m, 'b')
+    n = max(1, round((b-a)/.78))
+    for x in np.linspace(a, b, n+1)[:-1]:
+        k.box(x+.056, y+.19, .025, x+(b-a)/n-.056, y+.80, .047, WALNUT, 'b')
+
+
+def numbered(k, number):
+    plain_door(k, 0, OAK, w=.91, h=2.19, frame_m=PEARL)
+    k.box(-.143, 1.475, .019, .143, 1.635, .034, IRON)
+    with k.of(dark=True):
+        k.letters(str(number), 0, 1.515, .034, .081, GILT, deep=.006)
+
+
+def passage(k):
+    """The west corridor. In this frame +z is towards the landing."""
+    h = (RETURN-REAR)/2
+    with k.at(-HALF, 7*RISE, REAR+h, turn=90):
+        with k.papered('gr_carpet', 1.1):
+            k.floor(-h, -5.0, h, 0, .008, None)
+        k.floor(-h, -5.0, h, 0, 3.0, CREAM, up=False)
+        for s in (-1, 1):
+            with k.at(s*h, 0, -2.5, turn=-90*s):
+                k.rect(-2.5, 0, 2.5, 3., 0, CREAM)
+                for x in (-1.28, 1.28):
+                    with k.at(x, 0, 0):
+                        numbered(k, (103 if s < 0 else 102)+int(x > 0)*2)
+                k.put('gr_bracket', 0, 2., 0)
+                k.lamp(0, 2.1, .24, times(BULB, .91), .10)
+        with k.at(0, 0, -5.):
+            k.rect(-h, 0, h, 3., 0, CREAM)
+            numbered(k, 106)
+            k.lamp(0, 2.52, .73, times(BULB, 1.15), .08)
+        for x in (-h+.055, 0, h-.055):
+            k.box(x-.055, .008, -.055, x+.055, 3., .045, WALNUT)
+        for y, t in ((.008, .27), (.85, .065), (2.24, .115), (2.90, .10)):
+            k.box(-h, y, -.043, h, y+t, .041, OAK)
+        for s in (-1, 1):
+            x = .123*s
+            k.tube([(x, .98, .0), (x, .98, .103), (x, 1.39, .103), (x, 1.39, .0)], .014, BRASS, 8)
+            k.box(s*.50-.012, 2.35, -.025, s*.50+.012, 2.90, .025, GILT)
+        with k.of(group=GLASS, dark=True, shade=False):
+            k.rect(-h, .24, h, 2.93, 0, 'glass', uv=[(0, 0), (2*h, 0), (2*h, 2.69), (0, 2.69)])
+        with k.papered('gr_silk', 1.5):
+            k.rect(-h, 3., h, CROWN-7*RISE, 0, None)
+        field(k, -h+.1, h-.1, 3.15, 4.85)
+
+
+def stair_hall(k):
+    top, upper = 7*RISE, 19*RISE
+    mid, span = (REAR+RETURN)/2, (RETURN-REAR)/2
+    # The arch has a room side too, all the way to the coffer over the stair.
+    with k.at(0, 0, LOBBY, turn=180):
+        k.rect(-HALF, HIGH, HALF, CROWN, 0, CREAM)
+        k.around(arch(0, 0, 3.4, 4.1, n=20), .12, 0, .044, GILT)
+        k.box(-HALF, 5.96, 0, HALF, CROWN, .17, PEARL, 'bu')
+    for s in (-1, 1):
+        with k.at(s*HALF, 0, (RETURN+LOBBY)/2, turn=-90*s):
+            lining(k, -.76, .76)
+            field(k, -.66, .66, 1.15, 5.80)
+            k.put('gr_bracket', 0, 2.39, 0)
+            k.lamp(0, 2.52, .31, times(BULB, .79), .12)
+        a, b = sorted((s*1.645, s*HALF))
+        k.floor(a, RETURN, b, LOBBY, .003, OAK)
+    with k.at(0, 0, RETURN+7*GO):
+        flight(k, 7, 1.645, 1.05)
+    k.box(-HALF, 0, REAR, HALF, top, RETURN, OAK, 'bdlr')
+    # The existing solid walls of the house close off both wings and the back of the landing.
+    for i in range(7):
+        z, y = RETURN+(6.5-i)*GO, (i+1)*RISE+.009
+        k.tread((-1.645, y, z), (1.645, y, z), GO/2, y)
+    k.tread((-1.7, top+.009, (RETURN-WALL-D)/2), (1.7, top+.009, (RETURN-WALL-D)/2), (RETURN+WALL+D)/2, top+.009)
     with k.papered('gr_carpet', 1.1):
-        k.floor(-.95, z1, .95, e, top+.004, None)
-    k.rect(-x, top, x, 6.2, z1, IVORY)
-    l = (BACK-.2-z1)/2
-    for sx in (-1, 1):
-        with k.at(sx*x, 0, z1+l, turn=-90*sx):
-            k.rect(-l, 0, l, 6.2, 0, IVORY)
-    k.floor(-x, z1, x, BACK-.2, 6.2, IVORY, up=False)
+        k.floor(-HALF, REAR, HALF, RETURN+.026, top+.009, None)
+    with k.at(0, top, REAR):
+        q = rect(-.55, .60, 1.90, 2.28)
+        with k.papered('gr_silk', 1.5):
+            k.plate([(-HALF, 0), (HALF, 0), (HALF, CROWN-top), (-HALF, CROWN-top)], [q], -.24, 0, None, reveal=PEARL)
+        k.around(q, .13, 0, .074, PEARL)
+        k.around(q, .031, .074, .025, GILT)
+        k.box(-1.72, .49, 0, .62, .60, .18, PEARL, 'b', bevel=.014)
+        k.picture('gr_glass', -1.50, .60, .40, 2.88, -.24, rgb(127, 133, 142), LIT)
+        for x in (-1.50, -.55, .40):
+            k.box(x-.018, .60, -.24, x+.018, 2.88, -.175, IRON, 'b')
+        k.lamp(-.74, 1.47, .21, (.50, 1.2, 1.65), .29, (.23, -.48, 1), .05, .77)
+        k.lamp(-.18, 2.55, .18, (1.47, .86, .31), .28, (0, -.6, 1), .1, .81)
+        k.box(-HALF, 0, 0, HALF, .44, .04, OAK, 'bd')
+        k.box(-HALF, .44, 0, HALF, .47, .066, GILT, 'b')
+        for i in range(6):
+            x = (i-2.5)*.72
+            k.box(x-.32, .07, .04, x+.32, .38, .057, WALNUT, 'b')
+        field(k, -2.13, 2.13, 3.16, 4.71)
+        field(k, .74, 2.09, .58, 2.99)
+        mirror(k, 1.415, 1.11, .90, 1.48)
+        with k.at(1.415, .009, .024):
+            things_grand.stair_table(k)
+            k.lamp(.31, 1.21, .33, times(BULB, .58), .10)
+        k.box(-HALF, 4.82, 0, HALF, CROWN-top, .16, PEARL, 'bu')
+    passage(k)
+    end = HALF+12*GO
+    with k.at(HALF, top, mid, turn=-90):
+        flight(k, 12, .95, .66)
+    for z, turn in ((RETURN, 180), (REAR, 0)):
+        with k.at((HALF+7)/2, 0, z, turn=turn):
+            with k.papered('gr_silk', 1.5):
+                k.rect(-2.37, top, 2.37, CROWN, 0, None)
+            k.box(-2.37, 6.04, 0, 2.37, CROWN, .14, PEARL, 'bu')
+            for i in range(4):
+                x = (i-1.5)*1.15*(1 if not turn else -1)
+                field(k, x-.51, x+.51, min(2.31+i*.71, 3.49), 5.88)
+    with k.at(7, upper, mid, turn=-90):
+        k.rect(-span, 0, span, CROWN-upper, 0, CREAM)
+        numbered(k, 201)
+        k.lamp(0, 2.5, .83, times(BULB, 1.85), .16)
+    for i in range(12):
+        x = HALF+i*GO
+        for z in (REAR, RETURN-.09):
+            k.box(x, top, z, x+GO, top+(i+1)*RISE, z+.09, OAK, 'dr')
+    k.box(end, top, REAR, 7, upper, RETURN, OAK, 'bdfr')
+    with k.papered('gr_carpet', 1.1):
+        k.floor(end-.026, REAR, 7, RETURN, upper+.009, None)
+    k.lamp(3.56, 4.20, mid, times(BULB, 2.5), .21)
+    k.put('gr_chandelier', 3.56, CROWN, mid, scale=.67)
+    with k.papered('gr_plaster', 1.05):
+        k.floor(-HALF, REAR, HALF, LOBBY, CROWN, None, up=False)
+        k.floor(HALF, REAR, 7, RETURN, CROWN, None, up=False)
+    k.tube([(0, CROWN, -15.22), (0, 4.91, -15.22)], .015, BRASS, 8)
+    k.put('gr_chandelier', 0, 4.91, -15.22, scale=.78)
+    k.lamp(0, 4.1, -15.22, times(BULB, 4.5), .31)
     k.marks['top'] = 6.25
-    q = rect(0, top+.72, 2.0, 2.4)
-    with k.at(0, 0, z1):                                     # daylight they pay for: a lamp behind the glass
-        k.picture('gr_glass', q.lo[0], q.lo[1], q.hi[0], q.hi[1], .02, None, LIT)
-        k.around(q, .14, 0, .06, STONE)
-    k.lamp(0, top+1.9, z1+.35, (.42, .52, .50), .4, (0, -.25, 1.), -.2, .8)
-    for sx in (-1, 1):                                       # handrails on iron, a post at the foot, the rope between two of brass
-        h = sx*1.52
-        k.tube([(h, .92, z0+.17), (h, .92, z0), (h, top+.92, e), (h, top+.92, z1+.1)], .030, WALNUTD, 8)
-        for i in range(n):
-            z = z0-(i+.5)*tread
-            k.tube([(h, up*(i+1), z), (h, .92+up*(i+.5), z)], .009, IRON, 5)
-        k.lathe([(.055, 0), (.050, .10), (.036, .16), (.036, .86), (.060, .92), (.066, .99), (.05, 1.06), (0, 1.10)], 14, WALNUTD, (h, 0, z0+.17), cap=False)
+
+
+def alcove(k):
+    stair_hall(k)
+    for sx in (-1, 1):
         k.put('gr_post', sx*1.28, 0, BACK+.62)
     k.tube([(-1.28+2.56*t, .90-.20*math.sin(math.pi*t), BACK+.62) for t in np.linspace(0, 1, 15)], .020, ('cloth', rgb(136, 28, 40)), 8)
     with k.at(0, .56, BACK+.642):
@@ -529,7 +683,7 @@ def lounge(k, r):
     with k.at(5.65, 0, -10.15, turn=100):                     # the cake trolley
         k.put('gr_trolleycake', 0, y, 0)
         k.solid(-.45, -.28, .53, .28, 0, .95)
-        for n, x, h in (('ck_victoria', -.26, .84), ('ck_choc', .0, .84), ('ck_lemon', .26, .84), ('ck_scones', -.2, .34), ('ck_eclairs', .16, .34)):
+        for n, x, h in (('ck_victoria', -.26, .84), ('ck_choc', .0, .84), ('ck_lemon', .291, .835), ('ck_scones', -.2, .34), ('ck_eclairs', .16, .34)):
             k.put(n, x, h, 0, 40*x)
     with k.at(6.0, 0, BACK+.30):                              # the sideboard: urn, cups, a pot kept warm
         k.box(-.82, .10, -.24, .52, .88, .22, WALNUT, 'd', bevel=.012)

@@ -11,26 +11,29 @@
 #include <cstring>
 #include <mutex>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "common.h"
 #include "game_tr1.h"
 #include "stage_images.h"
 #include "kept_file.h"
+#include "trek.h"
 #include "shortage.h"
 #include "stages.h"
 #include "test_guard.h"
 
 namespace trmod {
+void quest_note(const std::wstring&);
+trek::Life& trek::current() { static Life life; return life; }
 namespace stages {
 namespace {
 
 constexpr uint32_t RVA_BLOCK = 0x4F45C0, BLOCK = 0x6800, BLOCK_DATA = 0x6F0;   // (from there on: the stage's things)
 constexpr uint32_t RVA_SNAPSHOT = 0x3C3C0;
 constexpr uint32_t IFACE_WRITE_SLOT = 0xD8;          // int (int slot, const void* block)
-constexpr uint32_t MAGIC = 0x31535254, VERSION = 2;  // "TRS1"
+constexpr uint32_t MAGIC = 0x31535254, VERSION = 3;  // "TRS1"
 constexpr int LEVELS = 32, ENTRY = 64;               // a block under ENTRY + level: that stage as she came into it last
+constexpr int TREK = 192;
 constexpr int TWO = 128;                             // under TWO + level: that stage of Tomb Raider II, its own save block
 
 struct Head {
@@ -132,25 +135,13 @@ void collect(Blocks& to) {
         if (!to.count(level) && level != images::here()) to[level] = block;
 }
 
-int __fastcall write_slot_hook(int slot, const void* block) {
-    if (images::save_refused()) return 0;                                   // (0: the game's list of saves stays as it is)
-    const int r = g_write_slot(slot, block);
-    // (the hook stays when the player changes to another of the three games: its slots have the same numbers)
-    if (r && !(*reinterpret_cast<int (**)()>(*reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR) + tr1::IFACE_CB_GET_GAME))())
-        shortage::spare(shortage::Tick, [&] { write_beside(slot, static_cast<const uint8_t*>(block)); });
-    return r;
-}
-
-}  // namespace
-
-namespace {
-
-std::vector<uint8_t> file_bytes(const Blocks& all, uint64_t of, const std::string& words = {}) {
-    Head h;
+std::vector<uint8_t> file_bytes(const Blocks& all, uint64_t of, const std::string& words = {}, const Run* saved = nullptr) {
+    Head h{};
+    const auto trips = trek::write(trek::current());
     h.words = static_cast<uint32_t>(words.size());
-    h.stages = static_cast<uint32_t>(all.size());
+    h.stages = static_cast<uint32_t>(all.size()) + 1;
     h.of = of;
-    h.run = run_now();
+    h.run = saved ? *saved : run_now();
     std::vector<uint8_t> out(reinterpret_cast<uint8_t*>(&h), reinterpret_cast<uint8_t*>(&h) + sizeof h);
     for (const auto& [level, b] : all) {
         std::vector<uint8_t> p;
@@ -159,68 +150,104 @@ std::vector<uint8_t> file_bytes(const Blocks& all, uint64_t of, const std::strin
         out.insert(out.end(), reinterpret_cast<const uint8_t*>(&s), reinterpret_cast<const uint8_t*>(&s) + sizeof s);
         out.insert(out.end(), p.begin(), p.end());
     }
+    const StageHead extra = {TREK, static_cast<uint32_t>(trips.size()), sum_of(trips.data(), trips.size())};
+    out.insert(out.end(), reinterpret_cast<const uint8_t*>(&extra), reinterpret_cast<const uint8_t*>(&extra) + sizeof extra);
+    out.insert(out.end(), trips.begin(), trips.end());
     out.insert(out.end(), words.begin(), words.end());
+    const uint64_t check = sum_of(out.data(), out.size());
+    out.insert(out.end(), reinterpret_cast<const uint8_t*>(&check), reinterpret_cast<const uint8_t*>(&check) + sizeof check);
     return out;
 }
-// Somebody else (a scanner, a backup) may have the file open just now: a fifth of a second is waited for him.
-bool move_file(const std::wstring& from, const std::wstring& to, DWORD how) {
-    for (int i = 0; i < 10; ++i) {
-        if (MoveFileExW(from.c_str(), to.c_str(), how)) return true;
-        if (!kept::held()) break;
-        Sleep(20);
-    }
-    return false;
-}
-// What lies there goes to `other`, if that is named, once the new one is whole on the disk: not before. A new one that is whole and
-// cannot take its place stays beside it as *.part (read_beside() looks there too).
-bool write_file(const std::wstring& path, const std::vector<uint8_t>& out, const std::wstring& other = {}) {
-    const std::wstring part = path + L".part";
-    FILE* f = nullptr;
-    for (int i = 0; i < 10 && _wfopen_s(&f, part.c_str(), L"wb") == EACCES; ++i) Sleep(20);
-    if (!f) return false;
-    const bool ok = fwrite(out.data(), 1, out.size(), f) == out.size() && !fflush(f) && !_commit(_fileno(f));
-    const bool whole = !fclose(f) && ok;
-    const bool there = !other.empty() && GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
-    const bool aside = whole && there && move_file(path, other, MOVEFILE_REPLACE_EXISTING);
-    if (whole && aside == there && move_file(part, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-    if (aside) move_file(other, path, 0);
-    if (!whole) DeleteFileW(part.c_str());
-    return false;
-}
-// False: no such file, or not the one that belongs to `want`. A stage that is damaged is left out.
-bool read_file(const std::wstring& path, uint64_t want, Blocks& to, Run* run, std::string* words = nullptr) {
-    std::vector<uint8_t> in;
-    int got = -1;
-    for (int i = 0; i < 4 && got < 0; ++i) got = kept::bytes(path, in, 4 << 20);
-    if (got < 0) log("stages: a file of hers is there and cannot be read now (%ls)", path.c_str() + path.find_last_of(L'\\') + 1);
-    Head h;
-    if (got <= 0 || in.size() < sizeof h) return false;
+std::atomic<bool> g_warn{false};
+void warn() { g_warn = true; }
+
+// Parse into a fresh life. A failed candidate in the slot search must leave nothing behind.
+bool decode(const std::vector<uint8_t>& in, Head& h, Blocks& blocks, trek::Life& life, std::string* words) {
+    if (in.size() < sizeof h) return false;
     memcpy(&h, in.data(), sizeof h);
-    if (h.magic != MAGIC || h.version != VERSION || h.of != want) return false;
-    size_t at = sizeof h;
+    if (h.magic != MAGIC || (h.version != 2 && h.version != VERSION)) return false;
+    size_t end = in.size(), at = sizeof h;
+    if (h.version == VERSION) {
+        uint64_t check;
+        end -= sizeof check;
+        memcpy(&check, in.data() + end, sizeof check);
+        if (end < at || sum_of(in.data(), end) != check) return false;
+    } else life.legacy(h.run.finished, h.run.seen);
+    bool got = false;
     for (uint32_t i = 0; i < h.stages; ++i) {
         StageHead s;
-        if (at + sizeof s > in.size()) break;
+        if (at + sizeof s > end) return false;
         memcpy(&s, in.data() + at, sizeof s);
         at += sizeof s;
-        std::vector<uint8_t> b;
-        if (s.packed > in.size() - at) break;
-        if (s.level >= 0 && s.level < TWO + LEVELS && unpack(in.data() + at, s.packed, b) && sum_of(b.data(), b.size()) == s.sum)
-            to[s.level] = std::move(b);
+        if (s.packed > end - at) return false;
+        const auto* p = in.data() + at;
+        if (s.level == TREK && h.version == VERSION) {
+            if (got || sum_of(p, s.packed) != s.sum || !trek::read(p, s.packed, life)) return false;
+            got = true;
+        } else {
+            std::vector<uint8_t> b;
+            if (s.level < 0 || s.level >= TWO + LEVELS || blocks.count(s.level) ||
+                !unpack(p, s.packed, b) || sum_of(b.data(), b.size()) != s.sum) return false;
+            blocks[s.level] = std::move(b);
+        }
         at += s.packed;
     }
-    if (words && h.words <= in.size() - at) words->assign(reinterpret_cast<const char*>(in.data()) + at, h.words);
+    if ((h.version == VERSION && !got) || h.words != end - at) return false;
+    if (h.version == 2 && blocks.count(TWO + 1)) {
+        const int row = regions::find("wall");
+        auto& t = life.trips[row];
+        t.begin(row, 1, {});
+        t.films[0] = 1;
+        t.back(std::move(blocks[TWO + 1]));
+        blocks.erase(TWO + 1);
+    }
+    if (words) words->assign(reinterpret_cast<const char*>(in.data()) + at, h.words);
+    return true;
+}
+bool read_file(const std::wstring& path, uint64_t want, Blocks& to, Run* run, std::string* words = nullptr, trek::Life* trips = nullptr) {
+    std::vector<uint8_t> in;
+    const int got = kept::bytes(path, in, 4 << 20);
+    if (got <= 0) { if (got < 0) warn(); return false; }
+    Head h;
+    Blocks blocks;
+    trek::Life life;
+    if (in.size() >= sizeof h) {
+        memcpy(&h, in.data(), sizeof h);
+        if (h.of != want) { if (path.find(L"slot_") == std::wstring::npos) warn(); return false; }
+    }
+    if (!decode(in, h, blocks, life, words)) { warn(); return false; }
+    to = std::move(blocks);
+    if (trips) *trips = std::move(life);
     *run = h.run;
     return true;
 }
+bool writable(const std::wstring& path, std::vector<uint8_t>& in) {
+    const int got = kept::bytes(path, in, 4 << 20);
+    if (!got) return true;
+    Head h;
+    Blocks blocks;
+    trek::Life life;
+    if (got > 0 && decode(in, h, blocks, life, nullptr)) return true;
+    log("stages: unreadable or newer file left alone: %ls", path.c_str());
+    warn();
+    return false;
+}
+bool write_file(const std::wstring& path, const std::vector<uint8_t>& out, const std::wstring& other = {}) {
+    if (kept::second()) return false;
+    std::vector<uint8_t> prior, backup;
+    if (!writable(path, prior)) return false;
+    if (!other.empty() && !prior.empty() && (!writable(other, backup) || !kept::write(other, prior.data(), prior.size()))) return false;
+    return kept::write(path, out.data(), out.size());
+}
 
 constexpr uint64_t OF_HOME = 0x454D4F48;             // "HOME": belongs to no slot
-std::mutex g_home_mx;          // home.trs is written on a thread
+std::mutex g_home_mx;
 std::atomic<bool> g_home_known{false};   // what lies in it comes from this run of the game's life
 struct Recall {                // a save of Home's journal that is being loaded
     bool asked = false, found = false;
     Blocks blocks;
     Run run;
+    trek::Life trips;
 } g_recall;
 std::wstring beside_journal(const std::wstring& dir, unsigned long long id) {
     wchar_t n[32];
@@ -228,34 +255,49 @@ std::wstring beside_journal(const std::wstring& dir, unsigned long long id) {
     return dir + n;
 }
 
-}  // namespace
-
-bool write_beside(int slot, const uint8_t* block) {
+// A complete companion is in place before the native write. A power cut after that write
+// can leave only the .part, which the load path recognises by the same fingerprint.
+int save_pair(int slot, const uint8_t* block, WriteSlot native) {
     const std::wstring dir = folder(true);
     if (dir.empty()) return false;
     Blocks all;
     collect(all);
     const std::wstring path = file_of(dir, slot);
-    if (all.empty() && !(run_now().seen & ~(1u << images::here()))) {
-        DeleteFileW(path.c_str());
-        DeleteFileW((path + L".part").c_str());
-        return true;
-    }
     const size_t stages = all.size();
     if (!g_entry.empty() && g_entry_level == images::here()) all[ENTRY + g_entry_level] = g_entry;
     const std::vector<uint8_t> out = file_bytes(all, name_of(block), quest_home_state());
-    if (!write_file(path, out)) {
-        log("stages: slot %d: the stages left behind could not be written", slot);
-        return false;
+    const std::wstring part = path + L".part";
+    std::vector<uint8_t> old;
+    if (!writable(path, old) || !write_file(part, out)) { warn(); return false; }
+    const int saved = native ? native(slot, block) : 1;
+    if (!saved) { DeleteFileW(part.c_str()); return 0; }
+    bool written = false;
+    for (int i = 0; i < 10 && !written; ++i) {
+        written = kept::write(path, out.data(), out.size());
+        if (!written && kept::held()) Sleep(20);
     }
+    if (!written) {
+        log("stages: slot %d: complete companion retained as .part", slot);
+        return saved;
+    }
+    DeleteFileW(part.c_str());
     log("stages: slot %d: %zu stages left behind saved beside it (%zu bytes)", slot, stages, out.size());
-    return true;
+    return saved;
 }
+int __fastcall write_slot_hook(int slot, const void* block) {
+    if (images::save_refused()) return 0;
+    auto* const iface = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
+    if ((*reinterpret_cast<int (**)()>(iface + tr1::IFACE_CB_GET_GAME))()) return g_write_slot(slot, block);
+    int saved = 0;
+    shortage::spare(shortage::Tick, [&] { saved = save_pair(slot, static_cast<const uint8_t*>(block), g_write_slot); });
+    if (!saved) warn();
+    return saved;
+}
+}
+bool write_beside(int slot, const uint8_t* block) { return save_pair(slot, block, nullptr) != 0; }
 
 bool read_beside(const uint8_t* block, Run* run) {
-    const bool known = g_home_known;
-    forget_block(-1);
-    g_home_known = known;                            // (a save that is loaded is most often one of this life)
+    forget_block(-1);  // the slot may belong to a different life
     quest_home_state(std::string());
     const std::wstring dir = folder(false);
     if (dir.empty()) return false;
@@ -263,7 +305,7 @@ bool read_beside(const uint8_t* block, Run* run) {
     for (int slot = 0; slot < 100; ++slot) {
         std::string words;
         const std::wstring path = file_of(dir, slot);
-        if (!read_file(path, want, g_blocks, run, &words) && !read_file(path + L".part", want, g_blocks, run, &words)) continue;
+        if (!read_file(path + L".part", want, g_blocks, run, &words, &trek::current()) && !read_file(path, want, g_blocks, run, &words, &trek::current())) continue;
         quest_home_state(words);
         for (auto it = g_blocks.begin(); it != g_blocks.end();) {
             if (it->first < ENTRY || it->first >= TWO) { ++it; continue; }
@@ -277,22 +319,70 @@ bool read_beside(const uint8_t* block, Run* run) {
     return false;
 }
 
-void keep_home() {
+void collect_before_visit(Blocks& all) { collect(all); }
+namespace {
+bool open_book(const std::wstring& path, regions::Book& book) {
+    std::vector<uint8_t> data;
+    const int got = kept::bytes(path, data, 4096);
+    if (!got || (got == 1 && regions::read(data, &book))) return true;
+    log("stages: unreadable or newer book left alone");
+    warn();
+    return false;
+}
+bool save_book(const std::wstring& path, const regions::Book& book) {
+    const auto bytes = regions::write(book);
+    regions::Book check;
+    if (!kept::second() && regions::read(bytes, &check) && kept::write(path, bytes.data(), bytes.size())) return true;
+    warn();
+    log("stages: the book of regions was not written");
+    return false;
+}
+// home.trs owns the intent. Its ordinal is enough to distinguish a retry from a new finish:
+// only this writer advances a visiting region, and the stand never writes it.
+bool receipts(const std::wstring& dir, bool prepare) {
+    const auto path = dir + L"\\regions.trb";
+    auto& life = trek::current();
+    for (auto& t : life.trips) {
+        if (t.state != trek::Home || !t.receipt) continue;
+        const auto sum = regions::add(t.region, t.results);
+        if (!sum.whole) { t.receipt = 0; continue; }
+        regions::Book book;
+        if (!open_book(path, book)) return false;
+        const uint32_t times = book.best[t.region].times;
+        if (!t.entry) {
+            if (!prepare) continue;
+            t.entry = times + 1;
+        }
+        if (prepare) continue;
+        if (times < t.entry) {
+            if (times + 1 != t.entry || times == 65535) {
+                log("stages: book count full or inconsistent for %d", t.region);
+                warn();
+                return false;
+            }
+            regions::enter(book, t.region, sum);
+            if (!save_book(path, book)) return false;
+        }
+        t.receipt = 0;
+    }
+    return true;
+}
+}
+bool keep_visit(const Blocks& all) {
     const std::wstring dir = folder(true);
-    if (dir.empty() || kept::second()) return;
+    if (dir.empty() || kept::second()) { warn(); return false; }
+    const std::lock_guard<std::mutex> lock(g_home_mx);
+    const bool ready = receipts(dir, true);
+    const auto out = file_bytes(all, OF_HOME);
+    if (write_file(dir + L"\\home.trs", out, g_home_known ? std::wstring() : dir + L"\\home.1.trs")) g_home_known = true;
+    else { log("stages: Home not written"); warn(); return false; }
+    return ready && receipts(dir, false);
+}
+void keep_home() {
     Blocks all;
     collect(all);
-    if (all.empty() && !(run_now().seen & ~1u)) return;   // (she has been nowhere: what lies there stays)
-    shortage::spare(shortage::Tick, [&] { std::thread([dir, out = file_bytes(all, OF_HOME), known = g_home_known.load(), n = all.size()] {
-        const std::lock_guard<std::mutex> lock(g_home_mx);
-        bool ok = false;
-        shortage::spare(shortage::Tick, [&] {
-            for (int i = 0; i < 5 && !ok; ++i)
-                ok = write_file(dir + L"\\home.trs", out, known || g_home_known ? std::wstring() : dir + L"\\home.1.trs");   // (another life's)
-        });
-        if (ok) g_home_known = true;
-        log("stages: %zu stages kept for Home (%zu bytes)%s", n, out.size(), ok ? "" : ": NOT written");
-    }).detach(); });
+    if (all.empty() && !(run_now().seen & ~1u) && trek::current().empty()) return;
+    keep_visit(all);
 }
 bool recall_home(Run* run) {
     forget_block(-1);
@@ -300,6 +390,7 @@ bool recall_home(Run* run) {
         const bool found = g_recall.found;
         g_blocks = std::move(g_recall.blocks);
         *run = g_recall.run;
+        trek::current() = std::move(g_recall.trips);
         g_recall = Recall();
         g_home_known = false;
         log("stages: Home's save %s", found ? "has its stages beside it" : "knows of no stages: they begin anew");
@@ -308,8 +399,17 @@ bool recall_home(Run* run) {
     if (cfg_testing() && !cfg_int(L"test", L"stages_home", 0)) return false;   // (a test begins where nothing has been)
     const std::wstring dir = folder(false);
     const std::lock_guard<std::mutex> lock(g_home_mx);
-    if (dir.empty() || !read_file(dir + L"\\home.trs", OF_HOME, g_blocks, run)) return false;
+    if (dir.empty() || !read_file(dir + L"\\home.trs", OF_HOME, g_blocks, run, nullptr, &trek::current())) return false;
     g_home_known = true;
+    if (!kept::second()) {
+        // The book itself might have been held when she came home. Give the pending
+        // result an ordinal on disk before retrying it, using the run just read.
+        bool needs = false;
+        for (const auto& t : trek::current().trips) if (t.receipt && !t.entry) needs = true;
+        if (!needs || (receipts(dir, true) && write_file(dir + L"\\home.trs", file_bytes(g_blocks, OF_HOME, {}, run))))
+            receipts(dir, false);
+        else warn();
+    }
     log("stages: %zu stages as she left them, from her last time at home", g_blocks.size());
     return true;
 }
@@ -317,12 +417,12 @@ void keep_beside(const std::wstring& dir, unsigned long long id) {
     Blocks all;
     if (!joined()) return;
     collect(all);
-    if (!all.empty() && !write_file(beside_journal(dir, id), file_bytes(all, id))) log("stages: nothing kept beside Home's save");
+    if (!write_file(beside_journal(dir, id), file_bytes(all, id))) { warn(); log("stages: nothing kept beside Home's save"); }
 }
 void recall_from(const std::wstring& dir, unsigned long long id) {
     g_recall = Recall();
     g_recall.asked = true;
-    g_recall.found = read_file(beside_journal(dir, id), id, g_recall.blocks, &g_recall.run);
+    g_recall.found = read_file(beside_journal(dir, id), id, g_recall.blocks, &g_recall.run, nullptr, &g_recall.trips);
 }
 bool recalling() { return g_recall.asked; }
 
@@ -337,8 +437,15 @@ void note_entry() {
     g_entry_level = images::here();
     snapshot(g_entry);
 }
-bool has_two(int level) { return g_blocks.count(TWO + level) != 0; }
+const trek::Trip* paused(int level) {
+    const int row = regions::of_level(200 + level);
+    if (row < 0 || regions::k_regions[row].game != 2) return nullptr;
+    const auto& t = trek::current().trips[row];
+    return t.level == level && t.state == trek::Away ? &t : nullptr;
+}
+bool has_two(int level) { return paused(level) || g_blocks.count(TWO + level) != 0; }
 std::vector<uint8_t> two_block(int level) {
+    if (const auto* t = paused(level)) return t->block;
     const auto it = g_blocks.find(TWO + level);
     return it == g_blocks.end() ? std::vector<uint8_t>() : it->second;
 }
@@ -410,6 +517,7 @@ void forget_block(int level) {
         g_blocks.erase(level);
         return;
     }
+    trek::current() = {};
     g_blocks.clear();
     g_entry.clear();
     g_entry_level = -1;
@@ -427,6 +535,12 @@ bool slot_test(int slot, const uint8_t* block) {
 }
 
 void saves_tick() {            // the interface is there only once the game runs
+    static bool told = false;
+    if (!told && g_warn.exchange(false)) {
+        told = true;
+        quest_note(quest_in_korean() ? L"\ud0d0\ud5d8 \uae30\ub85d\uc744 \uc77d\uac70\ub098 \uc800\uc7a5\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4."
+                                    : L"An expedition file could not be read or saved. Check your last save.");
+    }
     static bool done = false;
     uint8_t* const ifc = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
     if (done || !ifc) return;
@@ -441,6 +555,33 @@ void saves_tick() {            // the interface is there only once the game runs
     g_write_slot = reinterpret_cast<WriteSlot>(*slot);
     *slot = reinterpret_cast<void*>(&write_slot_hook);
     done = true;
+}
+
+// The book of the regions lies beside home.trs and belongs to no life of hers: a new game goes on writing in it.
+std::wstring region_done(const char* region, bool ko) {
+    const bool stand = region && *region == '=';
+    const int row = regions::find(stand ? region + 1 : region);
+    const auto dir = folder(true);
+    if (row < 0 || dir.empty()) return {};
+    const auto path = dir + L"\\regions.trb";
+    regions::Book book;
+    if (!open_book(path, book)) return {};
+    const auto& r = regions::k_regions[row];
+    const auto before = book.best[row];
+    if (stand) return regions::best_line(row, before, ko);
+    if (r.game != 1) {
+        const auto& t = trek::current().trips[row];
+        if (!t.brought || t.state != trek::Home || !t.entry || before.times < t.entry) return {};
+        return regions::line(row, regions::add(row, t.results), before, t.entry == 1 ? regions::First : 0, ko);
+    }
+    if (!g_base) return {};
+    regions::Level levels[6];
+    for (int i = 0; i < regions::levels_of(row); ++i)
+        record_of(r.first + i, &levels[i].ticks, &levels[i].kills, &levels[i].secrets);
+    const auto sum = regions::add(row, levels);
+    if (!sum.whole) return {};
+    const int news = regions::enter(book, row, sum);
+    return save_book(path, book) ? regions::line(row, sum, before, news, ko) : std::wstring();
 }
 
 }  // namespace stages

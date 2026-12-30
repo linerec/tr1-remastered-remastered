@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "film_stage.h"
+#include "hill.h" // JOY grid
 #include "year.h"
 
 #include <windows.h>
@@ -18,6 +19,7 @@
 #include "city_people.h"
 #include "film_acts.inl"
 #include "film_gl.h"
+#include "film_cast.h"
 #include "home_daylight.h"
 #include "sky_atmo.h"
 
@@ -106,6 +108,10 @@ std::shared_ptr<SetInfo> info(const std::string& set) {
                 p->x0 = p->z0 = -kHalf / kMetre; p->step = 512.f / kMetre; p->nx = p->nz = side;
                 p->high.resize(size_t(side) * side);
                 for (size_t i = 0; i < p->high.size(); ++i) { int16_t h; memcpy(&h, b.data() + 2 * i, 2); p->high[i] = h / kMetre; }
+                Hill hill;
+                if (section_of(file,"HILL",b) && hill.load(b.data(),b.size(),(side-1)/2))
+                    for (int i=0;i<hill.nu;++i) for (int j=0;j<hill.nv;++j)
+                        p->high[(i+hill.u0)*side+j+hill.v0]=hill.samples[i*hill.nv+j]/kMetre;
                 p->there = true;
             }
         }
@@ -336,6 +342,32 @@ void place(double x, double y, double z) {
 void to_level(const float* m, float* level) {
     level[0] = float(g_at[0] + double(m[0]) * kMetre); level[1] = float(g_at[1] - double(m[1]) * kMetre); level[2] = float(g_at[2] + double(m[2]) * kMetre);
 }
+// One history per grip cue. Ignore the earlier poses requested while
+// settling hair. A cut or a hand-off begins with the captured orientation.
+static void carry(const Scene& s,const std::string& who,films::Pose& o) {
+    if (s.ms<0) return;
+    if (!o.turned) {
+        const auto yaw=filmcast::place(posture::spin({0,1,0},o.yaw*.01745329f),{});
+        for (int i=0;i<3;++i) for (int j=0;j<3;++j) o.m[i][j]=yaw.m[i][j];
+        o.turned=true;
+    }
+    struct Grip { int line=-1, cue=-1; size_t name=0; filmcast::Turn turn; };
+    static thread_local Grip grips[32];
+    size_t cue=0;
+    for (size_t i=0;i<s.shot->holds.size();++i)
+        if (s.shot->holds[i].prop==who && s.shot->holds[i].at<=s.ms) cue=i;
+    Grip& g=grips[cue%32];
+    const size_t name=std::hash<std::string>{}(who);
+    if (g.line!=s.shot->line || g.name!=name || g.cue!=int(cue))
+        g={s.shot->line,int(cue),name,{}};
+    const auto column=[&](int i) { return street::V{o.m[0][i],o.m[1][i],o.m[2][i]}; };
+    const float size=street::norm(column(0));
+    if (size<.001f) return;
+    const street::Mat turn=g.turn.follow(street::basis(column(0),column(1)),s.ms);
+    const auto m=filmcast::place(turn,{});
+    for (int r=0;r<3;++r) for (int c=0;c<3;++c) o.m[r][c]=m.m[r][c]*size;
+    o.yaw=std::atan2(turn.z.x,turn.z.z)*57.29578f;
+}
 films::Pose pose(const Scene& s, const std::string& who) {
     films::Pose o, q;
     if (who.find('.') != std::string::npos) {
@@ -355,12 +387,12 @@ films::Pose pose(const Scene& s, const std::string& who) {
             memcpy(o.m, m, sizeof m);
             o.yaw = a * 57.29578f;
         }
-        if (o.there) return o;
+        if (o.there) { carry(s,who,o); return o; }
         float p[3];                                                    // somebody of the town: about where his hand is
         films::Spot spot;
         const size_t dot = hand.find('.');
         spot.set = true; spot.on = hand.substr(0, dot); spot.part = hand.substr(dot + 1);
-        if (filmgl::where(s, spot, p)) { o = pose(s, spot.on); memcpy(o.p, p, sizeof p); o.there = true; return o; }
+        if (filmgl::where(s, spot, p)) { o = pose(s, spot.on); memcpy(o.p, p, sizeof p); o.there = true; carry(s,who,o); return o; }
         return films::Pose();
     }
     if (at_home(*s.shot)) { if (!g_standing || !g_standing(*s.shot, who, s.ms, o)) o = films::place(*s.shot, who, s.ms); }
@@ -508,7 +540,7 @@ void draw_live(const Scene& s, const city::View& v, city::Loader gl) {
     city::View w = v;
     const films::Air& a = s.shot->air;
     const auto given = [&](int i) { return (a.given >> i & 1u) != 0; };
-    if (given(films::Air::Fog)) { w.fog = a.v[films::Air::Fog]; w.clear = year::sees(w.fog) * kMetre / 3.f; }
+    if (given(films::Air::Fog)) { w.fog = a.v[films::Air::Fog]; w.clear = (w.fog < .004f ? 1e6f : 80.f * std::pow(w.fog, -1.6f)) * kMetre / 3.f; /* (as the films were made with) */ }
     if (given(films::Air::Sees)) w.clear = a.v[films::Air::Sees] * kMetre / 3.f;
     if (a.hazy) memcpy(w.mist, a.haze, sizeof a.haze);
     whole_picture(s, w);

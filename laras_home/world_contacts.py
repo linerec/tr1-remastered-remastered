@@ -167,6 +167,18 @@ def profile(r,p,kind,idx,anchor):
     if floorat(r,x,z) < -30000:
         return 'sector wall'
     origin=np.array([x,z])
+    if r==86 and asset=='tr1:static:LEVEL5:2':  # JOY ground
+        # Square plinths on round shafts. Fitting one capsule along the diagonal closed the grass beside them.
+        ring=p[(p[:,1]>=bottom-1700) & (p[:,1]<=bottom-760)][:,[0,2]]
+        radius=np.max(np.linalg.norm(ring-origin,axis=1))
+        add(r,origin,origin,top,bottom,radius,f'column {idx}')
+        foot=p[(p[:,1]>=bottom-300) & (np.max(abs(p[:,[0,2]]-origin),axis=1)>radius+20)]
+        x0,z0=foot[:,[0,2]].min(0)+24
+        x1,z1=foot[:,[0,2]].max(0)-24
+        corners=[(x0,z0),(x1,z0),(x1,z1),(x0,z1)]
+        for a,b in zip(corners,corners[1:]+corners[:1]):
+            add(r,a,b,foot[:,1].min(),bottom,24,f'plinth {idx}')
+        return 'column'
     # Slice the load-bearing part, excluding the crown and hanging lamps.
     if kind=='plant_tree':
         low=np.unique(p[p[:,1]>=bottom-min(490,height*.26)][:,[0,2]],axis=0)

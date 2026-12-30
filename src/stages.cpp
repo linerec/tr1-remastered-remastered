@@ -27,11 +27,14 @@
 #include "engine.h"
 #include "game_tr1.h"
 #include "quest.h"
+#include "trek.h"
 #include "sound.h"
 #include "stage_images.h"
 
 namespace trmod {
 namespace stages {
+void collect_before_visit(Blocks&);
+bool keep_visit(const Blocks&);
 namespace {
 
 using tr1::ITEM_STRIDE;
@@ -140,15 +143,17 @@ int g_health = 0;           // hers when it ended
 int g_wears = 0;            // and her clothes
 int g_goes = -1;            // the level a journey under way leads to (stage_journey.inl)
 bool g_arrives = false;     // and Home that starts now is the end of one
-std::string g_two_shots;
-// In Run::seen, above the levels: ours before the dungeons was shown; she has been to the Great Wall.
-constexpr uint32_t SEEN_GATE = 1u << 28, SEEN_PROLOGUE = 1u << 29, SEEN_WALL = 1u << 30;   // (GATE: ours at the mountain's gate)
-std::atomic<bool> g_on_the_wall{false};   // SEEN_WALL, for other threads
+std::string g_visit_shots;
+// The mountain gate and the prologue. Visitors keep their own films with their trips.
+constexpr uint32_t SEEN_GATE = 1u << 28, SEEN_PROLOGUE = 1u << 29;   // (GATE: ours at the mountain's gate)
+std::atomic<bool> g_on_the_wall{false};   // for other threads
 bool g_gate_asked = false;         // in the mountain's tunnel: once each time she steps in
-size_t g_two_next = 0;             // before the visit: the film to be asked for next
-bool g_two_films = false;          // testctl: the next look has its films
+size_t g_visit_next = 0;             // before the visit: the film to be asked for next
+bool g_visit_films = false;          // testctl: the next look has its films
 bool g_ended_before = false;       // the stage that has just ended had been finished before
-int g_two = 0, g_two_seconds = 0;   // testctl: a stage of TR2 to look into (stage_two.inl)
+int g_trek = -1;
+int g_next_seconds = 0;                        // testctl: how long the next journey lasts
+int g_visit_level = 0, g_visit_seconds = 0;   // the queued level and the duration of a test visit
 int g_force = 0;            // testctl: the level to start next, whatever the join says (0x19 = the save block)
 bool g_quiet = false;       // that start shows no film
 std::atomic<int> g_menu{-1};           // testctl: the menu's choice to be made (from_the_menu)
@@ -1035,29 +1040,37 @@ bool walk_check() {
 // Before the switch, while Home is live: a film of ours needs this game, and this game can play the old ones too. Each is
 // asked for by itself. On a later visit none is due, and one question is enough. A film whose set is Home itself has only
 // begun when it answers and runs on in the ticks that follow: false, wait for it.
-bool films_before_two(int level) {
-    const bool first = !(g_run.seen & SEEN_WALL) && two_block(level).empty();
-    if (!g_two_seconds || g_two_films)
-        while (g_two_next < std::size(film::k_places)) {
+int visiting_game() { return g_trek >= 0 ? regions::k_regions[g_trek].game : 2; }
+bool films_before_visit(int level) {
+    const int game = visiting_game();
+    const auto* const visitor = images::visitor(game);
+    if (!visitor || !visitor->film) return true;
+    const int row = regions::of_level(regions::one_number(game, level));
+    const bool first = !trek::current().seen(row, level) && !(game == 2 && has_two(level));
+    if (!g_visit_seconds || g_visit_films)
+        while (g_visit_next < std::size(film::k_places)) {
             if (filmplay::live()) return false;
-            const film::Place& p = film::k_places[g_two_next++];
-            if (p.game != 2 || p.before != level) continue;
-            if (!film_ours(p, first, first, true) && first) images::film_of_two(p.old);
-            if (!first) g_two_next = std::size(film::k_places);
+            const film::Place& p = film::k_places[g_visit_next++];
+            if (p.game != game || p.before != level) continue;
+            if (!film_ours(p, first, first, true) && first) visitor->film(p.old);
+            if (!first) g_visit_next = std::size(film::k_places);
         }
     if (filmplay::live()) return false;
-    g_two_next = 0;
+    g_visit_next = 0;
     return true;
 }
-// Through a gate into a stage of Tomb Raider II, in the middle of this tick, and back to where she stands.
-void into_two(int level) {
+// Through a gate into another game, in the middle of this tick, and back to where she stands.
+void visit(int level) {
+    const int game = visiting_game();
+    const auto* const visitor = images::visitor(game);
+    if (!visitor) return;
     uint8_t* const it = tr1::lara_item();
     if (!it) return;
     images::Visit v;
     v.level = level;
-    v.seconds = std::abs(g_two_seconds);
-    v.finish = g_two_seconds < 0;
-    v.shots = g_two_shots;
+    v.seconds = std::abs(g_visit_seconds);
+    v.finish = g_visit_seconds < 0;
+    v.shots = g_visit_shots;
     const int here = images::here();
     if (here) {
         fn<void (*)(int)>(RVA_MAKE_RECORD)(CARRIED);
@@ -1065,20 +1078,66 @@ void into_two(int level) {
     } else {
         memcpy(v.kit, g_run.kit, sizeof v.kit);                             // (at home her things are put away)
     }
-    v.block = two_block(level);
+    if (game == 2) v.block = two_block(level);
+    const int row = g_trek >= 0 ? g_trek : level == 1 ? regions::find("wall") : -1;
+    g_trek = -1;
+    Blocks parked;
+    trek::Trip trip;
+    auto& life = trek::current();
+    if (row >= 0) {
+        trip = life.trips[row];
+        if (game != 2 && trip.state == trek::Away) v.block = trip.block;
+        const trek::Door from{at<int>(it, tr1::ITEM_POS_X), at<int>(it, tr1::ITEM_POS_Y), at<int>(it, tr1::ITEM_POS_Z),
+                              at<int16_t>(it, tr1::ITEM_ROOM), at<int16_t>(it, tr1::ITEM_ROT_Y)};
+        if (!trip.begin(row, level, from)) return;
+        v.trip = &trip;
+        if (!here && regions::levels_of(row) > 1) {
+            collect_before_visit(parked);
+            v.checkpoint = [&] {
+                if (game == 2) life.remember(v.level, {v.ticks, v.kills, v.secrets});
+                life.trips[row] = trip;
+                memcpy(g_run.kit, v.kit, sizeof v.kit);
+                shortage::spare(shortage::Stage, [&] { keep_visit(parked); });
+            };
+        }
+    }
     v.health = at<int16_t>(it, tr1::ITEM_HITPOINTS);
     v.outfit = lara_hd_wears();
+    if (!here && in_house_clothes()) {                                      // not in what she wears about the house, as at the mountain
+        v.outfit = images::wears(1);
+        if (v.outfit == GYM_CLOTHES || v.outfit < 1) v.outfit = CLASSIC;
+    }
     v.home_words = quest_in_korean() ? L"\uc9d1\uc73c\ub85c \ub3cc\uc544\uac00\uae30" : L"Back home";
     v.save_words = quest_in_korean() ? L"\uc5ec\uae30\uc11c\ub294 \uc800\uc7a5\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \ub4e4\uc5b4\uc628 \uae38\ub85c \uc9d1\uc5d0 \ub3cc\uc544\uac00 \uc800\uc7a5\ud558\uc138\uc694."
                                      : L"No saving here. Go home the way you came, and save there.";
-    g_two_films = false;
-    if (level == 1) g_run.seen |= SEEN_WALL;
-    if (!images::visit_two(v)) {
-        log("stages: no way into TR2");
+    g_visit_films = false;
+    if (!visitor->run(v)) {
+        log("stages: no way into game %d", game);
         return;
     }
-    if (v.end == images::Visit::Out) return;                                // as she was when she went
-    keep_two(level, v.block);                                               // (empty when it is finished)
+    if (v.end == images::Visit::Out) {
+        if (v.trip && trip.waiting()) {
+            life.trips[row] = std::move(trip);
+            trek::publish(life);
+            if (!here) keep_home();
+        }
+        return;
+    }
+    if (v.trip) {
+        if (game == 2) keep_two(level, {});
+        if (trip.state == trek::Finished) {
+            FILETIME time;
+            GetSystemTimePreciseAsFileTime(&time);
+            const uint64_t id = (uint64_t(time.dwHighDateTime) << 32) | time.dwLowDateTime;
+            if (!trip.bring(id)) trip.state = trek::Home; // a test starting part way earns no entry
+        }
+        if (trip.state != trek::None) life.trips[row] = std::move(trip);
+    } else keep_two(level, v.block);                                               // (empty when it is finished)
+    if (game == 2 && v.end == images::Visit::Finished) {
+        life.remember(v.level, {v.ticks, v.kills, v.secrets});
+        log("stages: TR2 level %d is behind her: %u ticks, %u kills, secrets %X", v.level, v.ticks, v.kills, v.secrets);
+    }
+    trek::publish(life);
     at<int16_t>(it, tr1::ITEM_HITPOINTS) = static_cast<int16_t>(v.health);
     if (here) {
         memcpy(record(CARRIED), v.kit, sizeof v.kit);
@@ -1094,7 +1153,7 @@ void into_two(int level) {
 
 // A choice from the menu in a test: taken here, and behind it her first ticks.
 void menu_tick() {
-    if (const int n = g_menu.exchange(-1); n >= 0 && !images::here() && g_phase == Phase::None && g_goes < 0 && !g_two) {
+    if (const int n = g_menu.exchange(-1); n >= 0 && !images::here() && g_phase == Phase::None && g_goes < 0 && !g_visit_level) {
         g_menu_ms = static_cast<int64_t>(now_ms());
         g_menu_goes = n;
         g_menu_ticks = 0;
@@ -1112,15 +1171,15 @@ void menu_tick() {
 
 // The control phase, before and after (wheel.cpp calls these).
 void before_tick(int demo) {
-    g_on_the_wall = (g_run.seen & SEEN_WALL) || has_two(1);                // (a life from before there was the mark)
+    g_on_the_wall = trek::current().seen(regions::find("wall"), 1) || has_two(1);                // (a life from before there was the mark)
     if (!demo && !g_force && g_goes < 0) g_quiet = false;
     if (!demo) menu_tick();
     saves_tick();
     if (film::watching() && !demo && g_phase == Phase::None && !images::here()) film::watch_now();
-    if (g_two && !demo && g_phase == Phase::None && !g_chain && films_before_two(g_two)) {
-        const int level = g_two;
-        g_two = 0;
-        into_two(level);
+    if (g_visit_level && !demo && g_phase == Phase::None && !g_chain && films_before_visit(g_visit_level)) {
+        const int level = g_visit_level;
+        g_visit_level = 0;
+        visit(level);
     }
     if (!demo && g_phase == Phase::None && g_chain) {
         load_neighbours();
@@ -1222,7 +1281,7 @@ bool journey(const char* where) {
         g_goes = 0;
     } else {
         if (level) return false;
-        for (const Country& c : k_countries) if (!strcmp(c.name, where)) g_goes = c.first;
+        for (const Country& c : k_countries) if (c.region == regions::find(where)) g_goes = c.first;
         if (g_goes < 0) return false;
         g_run.left_x = at<int32_t>(it, tr1::ITEM_POS_X);
         g_run.left_z = at<int32_t>(it, tr1::ITEM_POS_Z);
@@ -1235,14 +1294,40 @@ bool journey(const char* where) {
     return true;
 }
 bool finished(int level) { return (g_run.finished >> level & 1) != 0; }
+bool finished_two(int level) { return trek::current().finished(level); }
+void record_of_two(int level, uint32_t* ticks, uint32_t* kills, uint32_t* secrets) {
+    const auto& life = trek::current();
+    const auto r = life.finished(level) ? life.last[level] : regions::Level{};
+    *ticks = r.ticks;
+    *kills = r.kills;
+    *secrets = r.secrets;
+}
+void record_of(int level, uint32_t* ticks, uint32_t* kills, uint32_t* secrets) {
+    uint8_t* const r = record(level);
+    *ticks = at<uint32_t>(r, 0x14);
+    *kills = at<uint32_t>(r, 0x20) & 0xFFFF;
+    *secrets = at<uint32_t>(r, 0x28) & 0xFFFF;
+}
 
-bool to_the_wall() {
-    if (!cfg_int(L"stages", L"great_wall", 0) || !joined() || !images::two_there() || !plain_game() || g_two) return false;
-    if (const auto f = eng::gate_opens()) f();           // (the camera, the wheel, the map and the rest go along)
-    g_two = 1;
-    g_two_seconds = 0;
-    g_two_shots.clear();
+bool depart(int row, int level, bool testing) {
+    if (row < 0 || row >= regions::kRegions || !joined() || !plain_game() || g_visit_level || images::here() || !tr1::lara_item()) return false;
+    const auto& r = regions::k_regions[row];
+    const auto* const visitor = images::visitor(r.game);
+    if (!visitor || (!testing && !r.open)) return false;
+    const auto& t = trek::current().trips[row];
+    if (level < 0) level = t.waiting() ? t.level : r.first;
+    if (level < r.first || level > r.last || (t.waiting() && level != t.level)) return false;
+    if (visitor->check(r, true) != trek::Ready || !visitor->open()) return false;
+    g_trek = row;
+    g_visit_level = level;
+    g_visit_seconds = g_next_seconds;
+    g_next_seconds = 0;
+    g_visit_shots.clear();
     return true;
+}
+bool leaving() { return g_visit_level != 0; }
+bool to_the_wall() {
+    return cfg_int(L"stages", L"great_wall", 1) && depart(regions::find("wall"), -1, false);
 }
 
 int g_home_after = 0;          // the last stage of a game has ended: behind its credits she comes home from there
@@ -1316,8 +1401,9 @@ static int menu_goes() {
     return n;
 }
 int next_stage(int result) {
-    g_two = 0;                     // (the level ended under a film before the Wall)
-    g_two_next = 0;
+    g_trek = -1;
+    g_visit_level = 0;                     // (the level ended under a film before the Wall)
+    g_visit_next = 0;
     if (g_menu_goes >= 0) return menu_goes();
     g_result = result;
     const int live = images::here(), goes = g_goes;
@@ -1388,10 +1474,12 @@ int starting(int number) {
     if (!number) global<uint8_t>(RVA_NEW_GAME_PLUS) = 0;
     const bool again = number == g_result && number == images::here();     // "restart level": the others stay as they are
     const bool goes_on = g_goes_on && number != 0x19;
-    // [stages] home_first=1: from Qualopec and from the Tomb of Tihocan she comes home, and goes on from Kingsmere's quays
+    // [stages] home_first=1: a country is one journey. From Qualopec she comes home the way she went, down the hill; from the Tomb of Tihocan
+    // by ship; and goes on from Kingsmere's quays
     if (goes_on && ((number == 5 && g_result == (4 | 0x140)) || (number == 10 && g_result == (9 | 0x140))) && !been_in(number) &&
-        cfg_int(L"stages", L"home_first", 0)) {
-        g_quay = &country_of(number)->quay;
+        cfg_int(L"stages", L"home_first", 1)) {
+        g_quay = number == 5 ? &k_hill : &country_of(number)->quay;
+        if (number == 5) g_run.left_room = -1;
         g_arrives = g_quiet = true;
         number = 0;
     }
@@ -1429,6 +1517,7 @@ int starting(int number) {
         forget_block(-1);
         quest_home_state(std::string());
     }
+    trek::publish(trek::current());
     images::starting(level, again);
     g_chain = true;
     g_waits = -1;
@@ -1488,6 +1577,7 @@ bool install() {
     }
     level_lifecycle_register(&level_begins);
     if (g_beside) quest::journeys().go = &journey;
+    quest::journeys().book = &region_done;
     log("stages: %d halls joined", k_join_count);
     return true;
 }
@@ -1497,6 +1587,9 @@ bool install() {
 // stage stay 1|0: she changes over nowhere. stage gun N: the weapon she draws next. stage record N: what the game keeps of level N.
 bool test(const char* cmd) {
     int n = 0;
+    // The commands below operate on the first game's live stage. It is parked during a third-game visit.
+    if (other_game() && eng::three())
+        return (!strcmp(cmd, "save") || sscanf_s(cmd, "slot %d", &n) == 1) && images::save_refused();
     if (sscanf_s(cmd, "goto %d", &n) == 1 && n >= 0 && n < 16) {
         g_force = n ? n : 0;
         if (!n) return false;
@@ -1505,7 +1598,7 @@ bool test(const char* cmd) {
         return true;
     }
     if (sscanf_s(cmd, "menu %d", &n) == 1) return from_the_menu(n);        // stage menu 0|1: Lara's Home | New Game, as chosen in the menu
-    if (!strcmp(cmd, "films")) return g_two_films = true;       // stage films: the next "stage two" has its films, if it is the first visit
+    if (!strcmp(cmd, "films")) return g_visit_films = true;       // stage films: the next "stage two" has its films, if it is the first visit
     if (sscanf_s(cmd, "earned %d", &n) == 1 && n > 0) {         // stage earned DAYS: his account's achievements of late, only read
         guard::earned(n);
         return true;
@@ -1533,6 +1626,12 @@ bool test(const char* cmd) {
             at<int32_t>(it, tr1::ITEM_POS_Z), at<int16_t>(it, tr1::ITEM_ROOM), at<int16_t>(it, tr1::ITEM_STATE),
             at<int16_t>(it, tr1::ITEM_ANIM), at<int16_t>(it, tr1::ITEM_FRAME), at<int16_t>(it, tr1::ITEM_HITPOINTS),
             at<uint16_t>(it, tr1::ITEM_FLAGS), at<uint16_t>(it, tr1::ITEM_CODE_FLAGS));
+        return true;
+    }
+    if (sscanf_s(cmd, "record %d", &n) == 1 && n >= 201 && n <= 218) {
+        uint32_t ticks, kills, secrets;
+        record_of_two(n - 200, &ticks, &kills, &secrets);
+        log("stages: %d, finished %d, %u ticks, %u kills, secrets %X", n, finished_two(n - 200), ticks, kills, secrets);
         return true;
     }
     if (sscanf_s(cmd, "record %d", &n) == 1 && n >= 0 && n < 20) {
@@ -1592,15 +1691,41 @@ bool test(const char* cmd) {
         log("stages: the exe's own sound since the last time: %.1f dB; its music %d, volume setting %d", city::game_loudness(), global<int32_t>(0x41D778), at<int16_t>(iface(), 0x85E));
         return true;
     }
-    if (!strncmp(cmd, "finished ", 9)) {   // stage finished N: as if the story had come past that stage
-        g_run.finished |= 1u << (atoi(cmd + 9) & 31);
+    if (!strncmp(cmd, "finished ", 9)) {   // stage finished N: as if the story had come past that stage, in ten minutes if it has no time
+        const int past = atoi(cmd + 9) & 31;
+        g_run.finished |= 1u << past;
+        if (past && !at<uint32_t>(record(past), 0x14)) at<uint32_t>(record(past), 0x14) = 18000;
+        return true;
+    }
+    if (!strncmp(cmd, "trek ", 5)) {
+        if (!cfg_testing()) return false;
+        char name[32] = {}, tail = 0;
+        int end = 0;
+        if (sscanf_s(cmd + 5, "%31s%n", name, unsigned(sizeof name), &end) != 1) return false;
+        const char* rest = cmd + 5 + end;
+        while (*rest == ' ') ++rest;
+        if (*rest && (sscanf_s(rest, "%d %c", &n, &tail, 1u) != 1 || n < 1)) return false;
+        return depart(regions::find(name), *rest ? n : -1, true);
+    }
+    if (sscanf_s(cmd, "for %d", &n) == 1) {  // stage for SECONDS: the next journey, however it begins, ends by itself and brings her home
+        g_next_seconds = (std::max)(-60, (std::min)(60, n));
+        return true;
+    }
+    if (!strcmp(cmd, "wall")) {            // stage wall: through the tower's door, as on a second visit (no film)
+        if (!to_the_wall()) return false;
+        g_visit_next = std::size(film::k_places);
+        return true;
+    }
+    if (!strcmp(cmd, "end")) {             // stage end: as its last trigger does
+        global<int32_t>(RVA_LEVEL_COMPLETE) = 1;
         return true;
     }
     if (sscanf_s(cmd, "two %d %d%n", &n, &seconds, &used) >= 2) {   // stage two N SECONDS [PICTURES]: a stage of Tomb Raider II, and back; -SECONDS: she finishes it
+        if (n < 1 || n > 18 || g_visit_level) return false;
         while (cmd[used] == ' ') ++used;
-        g_two_shots = cmd + used;
-        g_two = n;
-        g_two_seconds = seconds ? (std::max)(-60, (std::min)(60, seconds)) : 1;   // (below nothing: she finishes it)
+        g_visit_shots = cmd + used;
+        g_visit_level = n;
+        g_visit_seconds = seconds ? (std::max)(-60, (std::min)(60, seconds)) : 1;   // (below nothing: she finishes it)
         return true;
     }
     if (view_test(cmd)) return true;
@@ -1612,4 +1737,27 @@ bool test(const char* cmd) {
 }
 
 }  // namespace stages
+
+trek::Access trek::access(int row, bool check) {
+    if (row < 0 || row >= regions::kRegions) return Off;
+    const auto& r = regions::k_regions[row];
+    const auto* visitor = images::visitor(r.game);
+    if (!visitor) return Missing;
+    const auto found = visitor->check(r, check);
+    if (found != Ready) return found;
+    if (!r.open || !stages::joined() || !stages::plain_game() || !images::ready()) return Off;
+    if (stages::g_visit_level || stages::g_goes >= 0) return Busy;
+    return visitor->open() ? Ready : Different;
+}
+trek::Access trek::wall_access(bool unlocked, bool check) {
+    const auto& r = regions::k_regions[regions::find("wall")];
+    const auto* visitor = images::visitor(r.game);
+    if (!visitor) return Missing;
+    const auto access = visitor->check(r, check);
+    if (access != Ready) return access;
+    if (!cfg_int(L"stages", L"great_wall", 1)) return unlocked ? Standalone : Locked;
+    if (!stages::joined() || !stages::plain_game() || !images::ready()) return Off;
+    if (stages::g_visit_level || stages::g_goes >= 0) return Busy;
+    return visitor->open() ? Ready : Different;
+}
 }  // namespace trmod

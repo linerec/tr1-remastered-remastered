@@ -91,6 +91,7 @@ void setup() {
         speeds::quicken(t.tune);
         t.soft = big ? 78.f : 48.f;
     }
+    t.tune.tyre = k.radius;
     t.fit = rider::fit(k.pedals ? clip("cycle.pedal")->at(0) : frame_of(g_data.anim + A_DRIVE, 0), rig(), t.from, t.to, k.pedals ? 190.f : 0.f);
 }
 
@@ -138,7 +139,7 @@ void show(float stand) {
     d.front = s.spin_f / t.kind.radius; d.rear = s.spin_r / t.kind.radius;
     d.steer = g_ride.fork; d.crank = t.crank; d.stand = stand;
     d.ground = s.ground();
-    const bool runs = !pedals() && (g_ride.phase == RIDING || (g_ride.phase == GETTING_ON && g_ride.frame > 44));
+    const bool runs = g_ride.phase == RIDING || (g_ride.phase == GETTING_ON && g_ride.frame > 44);
     d.flags = runs && veh_rt::lamps_lit() ? 1u : 0u;
 }
 void keep() {                           // the last tick's place, for the pictures between
@@ -426,6 +427,7 @@ void riding(uint8_t* lara) {
         bike::step(s, in, w, g_tuning, pedals() ? 0 : FOOT_LEAN);
         if (s.crash > 0 && w.contactedCar) street_crash(lara, s.crash, false, w.contactedCar);
     }
+    const float step_x = s.x, step_z = s.z, step_yaw = s.yaw;
     const float long_ = t.kind.axle + t.kind.radius;
     float y = s.y(), wx = std::sin(s.dir) * s.speed, wz = std::cos(s.dir) * s.speed, speed = s.speed, turn = s.turn, side = 0;
     const auto k = city::ride({before.x, before.y, before.z, before.yaw, &s.x, &y, &s.z, &s.yaw, &wx, &wz, &speed, &turn,
@@ -442,6 +444,11 @@ void riding(uint8_t* lara) {
         const float v = std::hypot(hit.vx, hit.vz);
         s.x = hx; s.z = hz;
         if (hit.ahead && v > 2.4f * 434) { fall(lara, hit.vx * .8f / 30, hit.vz * .8f / 30, hit.side, "a car ran into her"); return; }
+    }
+    if (s.x != step_x || s.z != step_z || s.yaw != step_yaw) {
+        Ground w(at<int16_t>(lara, tr1::ITEM_ROOM), s.x, s.y(), s.z, pedals() ? 890 : 800);
+        w.motion = true;
+        bike::resettle(s, w, g_tuning);
     }
     street::state().rider = {{s.x, s.y(), s.z, s.yaw}, s.speed, 182};
     if (street::state().ready) {

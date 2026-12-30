@@ -127,6 +127,21 @@ float draw_speech(const Page& page, const Speech& s, float foot) {
     return y;
 }
 
+// ---- an answer is being written: three points that take turns, what is going on, and for how long
+void draw_writes(const Page& p, const QuestUi::TownPanel& t, float foot) {
+    const float secs = float(t.writes) / 30.f;
+    const std::wstring words = t.working, clock = std::to_wstring(int(secs) + 1);
+    constexpr float kDots = 92, kHigh = 54, kPad = 26;
+    const float text = look::width(p, words, look::Body), num = look::width(p, L"00", look::Body), w = kPad + kDots + text + 24 + num + kPad, x = 960 - w / 2, y = foot - kHigh;
+    look::plate(p, x, y, w, kHigh, look::Quiet);
+    for (int i = 0; i < 3; ++i) {
+        const float turn = secs * 1.25f - float(i) * .22f, k = .5f + .5f * std::cos((turn - std::floor(turn)) * 6.2831853f), r = 4.5f + 4.f * k * k;
+        look::box(p, x + kPad + 10 + 26.f * float(i) - r, y + kHigh / 2 - r, 2 * r, 2 * r, look::Gold, .35f + .65f * k * k, r);
+    }
+    look::line(p, words, x + kPad + kDots, y + kHigh / 2, look::Body, look::Paper);
+    look::right(p, clock, x + w - kPad, y + kHigh / 2, look::Body, look::Soft);
+}
+
 // ---- the one line of keys
 void draw_keys(const Page& page, const std::wstring& t, float alpha, float cy, bool plate) {
     if (t.empty() || alpha <= 0) return;
@@ -323,7 +338,7 @@ void draw_bottom(const Page& p, const QuestUi& u, const hud::Seen& h, const Anim
         s.typed = quest_ui_shown(u, now);
         s.alpha = ease(a.box);
         top = draw_speech(p, s, foot);
-        if (s.typed >= int(wcslen(u.text)) && now >= u.line_ms) keys = std::wstring(L"{use} ") + (u.more ? u.next : u.close);
+        if (s.typed >= int(wcslen(u.text)) && now >= u.line_ms) keys = u.counter[0] ? std::wstring(u.counter) : std::wstring(L"{use} ") + (u.more ? u.next : u.close); // JOY account
         keys_in = s.alpha;
     } else if (talks) {
         const auto& t = u.town;
@@ -335,6 +350,7 @@ void draw_bottom(const Page& p, const QuestUi& u, const hud::Seen& h, const Anim
             s.who = t.title;
             s.words = t.text;
             top = draw_speech(p, s, foot);
+            if (t.mode == 4 && t.writes) draw_writes(p, t, top - (top < foot ? 12.f : 0.f));
             if (t.mode == 4 && t.choices) draw_list(p, list_of(t), (std::min)(foot, top - 14));
         }
     } else if (u.bicycle && !u.scene && !u.box) {
@@ -365,6 +381,12 @@ void draw_bottom(const Page& p, const QuestUi& u, const hud::Seen& h, const Anim
         s.words = u.ambient;
         s.low = low;
         top = draw_speech(p, s, foot);
+    }
+    if (u.street[0] && (u.street_reply || (!talks && !line && !h.speaks && !u.scene && !u.ambient[0] && !h.has_panel))) {
+        Speech voice;
+        voice.words=u.street;
+        voice.low=true;
+        top=draw_speech(p,voice,(std::min)(foot,top-14));
     }
     if (h.has_panel && !u.scene && !talks) draw_list(p, h.panel, (std::min)(foot, top - (top < foot ? 14 : 0)));
     // ---- one line of keys: the panel that has them, else what the action key would do, else a machine's or a room's
@@ -639,10 +661,10 @@ void tick() {
                                     (u.ai && u.ai_show > 1 && now - u.ai_ms < 6300 ? (now - u.ai_ms) / 90 * 10000000 : 0));      // the companion's name goes by the clock
         const uint64_t kt = mix(mix(mix(both, static_cast<uint64_t>(g_anim.note * 1000)), static_cast<uint64_t>(g_anim.impact * 1000)),
                                 static_cast<uint64_t>(u.skip_hold * 1000) + static_cast<uint64_t>(seen.note.empty() ? 0 : seen.note_age * 60) * 10000);
-        const bool want_bottom = u.town.mode || u.heard[0].serial || u.ambient[0] || g_anim.bars > 0 || (g_anim.box > 0 && u.text[0]) || (g_anim.prompt > 0 && u.prompt[0]) ||
+        const bool want_bottom = u.street[0] || u.town.mode || u.heard[0].serial || u.ambient[0] || g_anim.bars > 0 || (g_anim.box > 0 && u.text[0]) || (g_anim.prompt > 0 && u.prompt[0]) ||
                                  seen.speaks || seen.has_panel || !seen.keys.empty() || (u.ai && u.ai_show);
         const bool want_top = g_anim.bars > 0 || g_anim.note > 0 || g_anim.impact > 0 || u.skip_hold > 0.0f || !seen.note.empty() || !seen.clock.empty() || watched(u);
-        const bool list = !u.scene && !u.box && (seen.has_panel || u.town.mode == 2 || u.town.mode == 4);
+        const bool list = !u.scene && !u.box && (seen.has_panel || u.town.mode == 2 || (u.town.mode == 4 && u.town.choices));
         if (list) {                                  // the mouse on it
             static int on = -1;
             hud::Hand h;

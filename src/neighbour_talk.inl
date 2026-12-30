@@ -34,10 +34,10 @@ std::wstring person(Id id,bool ko,int speaker=-1,bool polite=false){
 std::wstring rumour(const Note& n,bool ko,bool direct,int speaker){
     const auto who=person(n.subject,ko,speaker);
     const auto when=timeOf(n.when);
-    if(direct && n.kind==Sight && !n.subject)return ko?L"\uc9c1\uc811 \ubd24\uc9c0\ub9cc \ub204\uad70\uc9c0\ub294 \ubab0\ub77c.":L"I saw it, but not who.";
-    if(direct && n.kind==Sight)return ko?when+L"\ucbe4 \uc3dc \uc0ac\ub78c, "+who+L" \ub9de\uc544. \ub0b4\uac00 \ubd24\uc5b4.":
+    if(direct && n.kind==Sight && !n.subject)return ko?L"\uc9c1\uc811 \ubd24\ub294\ub370 \ub204\uad70\uc9c0\ub294 \ubab0\ub77c\uc694.":L"I saw it, but not who.";
+    if(direct && n.kind==Sight)return ko?when+L"\ucbe4 \uc3dc \uc0ac\ub78c, "+who+L" \ub9de\uc544\uc694. \uc81c\uac00 \ubd24\uc5b4\uc694.":
         L"I saw "+who+L" fire it at "+when+L".";
-    if(direct && n.kind==Sound)return ko?when+L"\ucbe4 \ucd1d\uc18c\ub9ac\uac00 \ub0ac\uc5b4. \ub204\uad70\uc9c0\ub294 \ubabb \ubd24\uc5b4.":
+    if(direct && n.kind==Sound)return ko?when+L"\ucbe4 \ucd1d\uc18c\ub9ac\uac00 \ub0ac\uc5b4\uc694. \ub204\uad70\uc9c0\ub294 \ubabb \ubd24\uc5b4\uc694.":
         L"I heard a shot at "+when+L". Didn't see who.";
     auto from=person(n.teller,ko,speaker,true);
     auto origin=n.origin==n.teller?L"":ko?L" \ucc98\uc74c \ub9d0\ud55c \uac74 "+person(n.origin,ko,speaker,true)+L"\uc785\ub2c8\ub2e4.":

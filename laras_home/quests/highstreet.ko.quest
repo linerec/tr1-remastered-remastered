@@ -1,0 +1,386 @@
+[npc slow_joyce]
+name = 조이스 롤링스
+
+[npc slow_coat]
+name = 긴 코트 차림의 남자
+
+[npc slow_nan]
+name = 넬
+
+[npc slow_sid]
+name = 시드
+
+[npc slow_one]
+name = 장을 본 여자
+
+[npc slow_two]
+name = 장을 본 남자
+
+[errand slow]
+title = 3분 늦는 시계
+
+[occasion slow_counter]
+title = 문 닫을 시간
+
+[occasion slow_open]
+title = 창틀에 꽂힌 열쇠
+
+[occasion slow_street]
+title = 단골 두 사람
+
+[occasion slow_queue]
+title = 한 사람 지날 틈
+
+[occasion slow_rail]
+title = 뱅크사이드에서 잠깐
+
+[occasion slow_return]
+title = 로스트 프로퍼티
+
+[occasion slow_together]
+title = 두 번째 열쇠
+
+[occasion slow_bench]
+title = 저녁 근무
+
+[occasion slow_partner]
+title = 일손 하나 더
+
+[occasion slow_later]
+title = 진열창 앞을 지나며
+
+[talk slow_rain]
+say = lara: 좀 가만히들 계시지. 우산이 지나갈 때마다 분침이 따라가잖아.
+
+[talk slow_dry]
+say = lara: 이상하네. 가격표가 하나 모자라.
+
+[talk slow_card]
+prompt = 값표 없는 시계 들여다보기
+say = lara: 파란 단지 옆에 작은 건 얼마예요?
+say = slow_joyce: 다른 건 다 팔아요.
+say = lara: 다 제 손목시계랑 맞는데 저것만 3분 늦네요.
+say = slow_joyce: 초까지 딱 맞춰서요. 3월부터.
+say = lara: 아주 좋은 시계네요.
+say = slow_joyce: 아이고, 좀 들어와 봐요. 거기까지 알아보는 사람이 없거든요.
+say = slow_joyce: 우리 오빠 키트가 배에 달 시계를 만들었어요. 3월에 저걸 문 앞에 두고 감쪽같이 사라졌죠.
+say = lara: 한 번 감아서 여태 간다고요?
+say = slow_joyce: 서른 시간이에요. 창틀에 열쇠 구멍 보이죠? 저녁에 블라인드를 내리면 아침마다 긁힌 자국이 하나씩 늘어요.
+say = lara: 안 내리고 있어 보셨어요?
+say = slow_joyce: 한 번요. 멎더라고요.
+say = slow_joyce: 같이 온 카드예요. 만든 사람이 지은 수수께끼. 우린 옛날에 청구서 뒷장에다 이런 걸 냈어요.
+say = slow_joyce: 뱃사공의 술잔을 가려 주는 건 뿌연 …\n배의 키에 반짝이는 건 …
+say = slow_joyce: 작은 오븐에선 한 덩이 부푸는 …\n약사가 병에 담은 노을빛은 …
+say = lara: 네모 칸 사이에 쌍점이랑 더하기 표시가 있네요.
+say = slow_joyce: 빈칸에 들어갈 영어 단어가 몇 글자인지 세 봐요. 항구부터 올라오면서 양쪽 간판을 읽고요.
+say = lara: 엄지에 작은 사다리가 있네요.
+say = slow_joyce: 줄질을 하면 그래요. 나갈 때 문턱 조심해요.
+do = note 언덕을 오르며 찾기 · 뱃사공의 술잔을 가리는 건? 카드는 여기서 다시 읽기
+
+[talk slow_again]
+prompt = 카드 다시 읽기
+say = -: 뱃사공의 술잔을 가려 주는 건 뿌연 …\n배의 키에 반짝이는 건 …
+say = -: 작은 오븐에선 한 덩이 부푸는 …\n약사가 병에 담은 노을빛은 …
+say = -: 항구에서 언덕 위로. 영어 단어의 글자 수를 세기.\n[  ] : [  ][  ]  +  [  ]
+
+[talk slow_second_map]
+prompt = 옛 시가지 지도 펼치기
+
+[talk slow_map]
+prompt = 옛 시가지 지도 펼치기
+say = lara: 지도 가게라. 지도 얘긴 없었는데. 이건 여백에 뭘 그려 놓은 거지?
+say = lara: 시계 가게에서 뱅크사이드까지 연필로 그은 선. 우체통 옆으로 곧장 내려가서 옛 다리 이쪽 보도로. 술집 쪽으로 돌아갈 필요가 없겠네.
+say = lara: 3분. 누가 뛰어 봤군.
+do = note 지름길 · 시계 가게 쪽 빨간 우체통을 지나 옛 다리 건너기
+
+[talk slow_glass]
+prompt = 뱃사공의 술잔을 가리는 건?
+say = lara: 더 페리맨. 주인장 머리는 보이는데 한 잔이라도 팔았는지는 통 모르겠네.
+say = lara: 뿌연 유리. GLASS, 다섯 글자.
+do = note 배의 키에 반짝이는 건 …
+
+[talk slow_brass]
+prompt = 배의 키에 …
+say = lara: 타이드 테이블스. 배의 키에, 일주일 내내 닦아도 다 못 닦을 놋쇠까지.
+say = lara: GLASS, BRASS. 또 다섯.
+do = note 작은 오븐에선 한 덩이 부푸는 …
+
+[talk slow_bread]
+prompt = 작은 오븐에선 …
+say = lara: 르 프티 푸르. 빵은 BREAD. 다섯. 이러다 다음 것도 다섯이겠어.
+say = lara: 저 꽈배기 참 잘도 꼬았네.
+do = note 약사가 병에 담은 노을빛은 …
+
+[talk slow_red]
+prompt = 노을은 무슨 색일까?
+say = lara: 브라이츠 약국. 저 커다란 병에 든 빨강. RED, 셋이네.
+say = lara: 다섯, 다섯, 다섯, 셋. 작은 시계로 5시 55분. 3분을 더하면…
+say = lara: 5시 58분. 첫 줄로 돌아가 볼까. 지도 가게에서 술집을 지켜봐야겠어.
+do = note 17시 55분에 맵스톤 지도 가게 앞에서 건너편 술집을 지켜보기
+
+[talk slow_no_pub]
+prompt = 이 진열창 살펴보기
+say = lara: 저 양반은 강을 건너게 해 주지. 우린 언덕을 올라가야 하고.
+
+[talk slow_retry_pub]
+prompt = 이 진열창 살펴보기
+say = lara: 유리는 찾았어. 그 위쪽 가게들을 보자.
+
+[talk slow_no_tide]
+prompt = 이 진열창 살펴보기
+say = lara: 배는 있는데 뱃사공이 없네. 먼저 건너편부터.
+
+[talk slow_retry_tide]
+prompt = 이 진열창 살펴보기
+say = lara: 술집부터 세자. 한 줄도 빼놓지 말고.
+
+[talk slow_no_cakes]
+prompt = 이 진열창 살펴보기
+say = lara: 먹고 싶긴 한데. 간식은 일부터 하고 먹자.
+
+[talk slow_retry_cakes]
+prompt = 이 진열창 살펴보기
+say = lara: 빵이 아무리 좋아도 물가에서부터 차례차례.
+
+[talk slow_no_red]
+prompt = 이 진열창 살펴보기
+say = lara: 약국이네. 처방전 맨 끝줄까지 와 버렸어.
+
+[talk slow_retry_red]
+prompt = 이 진열창 살펴보기
+say = lara: 물가 쪽으로 좀 내려가 보자.
+
+[talk slow_no_maps]
+prompt = 이 진열창 살펴보기
+say = lara: 연필 선은 내리막. 수수께끼는 오르막.
+
+[talk slow_retry_maps]
+prompt = 이 진열창 살펴보기
+say = lara: 이 근처 진열창에 답이 있어.
+
+[talk slow_no_keys]
+prompt = 이 진열창 살펴보기
+say = lara: 파프워스 피아노. 건반은 많아도 시계 열쇠는 없네.
+
+[talk slow_retry_keys]
+prompt = 이 진열창 살펴보기
+say = lara: 운은 맞춰야지. 곡까지 붙일 건 없고.
+
+[talk slow_no_studio]
+prompt = 이 진열창 살펴보기
+say = lara: 린든 스튜디오. 저 망원경이면 덜 걸어도 될 텐데.
+
+[talk slow_retry_studio]
+prompt = 이 진열창 살펴보기
+say = lara: 길 건너 유리창도 살펴보자.
+
+[talk slow_no_milk]
+prompt = 이 진열창 살펴보기
+say = lara: 펀리 유제품 가게. 저 사과는 제법 빨간데. 병에 들었다고 했지.
+
+[talk slow_retry_milk]
+prompt = 이 진열창 살펴보기
+say = lara: 과일은 상자에 있네. 병은 이 위쪽에서 찾자.
+
+[talk slow_no_star]
+prompt = 이 진열창 살펴보기
+say = lara: 스타 오브 벵골. 두 사람 몫이네. 유리도 말끔히 투명하고.
+
+[talk slow_retry_star]
+prompt = 이 진열창 살펴보기
+say = lara: 여기 양옆을 보자.
+
+[talk slow_no_gallery]
+prompt = 이 진열창 살펴보기
+say = lara: 갤러리 온 더 월스. 방금 마지막 줄도 지나친 것 같아.
+
+[talk slow_retry_gallery]
+prompt = 이 진열창 살펴보기
+say = lara: 빨간 병까지만 올라오면 돼.
+
+[talk slow_tip_glass]
+say = slow_nan: 지도 가게 건너 더 페리맨 말이에요. 아래쪽 유리로 맥주가 보이나 한번 봐요.
+
+[talk slow_tip_brass]
+say = slow_nan: 흰 말뚝 옆 타이드 테이블스요. 거긴 화요일마다 놋쇠를 닦아요.
+
+[talk slow_tip_bread]
+say = slow_nan: 르 프티 푸르요. 길 건너 줄무늬 차양 밑이요. 여기까지 냄새가 나잖아요.
+
+[talk slow_tip_red]
+say = slow_nan: 유제품 가게 지나 브라이츠 약국이요. 커다란 빨간 병이 딱 보여요.
+
+[talk slow_wait]
+prompt = 17시 55분 지도 가게 앞에서 기다리기
+say = lara: 저기, 뿌연 유리 위로 보이네. 옷걸이에 모자가 하나 남았어.
+do = note 지도 가게 앞에 있기 · 긴 코트가 나오는 시간은 17시 58분
+
+[talk slow_leave]
+prompt = 17시 58분에 더 페리맨 지켜보기
+say = lara: 긴 코트. 유리에 저 사람 얼굴이 보이면 내 얼굴도 보인다는 거지.
+do = note 걸어서 미행하기 · 차양 밑으로 숨고, 불빛과 바로 뒤는 피하기
+
+[watch slow_eyes]
+title = 불빛 피하기
+
+[talk slow_wet]
+say = lara: 우리 집 거울보다 이 돌바닥이 더 잘 비치네.
+
+[talk slow_window]
+say = lara: 이쪽 유리에 비친 길 건너편을 보고 있어.
+
+[talk slow_name]
+say = slow_sid: 크로프트 양, 안녕하세요. 라라 씨! 저 시드예요!
+say = lara: 고마워요, 시드. 주소는 저분이 알아맞히게 두죠.
+
+[talk slow_ash]
+say = lara: 사진관 앞에 담배꽁초를 버렸네. 돌아본다.
+
+[talk slow_pickup]
+prompt = 담배꽁초 줍기
+say = lara: 불도 안 붙였어. 필터에 온통 이 자국이네.
+say = lara: 입을 가만히 두기 힘들었나 봐.
+
+[talk slow_spotted]
+say = slow_coat: 아. 실례합니다.
+say = lara: 잘한다, 크로프트. 발걸음이 아주 빨라졌잖아.
+do = note 들켰다 · 뱅크사이드까지 시간이 더 빠듯해진다
+
+[talk slow_key]
+say = lara: 창틀로 돌아갔어. 가만.
+say = -: 작게 톱니가 걸리는 소리. 잠시 뒤, 딸깍 한 번 더.
+say = lara: 바늘만 맞추면 되는데. 일부러 늦게 두는 거야.
+
+[occasion slow_sill]
+title = 마지막 한 바퀴
+
+[talk slow_run]
+prompt = 긴 코트 따라가기
+say = lara: 뛰잖아. 옛 다리 건너서 오른쪽 부두로.
+do = note 걸어서 옛 다리 건너 우회전 · 뱅크사이드에서 그가 하는 말을 놓치지 않기
+
+[watch slow_clock]
+title = 뱅크사이드
+
+[watch slow_fast]
+title = 뱅크사이드 · 벌어진 거리
+
+[talk slow_pencil]
+say = lara: 연필로 그은 길. 우체통 옆으로 쭉. 몇 초 벌었어.
+
+[watch slow_extra]
+title = 지름길로 번 시간
+
+[talk slow_ride]
+say = lara: 이 소리에 무슨 말이 들리겠어.
+
+[talk slow_directions]
+say = lara: 술집 쪽 말고. 빨간 우체통까지 곧장.
+
+[talk slow_corner]
+say = slow_one: 먼저 가세요.
+say = slow_two: 제가 먼저 가시라고 했잖아요.
+say = lara: 두 분 다 고마워요.
+
+[talk slow_made]
+say = lara: 저 난간이군. 숨 좀 돌리게 두자.
+
+[talk slow_saved]
+say = lara: 간신히 맞췄네. 고마워요, 맵스톤.
+
+[talk slow_lost_him]
+say = lara: 뭐라고 했는지 직접 물어봐야겠네.
+
+[talk slow_reverse]
+say = lara: 연필로 적어 둔 3분. 어느 쪽으로 뛴 걸까?
+say = lara: 집으로 가는 길은 오르막이잖아.
+
+[talk slow_early]
+prompt = 끝까지 들어 보기
+say = slow_coat: 신사 숙녀 여러분, 작은 착오가… 아니. 아주 큰 착오가 있었습니다.
+say = lara: 얼마나요?
+
+[talk slow_breath]
+prompt = 뱅크사이드 · 멈출 때까지 기다리기
+say = slow_coat: 이제 그만 뛰어요. 나도 멈췄으니.
+say = lara: 참 자상하시네요. 키트 씨죠?
+say = slow_coat: 여기서 연습을 해요. 갈매기가 제법 모여들거든.
+say = lara: 만찬 연설이요?
+say = slow_coat: 3월에 한 연설이요. 선박 시계를 만든 지 40년이라고. 내가 처음 만든 시계도 가져왔어요.
+say = slow_coat: 신문사 양반이 누구한테 배웠냐길래 그랬지. ‘혼자 익혔습니다.’ 박수가 참 대단했어요.
+say = lara: 조이스 씨도 그 손으로 박수를 쳐야 했겠네요.
+say = slow_coat: 어떻게 알았어요?
+say = lara: 톱니를 깎을 때 바퀴를 받치는 엄지에 줄 자국이 남죠. 작은 사다리처럼.
+say = slow_coat: 시계는 동생이 만들었어요. 난 상자만 만들고.
+say = lara: 그럼 그 수수께끼도. 만든 사람이 썼다고 했죠.
+say = slow_coat: 동생 글씨요. 내가 열여섯일 때 그 길을 수수께끼로 냈지. 여섯 시까지 여기서 생선을 내렸는데 아버지는 여섯 시 종이 울리면 작업장 문을 잠갔거든.
+say = lara: 이 난간에서 가게 문까지. 뛰어서 3분.
+say = slow_coat: 그래서 동생이 날 위해 시계를 3분 늦춰 놨어요.
+say = slow_coat: 날마다 여기서 여섯 시 종을 들었어요. 그러고도 작업장 안에서 앞치마까지 두르고 여섯 시 종을 또 들었지.
+say = slow_coat: 3월부터 조선소 위층에 묵고 있어요. 매일 밤 가 봐도 딱 그 열쇠 구멍까지만 가게 돼요.
+say = lara: 오빠는 태엽을 감고 동생은 블라인드를 내려 주고. 두 분 참 깍듯도 하시네요.
+say = slow_coat: 동생한테 뭐라고 하실 거요?
+do = note 난간에서 선택 · 동쪽은 직접 전하기, 서쪽은 비밀 지키기, 키트 곁은 본인이 말하게 하기
+
+[talk slow_tell]
+prompt = 조이스에게 대신 전하기
+say = lara: 하신 말씀 그대로 전할게요.
+say = slow_coat: 갈매기 얘긴 빼 줘요.
+
+[talk slow_keep]
+prompt = 비밀 지키기
+say = lara: 아무 말도요. 이제 연습은 실내에서 하셔야겠어요. 날이 추워져서요.
+say = slow_coat: 신문에 낼게요. 아는 기자가 있거든.
+
+[talk slow_insist]
+prompt = 키트가 직접 말하게 하기
+say = lara: 오빠가 곧 들어오실 거라고요. 저보다 먼저 도착하시면 그 수고도 덜겠네요.
+say = slow_coat: 문을 잠갔으면요?
+say = lara: 3분 있잖아요.
+
+[talk slow_choice]
+prompt = 난간에서 선택하기
+do = note 로스트 프로퍼티로 돌아가기 · 파란 단지 옆 시계
+
+[talk slow_light]
+prompt = 조이스에게 전하기
+say = lara: 키트 씨는 살아 계세요. 태엽도 그분이 감고요. ‘시계는 동생이 만들었어요. 난 상자만 만들고.’ 그러셨어요.
+say = slow_joyce: 참 잘 만든 상자예요.
+say = lara: 블라인드 내려 드릴까요?
+say = slow_joyce: 반만요. 등 하나 더 켜 줄래요? 오빠가 칠을 다 긁어 놓잖아요.
+
+[talk slow_paper]
+prompt = 말없이 카드 돌려주기
+say = lara: 카드 돌려드릴게요. 이름은 말씀 못 드리겠어요.
+say = slow_joyce: 내가 알아봐 달란 건 시각이었잖아요.
+say = -: 조이스가 카드를 뒤집는다. 조그만 시계 그림 아래 서명이 둘이다.
+say = slow_joyce: 거기 놔 줘요. 값 적힌 쪽이 보이게.
+say = lara: ‘안 팝니다’라고 쓰셨는데요.
+say = slow_joyce: 그게 값이에요.
+
+[talk slow_door]
+prompt = 키트에게 문 열어 주기
+say = -: 오늘은 시계보다 문에 달린 종이 먼저 울린다.
+say = slow_coat: 조이스. 네가 바로 앞에 앉아 있는데 혼자 배웠다고 했어. 미안하다.
+say = slow_joyce: 난 박수까지 쳤어, 오빠. 그 말이 채 끝나기도 전에.
+say = slow_coat: 봤어.
+say = -: 조이스가 분침을 3분 앞으로 돌린다.
+say = slow_coat: 이제 안 봐주는 거야?
+say = slow_joyce: 이젠 필요 없잖아. 안에 들어왔는데. 자, 바퀴 좀 잡아 봐.
+say = lara: 엄지 조심하세요.
+
+[talk slow_done]
+prompt = 로스트 프로퍼티로 돌아가기
+do = note 완료 · 3분 늦는 시계
+
+[talk slow_half]
+say = slow_nan: 이젠 등이 두 개야. 여기서도 열쇠 구멍이 보여.
+say = slow_sid: 그래도 한 번엔 못 꽂더라.
+
+[talk slow_print]
+say = slow_nan: 정정합니다. ‘독학으로’를 ‘조이스 롤링스에게 배워’로 고칩니다.
+say = slow_sid: 한 면을 통째로 샀대. 그 한 줄 쓰려고.
+
+[talk slow_six]
+say = slow_nan: 이젠 시계들이 다 한꺼번에 울려. 나 버스 놓쳤잖아.
+say = slow_sid: 역 시계로 해 봐. 목요일까진 여유가 있을걸.

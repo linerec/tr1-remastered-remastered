@@ -1,0 +1,1398 @@
+{
+  "start": {
+    "name": "m17e",
+    "files": {
+      "beach.cloth": {
+        "bytes": 9708152,
+        "sha256": "2bed33c8c921f07441580b3e22e0fccb6f498c423fa586018173b7d1c9df6de5"
+      },
+      "beasts.trp": {
+        "bytes": 5766172,
+        "sha256": "bc717b533a0928f758a6e98099db7838d683baacaafe96bb5a13d4f7e53f2ae3"
+      },
+      "blood.dds": {
+        "bytes": 2937748,
+        "sha256": "cca778b54f7bc47e348ed035bc0cc8f0909b4a70b165dee48f3a24a3bddb4914"
+      },
+      "citizens.dat": {
+        "bytes": 7318004,
+        "sha256": "5ca71ff7922adf1274758eaa7e80bcf71a419f1e58b5465e0cbde73fefb82926"
+      },
+      "city.snd": {
+        "bytes": 96996217,
+        "sha256": "94f48ef9fb9c54ab352f479d114df57b41a3aaf6c6740983c77d573cfbdea092"
+      },
+      "city.tex": {
+        "bytes": 325763664,
+        "sha256": "38cfde6c55b620e6c6f236ab9114e76a7eb822bf10fdda3e70a540b51de20948"
+      },
+      "city.trc": {
+        "bytes": 440963664,
+        "sha256": "f7ac7695f773b760c06532dc80d9dc1fa48bca44a12d5cc42e643ea0d9d61fcc"
+      },
+      "cry.snd": {
+        "bytes": 102796284,
+        "sha256": "645fb390f96243d9709c1147767b98556170e1a732f3c4158196f75174b3f3e0"
+      },
+      "deep.snd": {
+        "bytes": 36821818,
+        "sha256": "01c3e0a5bedb8c2bc71ef6d46f8dce2f400b8ffd8020b5989ce1a45da5eede81"
+      },
+      "deep.trr": {
+        "bytes": 78571017,
+        "sha256": "ab3d190f7745472efae030e815320c9981651804b87af9c17495d527409ca056"
+      },
+      "far": {
+        "bytes": 14178480,
+        "sha256": "c467b74143933c2328dd5234e4d45f2135729e8219c34dbf77816d7a8763971e"
+      },
+      "fight.snd": {
+        "bytes": 64304494,
+        "sha256": "45edea18d174ecf4371660aab9aa2fffa021a0a53d3ad5ff3d037f40a5d7fec7"
+      },
+      "finds.json": {
+        "bytes": 23617,
+        "sha256": "5440ef8a4ca3d83523a864ec000529ea9891b5678efea0e5eec2fd06e7c83b94"
+      },
+      "footsteps.snd": {
+        "bytes": 6197558,
+        "sha256": "b1c3b04a5642bbcf2802e52a183e68029cd3ac47a3ab598bca580cbb068492c5"
+      },
+      "gunfx.dds": {
+        "bytes": 8388736,
+        "sha256": "068d22b492fff18a0cc2de59b06155a07abbb609b0ca13a715706935c412fa66"
+      },
+      "joy.snd": {
+        "bytes": 23061664,
+        "sha256": "7fa8775f5647e608f51dcbd00cafd1ec063056f0e345023668ff995f504456cc"
+      },
+      "kingsmere.map": {
+        "bytes": 257668,
+        "sha256": "45a692d4b93f7eb9e3b93724b5f1869c0252cce1deda4dc23eb334c3dfe13630"
+      },
+      "lara_moves.bin": {
+        "bytes": 450700,
+        "sha256": "fa4befaf39aefeea2537dc6790162f9c2d22d43f5911e2234665e3f3407e4e81"
+      },
+      "minds.dat": {
+        "bytes": 997030,
+        "sha256": "4c3414d1183ecefdfdf378f5d1cb580c62d3b3589e52d56f533ffe2782381861"
+      },
+      "people.tex": {
+        "bytes": 152566976,
+        "sha256": "99e8c246cf217b229dd19408591a9c91e69aa340cfa9454737a9d3ce3b1e8481"
+      },
+      "people.trp": {
+        "bytes": 83075648,
+        "sha256": "d0ce00baf14fdae2e21de28cafbfa4dd2bf01c898298da4fb8d4300ff848839e"
+      },
+      "print1908.dds": {
+        "bytes": 685368,
+        "sha256": "9dca467954289b5d8799f1ff27e8d3b347c853a56f4fb9a221c972b822aa214d"
+      },
+      "print2_manifest.json": {
+        "bytes": 2332252,
+        "sha256": "0510c68b6b41c61888e77880b278e4d1d0cbf81919337a9ca163a397daf75e23"
+      },
+      "rewind.snd": {
+        "bytes": 1827264,
+        "sha256": "a4707d4351d090f86ed643d9c976629ce7c80cbf19134a1865c78eb525922bd0"
+      },
+      "rooms.trr": {
+        "bytes": 70410695,
+        "sha256": "4202f203e86c4e9791868f8fe6da5f5b6d526040462d04b9211eee1784fc02d4"
+      },
+      "shore.bin": {
+        "bytes": 3145736,
+        "sha256": "3025da1059ca500795bd4644be04610404a49238a4338c581864bb5f227fdd6c"
+      },
+      "street.snd": {
+        "bytes": 36966323,
+        "sha256": "c862723d7a24364c6e0537125fc857b5b143c0e774c478bf8482a34c8980ef41"
+      },
+      "street.tex": {
+        "bytes": 241701376,
+        "sha256": "478f8d44efb4380bbd6358290404c7da32607eeb5afc2628067605fc38d14111"
+      },
+      "voices.trv": {
+        "bytes": 56570853,
+        "sha256": "a23ff790a01e38a696ccb7f0ec4bb3a29c66e5fe4357e895227c8c9de7419e71"
+      }
+    }
+  },
+  "steps": [
+    {
+      "step": "fit_j_lantern",
+      "script": "fit_j_lantern.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Light the night stalls and the last climb home.",
+      "base": "m17e",
+      "checkpoint": {
+        "bytes": 441135312,
+        "sha256": "7fe84b003273791074838d4a1826af6fc368b03e7b84ed986dcf02b0793a71ef"
+      }
+    },
+    {
+      "step": "fit_j_line2",
+      "script": "fit_j_line2.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Join the long crossings with cables and eight named gaps.",
+      "base": "fit_j_lantern",
+      "checkpoint": {
+        "bytes": 443143840,
+        "sha256": "ff91b6abaaa307b73a7e824fa78d2298d9341e8c8fb27bad22ce093720465bae"
+      }
+    },
+    {
+      "step": "fit_j_mend2",
+      "script": "fit_j_mend2.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Extend short pipes and add solids and grips from the six walks.",
+      "base": "fit_j_line2",
+      "checkpoint": {
+        "bytes": 443248944,
+        "sha256": "e0b57f92b08a8c358eaccb6cb2f276b1094f0c85c11547234de73c4e6aa265f7"
+      }
+    },
+    {
+      "step": "fit_j_keep",
+      "script": "fit_j_keep.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Fit clock faces, news and the early round after lure.",
+      "base": "fit_j_mend2",
+      "checkpoint": {
+        "bytes": 443449816,
+        "sha256": "4dbe22694f2fe89f20a5b211965986b96a34d31a6454f5b9ed047e2dc42da464"
+      }
+    },
+    {
+      "step": "fit_j_ups",
+      "script": "fit_j_ups.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Build working approaches to the eight crossings.",
+      "base": "fit_j_keep",
+      "checkpoint": {
+        "bytes": 445109080,
+        "sha256": "ca9ac2f643a9f1fc34571da66e0bcf21b1a5c83abbf2558f630051ac478e816e"
+      }
+    },
+    {
+      "step": "fit_j_try",
+      "script": "fit_j_try.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Restore porch collisions and align parapet balance grips.",
+      "base": "fit_j_ups",
+      "checkpoint": {
+        "bytes": 445134552,
+        "sha256": "4ea9c1ab583f81c886ff318734b9e35875d50f4387a7561b82413bda2b74c8b9"
+      }
+    },
+    {
+      "step": "fit_j_dark",
+      "script": "fit_j_dark.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Light the remaining stretches of the route.",
+      "base": "fit_j_try",
+      "checkpoint": {
+        "bytes": 445140184,
+        "sha256": "927b8c1c133bfee19501fb4f9b0067769b5336ab944a20c69604091eba407209"
+      }
+    },
+    {
+      "step": "fit_j_close",
+      "script": "fit_j_close.py",
+      "reads": [
+        "city.trc",
+        "street.tex"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Replace close views of the prop models, keeping their placements.",
+      "base": "fit_j_dark",
+      "checkpoint": {
+        "bytes": 480256488,
+        "sha256": "745fc3e43b2cd1f222059bf69aab566ba12b703666a68becff1db40a441e7689"
+      }
+    },
+    {
+      "step": "fit_j_dressa",
+      "script": "fit_j_dressa.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Dress seven approaches including the station and the park.",
+      "base": "fit_j_close",
+      "checkpoint": {
+        "bytes": 487224744,
+        "sha256": "f12fabadcc6b413d92fdf326912d5246c819ae8e6aa036f8900c9bd59c99b0e8"
+      }
+    },
+    {
+      "step": "fit_j_dressb",
+      "script": "fit_j_dressb.py",
+      "reads": [
+        "city.trc",
+        "street.tex"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Fit the working fronts including the brewery and clothes line.",
+      "base": "fit_j_dressa",
+      "checkpoint": {
+        "bytes": 493080696,
+        "sha256": "b1fcd3de142e9d1b5482efd443019b617fb5ded51862bf844eaa5d0760ee1dc1"
+      }
+    },
+    {
+      "step": "fit_j_dressc",
+      "script": "fit_j_dressc.py",
+      "reads": [
+        "city.trc",
+        "street.tex"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Finish the remaining approaches and their lights.",
+      "base": "fit_j_dressb",
+      "checkpoint": {
+        "bytes": 498578296,
+        "sha256": "7c20ab0abbf34c5fe9b96963f474cf795df51f4b0068c22be13b5da9ebcc55a3"
+      }
+    },
+    {
+      "step": "fit_j_bridge",
+      "script": "fit_j_bridge.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Rebuild three Ringway footbridges, their walking paths and slides.",
+      "base": "fit_j_dressc",
+      "row_changes": {
+        "CFIT": -43390
+      },
+      "reason": "Union of collision exclusions removes repeated indices, 81741 entries become 38351.",
+      "checkpoint": {
+        "bytes": 503885536,
+        "sha256": "ae8fdfe25a23eafd874b9d1d3501f9d00e3817d666ceb0c72594f6a3be623362"
+      }
+    },
+    {
+      "step": "fit_j_rails",
+      "script": "fit_j_rails.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Give high rails solid edges and extend the quay floor.",
+      "base": "fit_j_bridge",
+      "checkpoint": {
+        "bytes": 503885536,
+        "sha256": "0d33f06264b2910a173035b4d64c52f6e9889a1ac754df2a3758a4d8b94ef4fc"
+      }
+    },
+    {
+      "step": "fit_j_stairs",
+      "script": "fit_j_stairs.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Replace the station bridge, gangways and slab stairs.",
+      "base": "fit_j_rails",
+      "row_changes": {
+        "STEP": -166
+      },
+      "reason": "The station replaces 438 old surface triangles with 272 treads.",
+      "checkpoint": {
+        "bytes": 506974544,
+        "sha256": "a75639eb4a86a1927a679455e4cf01060558cbabb10968ed8b0e72ff5b83be50"
+      }
+    },
+    {
+      "step": "fit_d_shen",
+      "script": "fit_d_shen.py",
+      "reads": [
+        "city.trc",
+        "rooms.trr"
+      ],
+      "writes": [
+        "city.trc",
+        "rooms.trr"
+      ],
+      "why": "Carve the mill doors and add the tea room and its words together.",
+      "base": "fit_j_stairs",
+      "sources": [
+        "rooms_words_shen.txt",
+        "../../src/city_rooms_data.h"
+      ],
+      "texconv": true,
+      "checkpoint": {
+        "bytes": 506977152,
+        "sha256": "1991d4d0ab990de9ca4863036edee61cbb09269e3df40701c2098ee32c4ff49d"
+      }
+    },
+    {
+      "step": "fit_d_roofs",
+      "script": "fit_d_roofs.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Fit the walkable roofs and the hidden dragon.",
+      "base": "fit_d_shen",
+      "checkpoint": {
+        "bytes": 507046928,
+        "sha256": "7a27d75fce528cdba4f1f66c9688fdb780fea036c27ef749de9be0287a66802f"
+      }
+    },
+    {
+      "step": "fit_j_counter",
+      "script": "fit_j_counter.py",
+      "reads": [
+        "city.trc",
+        "street.tex"
+      ],
+      "writes": [
+        "city.trc",
+        "street.tex"
+      ],
+      "why": "Set out the chandler counter and the stock at Tide Tables",
+      "base": "fit_d_roofs",
+      "sources": [
+        "../../../data_deep/m19c/out/street.tex",
+        "../../../job_f2_counter/out/book.png",
+        "../../../job_f2_counter/out/bottle.png",
+        "../../../job_f2_counter/out/brass.png",
+        "../../../job_f2_counter/out/cards.png",
+        "../../../job_f2_counter/out/front.png",
+        "../../../job_f2_counter/out/line.png",
+        "../../../job_f2_counter/out/top.png",
+        "../../../job_f2_counter/out/torch.png"
+      ],
+      "texconv": true,
+      "checkpoint": {
+        "bytes": 507577200,
+        "sha256": "d04f7014f7be4727019fc8fa108be9573a5c81f24814b2b68fd6910a8c3dd9a5"
+      }
+    },
+    {
+      "step": "fit_v_quay",
+      "script": "fit_v_quay.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Clear the fairway beside the fuel berth for the wooden boat.",
+      "base": "fit_j_counter",
+      "checkpoint": {
+        "bytes": 507604497,
+        "sha256": "2781d7ad31defe000783c6475148a631801fcbec249b1f4a4eb6136f704ecbd7"
+      }
+    },
+    {
+      "step": "fit_v_lock",
+      "script": "fit_v_lock.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "The leaves of the lock's gates, its rods and lights become models that the engine moves.",
+      "base": "fit_v_quay",
+      "checkpoint": {
+        "bytes": 507758913,
+        "sha256": "7fc247bd4d161baae4076241359cb86846de1e544036c13d90278196112b25da"
+      }
+    },
+    {
+      "step": "fit_v_parlour",
+      "script": "fit_v_parlour.py",
+      "reads": [
+        "city.trc",
+        "rooms.trr"
+      ],
+      "writes": [
+        "city.trc",
+        "rooms.trr"
+      ],
+      "why": "Fit the ice-cream parlour across from the pier.",
+      "base": "fit_v_lock",
+      "texconv": true,
+      "checkpoint": {
+        "bytes": 510649841,
+        "sha256": "f54703175bed02e5d3a6c21420187e147f95ad7bd8f1bdeb285be223055c2db8"
+      }
+    },
+    {
+      "step": "fit_j_phones",
+      "script": "fit_j_phones.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Move the two telephone boxes away from the counter of Tide Tables",
+      "base": "fit_v_parlour",
+      "checkpoint": {
+        "bytes": 507577200,
+        "sha256": "1df2a7b207b76d2acf28182edae8b0df05d729b5e61616184decb350a19fa85a"
+      }
+    },
+    {
+      "step": "fit_cable_halls",
+      "script": "fit_cable_halls.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "The three stations of the garden festival's cable car.",
+      "base": "fit_j_phones",
+      "checkpoint": {
+        "bytes": 525318497,
+        "sha256": "048d1a1fee07e1363c00faf58c2494a6fd708ceaa0ba7739b91698bf197b302a"
+      }
+    },
+    {
+      "step": "fit_cable_line",
+      "script": "fit_cable_line.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Its nine towers, the rope and the cabins' models.",
+      "base": "fit_cable_halls",
+      "checkpoint": {
+        "bytes": 532099185,
+        "sha256": "48dc02249b79d041da6f243addbbc8642df2360f139daef82134ead1ea71fb58"
+      }
+    },
+    {
+      "step": "fit_cable_ride",
+      "script": "fit_cable_ride.py",
+      "reads": [
+        "city.trc"
+      ],
+      "writes": [
+        "city.trc"
+      ],
+      "why": "Thirty-six cabins on one table: floors and roofs the engine moves.",
+      "base": "fit_cable_line",
+      "checkpoint": {
+        "bytes": 532125505,
+        "sha256": "720bf0b8730862461cb968d4fa4ff6a2739bcd17720ff3a25211838cce842f1d"
+      }
+    }
+  ],
+  "extras": [
+    {
+      "file": "lara_moves.bin",
+      "source": "job_joy/moves/lara_moves.bin",
+      "bytes": 638412,
+      "sha256": "0bf5fee3006c2797f7a1ae9ee112ab0905ebd0f5a92fa7b2dccc8e270f8ba9e6"
+    },
+    {
+      "file": "joy.snd",
+      "source": "job_j_sound/pack/joy.snd",
+      "bytes": 23061664,
+      "sha256": "7fa8775f5647e608f51dcbd00cafd1ec063056f0e345023668ff995f504456cc"
+    },
+    {
+      "file": "venice.snd",
+      "source": "job_v_snd/out/venice.snd",
+      "bytes": 6324043,
+      "sha256": "e27e0319c61588ffdf58c9ab7c7b17583d44b56e3571367743d97891ae59c1f9"
+    },
+    {
+      "file": "cry.snd",
+      "source": "job_scream/pack2/cry.snd",
+      "bytes": 102796284,
+      "sha256": "645fb390f96243d9709c1147767b98556170e1a732f3c4158196f75174b3f3e0"
+    },
+    {
+      "file": "people.trp",
+      "source": "job_joy/folkpack/people.trp",
+      "bytes": 83075648,
+      "sha256": "d0ce00baf14fdae2e21de28cafbfa4dd2bf01c898298da4fb8d4300ff848839e"
+    },
+    {
+      "file": "museum.mus",
+      "source": "job_museum/data/museum.mus",
+      "bytes": 14680308,
+      "sha256": "bbb29fffa6c77ed6cf8259d28dfdec73fb6e06e4f594a974f72c1ccec8931161"
+    },
+    {
+      "file": "voices.trv",
+      "source": "own/voices.trv",
+      "bytes": 62229077,
+      "sha256": "7e33bd1f1eb24c726ab1cf9c72f6f2e3adfc4734b142e5be787d173942ca9237"
+    },
+    {
+      "file": "ropeway.snd",
+      "source": "job_v_rope/out/ropeway.snd",
+      "bytes": 3210030,
+      "sha256": "99b7b7c868b467eb448c1bb78d9351264931182f6d125a3485d5e01308d87b85"
+    }
+  ],
+  "target": {
+    "name": "m24a",
+    "files": {
+      "beach.cloth": {
+        "bytes": 9708152,
+        "sha256": "2bed33c8c921f07441580b3e22e0fccb6f498c423fa586018173b7d1c9df6de5"
+      },
+      "beasts.trp": {
+        "bytes": 5766172,
+        "sha256": "bc717b533a0928f758a6e98099db7838d683baacaafe96bb5a13d4f7e53f2ae3"
+      },
+      "blood.dds": {
+        "bytes": 2937748,
+        "sha256": "cca778b54f7bc47e348ed035bc0cc8f0909b4a70b165dee48f3a24a3bddb4914"
+      },
+      "citizens.dat": {
+        "bytes": 7318004,
+        "sha256": "5ca71ff7922adf1274758eaa7e80bcf71a419f1e58b5465e0cbde73fefb82926"
+      },
+      "city.snd": {
+        "bytes": 96996217,
+        "sha256": "94f48ef9fb9c54ab352f479d114df57b41a3aaf6c6740983c77d573cfbdea092"
+      },
+      "city.tex": {
+        "bytes": 325763664,
+        "sha256": "38cfde6c55b620e6c6f236ab9114e76a7eb822bf10fdda3e70a540b51de20948"
+      },
+      "city.trc": {
+        "bytes": 532125505,
+        "sha256": "720bf0b8730862461cb968d4fa4ff6a2739bcd17720ff3a25211838cce842f1d"
+      },
+      "cry.snd": {
+        "bytes": 102796284,
+        "sha256": "645fb390f96243d9709c1147767b98556170e1a732f3c4158196f75174b3f3e0"
+      },
+      "deep.snd": {
+        "bytes": 36821818,
+        "sha256": "01c3e0a5bedb8c2bc71ef6d46f8dce2f400b8ffd8020b5989ce1a45da5eede81"
+      },
+      "deep.trr": {
+        "bytes": 78571017,
+        "sha256": "ab3d190f7745472efae030e815320c9981651804b87af9c17495d527409ca056"
+      },
+      "far": {
+        "bytes": 14178480,
+        "sha256": "c467b74143933c2328dd5234e4d45f2135729e8219c34dbf77816d7a8763971e"
+      },
+      "fight.snd": {
+        "bytes": 64304494,
+        "sha256": "45edea18d174ecf4371660aab9aa2fffa021a0a53d3ad5ff3d037f40a5d7fec7"
+      },
+      "finds.json": {
+        "bytes": 23617,
+        "sha256": "5440ef8a4ca3d83523a864ec000529ea9891b5678efea0e5eec2fd06e7c83b94"
+      },
+      "footsteps.snd": {
+        "bytes": 6197558,
+        "sha256": "b1c3b04a5642bbcf2802e52a183e68029cd3ac47a3ab598bca580cbb068492c5"
+      },
+      "gunfx.dds": {
+        "bytes": 8388736,
+        "sha256": "068d22b492fff18a0cc2de59b06155a07abbb609b0ca13a715706935c412fa66"
+      },
+      "joy.snd": {
+        "bytes": 23061664,
+        "sha256": "7fa8775f5647e608f51dcbd00cafd1ec063056f0e345023668ff995f504456cc"
+      },
+      "kingsmere.map": {
+        "bytes": 257668,
+        "sha256": "45a692d4b93f7eb9e3b93724b5f1869c0252cce1deda4dc23eb334c3dfe13630"
+      },
+      "lara_moves.bin": {
+        "bytes": 615916,
+        "sha256": "0d2ff9776cd43d2349ea5f0a4871888bdc4df92216b6a57d1c0c05e4ed16fb7c"
+      },
+      "minds.dat": {
+        "bytes": 997030,
+        "sha256": "4c3414d1183ecefdfdf378f5d1cb580c62d3b3589e52d56f533ffe2782381861"
+      },
+      "museum.mus": {
+        "bytes": 14680308,
+        "sha256": "bbb29fffa6c77ed6cf8259d28dfdec73fb6e06e4f594a974f72c1ccec8931161"
+      },
+      "people.tex": {
+        "bytes": 152566976,
+        "sha256": "99e8c246cf217b229dd19408591a9c91e69aa340cfa9454737a9d3ce3b1e8481"
+      },
+      "people.trp": {
+        "bytes": 83075648,
+        "sha256": "d0ce00baf14fdae2e21de28cafbfa4dd2bf01c898298da4fb8d4300ff848839e"
+      },
+      "print1908.dds": {
+        "bytes": 685368,
+        "sha256": "9dca467954289b5d8799f1ff27e8d3b347c853a56f4fb9a221c972b822aa214d"
+      },
+      "print2_manifest.json": {
+        "bytes": 2332252,
+        "sha256": "0510c68b6b41c61888e77880b278e4d1d0cbf81919337a9ca163a397daf75e23"
+      },
+      "rewind.snd": {
+        "bytes": 1827264,
+        "sha256": "a4707d4351d090f86ed643d9c976629ce7c80cbf19134a1865c78eb525922bd0"
+      },
+      "rooms.trr": {
+        "bytes": 71854215,
+        "sha256": "cb94fcf4a3d10efa912c97c1ac7bf699ee8ce29db643d6737775ffac263a22bc"
+      },
+      "ropeway.snd": {
+        "bytes": 3210030,
+        "sha256": "99b7b7c868b467eb448c1bb78d9351264931182f6d125a3485d5e01308d87b85"
+      },
+      "shore.bin": {
+        "bytes": 3145736,
+        "sha256": "3025da1059ca500795bd4644be04610404a49238a4338c581864bb5f227fdd6c"
+      },
+      "street.snd": {
+        "bytes": 36966323,
+        "sha256": "c862723d7a24364c6e0537125fc857b5b143c0e774c478bf8482a34c8980ef41"
+      },
+      "street.tex": {
+        "bytes": 257080784,
+        "sha256": "d56b28dda15b61456e5164baed11c312ae088a190009064f75dcb14f93f2eb53"
+      },
+      "venice.snd": {
+        "bytes": 6324043,
+        "sha256": "e27e0319c61588ffdf58c9ab7c7b17583d44b56e3571367743d97891ae59c1f9"
+      },
+      "voices.trv": {
+        "bytes": 62229077,
+        "sha256": "7e33bd1f1eb24c726ab1cf9c72f6f2e3adfc4734b142e5be787d173942ca9237"
+      }
+    },
+    "sections": {
+      "VERT": [
+        16,
+        16977512
+      ],
+      "INDX": [
+        4,
+        35508810
+      ],
+      "MESH": [
+        64,
+        3521
+      ],
+      "FACD": [
+        64,
+        28498
+      ],
+      "GRID": [
+        2,
+        94923
+      ],
+      "CELL": [
+        4,
+        94923
+      ],
+      "THNG": [
+        32,
+        96960
+      ],
+      "CHNK": [
+        48,
+        256
+      ],
+      "MODS": [
+        8,
+        55
+      ],
+      "SKYV": [
+        1,
+        524288
+      ],
+      "LAMP": [
+        32,
+        2133
+      ],
+      "PNAM": [
+        1,
+        48285
+      ],
+      "MTAB": [
+        32,
+        111
+      ],
+      "KEYS": [
+        4,
+        9
+      ],
+      "MATS": [
+        1,
+        917
+      ],
+      "CARP": [
+        32,
+        193
+      ],
+      "TWOS": [
+        212,
+        7
+      ],
+      "HGHT": [
+        2,
+        1050625
+      ],
+      "SURF": [
+        1,
+        4194304
+      ],
+      "RING": [
+        8,
+        84692
+      ],
+      "PRSM": [
+        16,
+        20425
+      ],
+      "PLAT": [
+        48,
+        22608
+      ],
+      "LADR": [
+        20,
+        73
+      ],
+      "BOBS": [
+        32,
+        164
+      ],
+      "FLOR": [
+        48,
+        449
+      ],
+      "DOOR": [
+        32,
+        29
+      ],
+      "SGHT": [
+        44,
+        4
+      ],
+      "TRAK": [
+        48,
+        7
+      ],
+      "TRKP": [
+        16,
+        1515
+      ],
+      "STOK": [
+        16,
+        9
+      ],
+      "ARCH": [
+        40,
+        1
+      ],
+      "SHIP": [
+        40,
+        1
+      ],
+      "DEEP": [
+        32,
+        2
+      ],
+      "BODY": [
+        48,
+        3210
+      ],
+      "PART": [
+        32,
+        1870
+      ],
+      "WALL": [
+        32,
+        29264
+      ],
+      "TXNG": [
+        36,
+        432
+      ],
+      "TXLN": [
+        20,
+        1706
+      ],
+      "TXOF": [
+        2,
+        1706
+      ],
+      "WNOD": [
+        16,
+        4584
+      ],
+      "WLNK": [
+        2,
+        11710
+      ],
+      "WWAY": [
+        20,
+        5855
+      ],
+      "WPNT": [
+        8,
+        62756
+      ],
+      "WPLC": [
+        28,
+        4388
+      ],
+      "TLAN": [
+        64,
+        1467
+      ],
+      "TPNT": [
+        12,
+        22293
+      ],
+      "TLNK": [
+        2,
+        1906
+      ],
+      "TCNF": [
+        20,
+        4460
+      ],
+      "TJCT": [
+        48,
+        171
+      ],
+      "TBUS": [
+        76,
+        5
+      ],
+      "TRTE": [
+        2,
+        949
+      ],
+      "TSTP": [
+        20,
+        57
+      ],
+      "TBAY": [
+        16,
+        91
+      ],
+      "TCTY": [
+        1,
+        656
+      ],
+      "TEND": [
+        4,
+        5
+      ],
+      "TTIM": [
+        24,
+        2
+      ],
+      "SNDH": [
+        4,
+        8
+      ],
+      "SNDN": [
+        1,
+        480
+      ],
+      "SNDB": [
+        1,
+        212992
+      ],
+      "SNDE": [
+        1,
+        262144
+      ],
+      "SNDP": [
+        48,
+        875
+      ],
+      "ROOM": [
+        84,
+        75
+      ],
+      "HOLD": [
+        48,
+        46566
+      ],
+      "HCEL": [
+        4,
+        16641
+      ],
+      "PIER": [
+        64,
+        1
+      ],
+      "PDEK": [
+        4,
+        1
+      ],
+      "PARC": [
+        4,
+        1
+      ],
+      "PBCK": [
+        4,
+        1
+      ],
+      "SAIL": [
+        4,
+        2
+      ],
+      "RIDE": [
+        4,
+        35
+      ],
+      "LOOS": [
+        24,
+        122
+      ],
+      "STEP": [
+        40,
+        1417345
+      ],
+      "CLMB": [
+        80,
+        92006
+      ],
+      "CFIT": [
+        4,
+        38355
+      ],
+      "CEAV": [
+        8,
+        1530
+      ],
+      "LFHT": [
+        48,
+        15
+      ],
+      "LFST": [
+        16,
+        13
+      ],
+      "LFMS": [
+        4,
+        29
+      ],
+      "GND1": [
+        4,
+        1
+      ],
+      "LIVR": [
+        1,
+        32854880
+      ],
+      "WGRP": [
+        48,
+        2552
+      ],
+      "WGCL": [
+        4,
+        16385
+      ],
+      "G3DR": [
+        4,
+        3
+      ],
+      "G3WD": [
+        16,
+        1276
+      ],
+      "GDS3": [
+        8,
+        256
+      ],
+      "SBAY": [
+        24,
+        7
+      ],
+      "SAND": [
+        2,
+        197825
+      ],
+      "PRMV": [
+        32,
+        79
+      ],
+      "PRMD": [
+        32,
+        73
+      ],
+      "TOYS": [
+        96,
+        3324
+      ],
+      "TPTS": [
+        16,
+        10899
+      ],
+      "GAPS": [
+        36,
+        133
+      ],
+      "JANS": [
+        52,
+        492
+      ],
+      "GWRD": [
+        260,
+        133
+      ],
+      "WNDR": [
+        40,
+        31
+      ],
+      "WINR": [
+        24,
+        1070
+      ],
+      "NGHT": [
+        40,
+        64
+      ],
+      "LURE": [
+        36,
+        50
+      ],
+      "DIAL": [
+        24,
+        49
+      ],
+      "WALT": [
+        16,
+        194
+      ],
+      "SHOP": [
+        48,
+        8
+      ],
+      "VQAY": [
+        1,
+        1
+      ]
+    }
+  },
+  "evidence": [
+    "job_joy/data.sh, job_joy/m20a.log (first 14), job_joy/m21a.log (last 2).",
+    "job_joy/steps/fit_j_{close,dressb,dressc}.log each say False. Keep 169 pages for the first 16 fits. fit_j_counter starts with the published 177 pages.",
+    "The m21a directory supersedes the log for voices.trv and museum.mus. The three banks copied by data.sh and the folk pack are also pinned here.",
+    "Each checkpoint is the size and SHA-256 of city.trc after that fit in the byte-matched replay. Sections are [stride in bytes, row count]."
+  ],
+  "history": [
+    {
+      "base": "unknown",
+      "result": "tube1",
+      "evidence": "all_data.sh, all_data_1226.sh, data_deep/tube1.log",
+      "steps": [
+        "beneath",
+        "deep_join",
+        "deep_split",
+        "stage_rules",
+        "beds"
+      ],
+      "note": "Pair and split, 110 rules, 35 beds. Earlier input, lighting reuse and exact launcher unknown."
+    },
+    {
+      "base": "tube1",
+      "result": "front1/roofs",
+      "evidence": "chain26.sh, chain26.log",
+      "steps": [
+        "fit_far",
+        "fit_roofs"
+      ],
+      "note": "The later rooms attempt failed. Do not append the rest of this run."
+    },
+    {
+      "base": "unknown",
+      "result": "front2",
+      "evidence": "chain26.sh, chain26b.log",
+      "steps": [
+        "fit_rooms",
+        "fit_pier",
+        "fit_rides",
+        "fit_shore",
+        "fit_loose",
+        "fit_climb",
+        "fit_life"
+      ],
+      "note": "FROM permits a partial restart. The log does not name the starting directory."
+    },
+    {
+      "base": "unknown",
+      "result": "m8",
+      "evidence": "job_s_merge/chain_m8.log",
+      "steps": [
+        "fit_s_ground",
+        "fit_s_fronts",
+        "fit_s_builds",
+        "fit_s_greens",
+        "fit_s_paint",
+        "fit_s_things",
+        "fit_s_objects",
+        "fit_s_cars",
+        "fit_s_bikes",
+        "fit_s_looks",
+        "fit_s_buses",
+        "fit_s_market",
+        "fit_s_night",
+        "fit_s_feet"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m9",
+      "evidence": "job_s_merge/chain_m9.log",
+      "steps": [
+        "fit_s_market",
+        "fit_s_night",
+        "fit_s_feet"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m10a",
+      "evidence": "job_s_merge/chain_m10a.log",
+      "steps": [
+        "fit_s_ground2",
+        "fit_s_gables2",
+        "fit_s_objects2",
+        "fit_s_print2"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m10b",
+      "evidence": "job_s_merge/chain_m10b.log",
+      "steps": [
+        "fit_s_ground2",
+        "fit_s_gables2",
+        "fit_s_objects2",
+        "fit_s_print2"
+      ],
+      "note": "Partial log without out. The join from either print pass to m10c is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m10c",
+      "evidence": "job_s_merge/chain_m10c.log",
+      "steps": [
+        "fit_s_roofs2",
+        "fit_s_harbour2"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m11a",
+      "evidence": "job_s_merge/chain_m11a.log",
+      "steps": [
+        "fit_s_cars2"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m11b",
+      "evidence": "job_s_merge/chain_m11b.log",
+      "steps": [
+        "fit_s_folk2",
+        "fit_s_shops2"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m11c",
+      "evidence": "job_s_merge/chain_m11c.log",
+      "steps": [
+        "fit_s_trees2"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m11d",
+      "evidence": "job_s_merge/chain_m11d.log",
+      "steps": [
+        "fit_s_big2"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "m11d",
+      "result": "m12b",
+      "evidence": "job_s_merge/chain_m12b.log, job_s_merge/m12.sh, data_deep/m12b/s_squares3.log",
+      "steps": [
+        "fit_s_squares3",
+        "fit_s_walls3",
+        "fit_s_paving3",
+        "fit_s_goods3"
+      ],
+      "note": "The launcher records the base and all four fits."
+    },
+    {
+      "base": "unknown",
+      "result": "m12c",
+      "evidence": "job_s_merge/m12c.log",
+      "steps": [
+        "fit_s_front4"
+      ],
+      "note": "beach_acts was missing and did not run."
+    },
+    {
+      "base": "unknown",
+      "result": "m13e",
+      "evidence": "job_s_merge/m13e.log",
+      "steps": [
+        "fit_b_shore",
+        "fit_b_sand",
+        "fit_b_prom",
+        "fit_b_quay",
+        "fit_b_acts",
+        "fit_b_folk",
+        "fit_b_wow"
+      ],
+      "note": "Runs in date order. chain27.sh permits FROM. An unrecorded join is unknown."
+    },
+    {
+      "base": "unknown",
+      "result": "m14a",
+      "evidence": "data_deep/m14a/out",
+      "steps": [
+        "unknown"
+      ],
+      "note": "Same city size and timestamp as m13e. Fight, people, effects and voice files present."
+    },
+    {
+      "base": "unknown",
+      "result": "m15a",
+      "evidence": "data_deep/m15a/out",
+      "steps": [
+        "unknown"
+      ],
+      "note": "Same city size and timestamp as m14a. New fight and people files, cries and street sound."
+    },
+    {
+      "base": "unknown",
+      "result": "m16c",
+      "evidence": "job_joy/data_m16c.log",
+      "steps": [
+        "fit_j_spans",
+        "fit_j_lines",
+        "fit_j_demo",
+        "fit_j_old",
+        "fit_j_docks",
+        "fit_j_station",
+        "fit_j_estate",
+        "fit_j_sea",
+        "fit_j_solid",
+        "fit_j_eye_climber",
+        "fit_j_eye_dawdler",
+        "fit_j_eye_runner",
+        "fit_j_eye_trickster",
+        "fit_j_fill",
+        "fit_j_bots",
+        "fit_j_gaps"
+      ],
+      "note": "data.sh defaults to m15a but START is not logged."
+    },
+    {
+      "base": "unknown",
+      "result": "m17a",
+      "evidence": "job_joy/m17a.log",
+      "steps": [
+        "fit_j_wonder",
+        "fit_j_winter",
+        "fit_j_eye_newcomer",
+        "fit_j_eye_evening",
+        "fit_j_mend",
+        "fit_j_lamps"
+      ],
+      "note": "data.sh defaults to m15a but START is not logged."
+    },
+    {
+      "base": "unknown",
+      "result": "m17b",
+      "evidence": "job_joy/m17b.log",
+      "steps": [
+        "fit_j_ground"
+      ],
+      "note": "data.sh defaults to m15a but START is not logged."
+    },
+    {
+      "base": "unknown",
+      "result": "m17e",
+      "evidence": "job_joy/data17e.log",
+      "steps": [
+        "fit_j_night",
+        "fit_j_lure"
+      ],
+      "note": "data.sh defaults to m15a but START is not logged."
+    }
+  ]
+}

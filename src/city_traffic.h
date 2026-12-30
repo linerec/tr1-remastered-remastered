@@ -46,7 +46,7 @@ enum Why : uint8_t {
     ForSirens
 };
 
-struct Pose { float x, y, z, yaw, pitch, wheel, steer; };       // the middle between the axles at the ground
+struct Pose { float x, y, z, yaw, pitch, wheel, steer; float lean = 0, dive = 0, shutter = 0; };       // the middle between the axles at the ground
 struct Vehicle {
     Pose was, now;                      // the last two steps, for drawing between them
     float speed;                        // units/s, negative in reverse
@@ -67,6 +67,10 @@ struct Obstacle {
     uint8_t person;
     uint32_t id;
 };
+struct Foot {                           // a town pedestrian on or beside the carriageway
+    float x, z, vx, vz, r;
+    bool crossing;
+};
 struct Scene {
     float x = 0, z = 0;                 // what traffic gathers round
     bool watched = false;               // there is an eye, and nothing may come or go in its sight
@@ -79,6 +83,9 @@ struct Scene {
     int day = 3, month = 5;             // 0 Sunday (a holiday is one); 0 January
     const Obstacle* things = nullptr;
     int count = 0;
+    const Foot* feet = nullptr;
+    int nfeet = 0;
+    bool dim = false;                   // the town lamps, or poor visibility
 };
 enum Happening : uint8_t { Horn, Rammed, Struck, Braked, DoorsOpen, DoorsShut, Siren, Startled, Bell, Cranks };
 // Struck, Rammed: much is the closing speed. Horn: below .35 a polite toot, up to .7 a horn, above that somebody is
@@ -126,6 +133,7 @@ public:
     Stats stats() const;
 
     bool take(int slot, Handover& out);                         // shot out of control, rammed, stolen: gone from here
+    void flat(int slot) { cars_[slot].flat = true; } // GUNS
     void shot(int slot);                                        // the driver flees or stops; the car stays ours
     void alarm(float x, float z, float reach);                  // gunfire: drivers near it want to be elsewhere
     int summon(int kind, float x, float z);                     // an emergency vehicle on its way there, or -1
@@ -166,7 +174,7 @@ private:
         uint32_t id = 0, seed = 0, tint = 0, hint = 0;
         uint8_t kind = 0, doing = 0, lamps = 0, npath = 0, nclaim = 0, blue = 0, calm = 0, leads = 0;
         // what a turn in the road still has to take over; to and fro on the spot
-        float skew = 0, shunt = 0, way_round = 0;
+        float skew = 0, shunt = 0, way_round = 0, change = 0;
         uint16_t lane = 0, path[14]{};          // the lanes after this one
         int16_t goal = -1, bay = -1, stop = -1, from = -1, next_stop = 0;
         int8_t route = -1, leg = 0;
@@ -181,6 +189,7 @@ private:
         bool holding = false, swap = false, blocked = false, bypass = false, seen = false, brake = false;
         int8_t flash = 0;
         uint8_t toots = 0;                                      // at whatever is in his way now
+        bool flat = false; // GUNS
         float wink = 0, kept = -1;                              // flashes his headlamps; stands there for so long
         float tx = 0, tz = 0;                                   // the place he was sent to
         uint8_t out = 0;                                        // EndKind he is bound for in the country
@@ -243,6 +252,7 @@ private:
     int aim(float x, float z, float& at);                       // a goal for whoever is called there
     int pick_kind(float hour, uint8_t zone);
     void dress(Car&, int kind);
+    void letter(Car&, float hour, uint8_t zone, float x, float z);
     bool spawn_driving(const Scene&, bool anywhere);
     void spawn_parked(const Scene&, bool anywhere);
     void buses(const Scene&);
@@ -254,7 +264,7 @@ private:
     }
     bool facing_clear(const Car&, float need, float time) const;
     float obstacle_ahead(Car&, int me, const Scene&, float look, float side, float& lead, float& left, float& right,
-                         bool& person);
+                         uint8_t& person);
 
     Net* net_ = nullptr;
     Settings set_;

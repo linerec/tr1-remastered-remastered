@@ -65,7 +65,7 @@ bool korean() { return quest_in_korean(); }
 
 struct Line { const wchar_t *en, *ko; };
 const Line kBoarding[] = {
-    {L"Seventy. Sit where you like. Most do.", L"70\ud39c\uc2a4\uc694. \uc544\ubb34 \ub370\ub098 \uc549\uc73c\uc138\uc694. \ub2e4\ub4e4 \uadf8\ub7ec\ub2c8\uae4c."},
+    {L"Seventy. Sit where you like. Most do.", L"70\ud39c\uc2a4\uc694. \uc544\ubb34 \ub370\ub098 \uc549\uc73c\uc138\uc694. \ub2e4\ub4e4 \uadf8\ub7ec\ub2c8\uae4c\uc694."},
     {L"No climbing on the outside, miss. I've read the papers.", L"\ubc14\uae65\uc5d0 \ub9e4\ub2ec\ub9ac\uae30 \uc5c6\uae30\uc785\ub2c8\ub2e4. \uc2e0\ubb38 \ubd24\uc5b4\uc694."},
     {L"We leave when the clock says. The clock and I have an understanding.", L"\uc2dc\uac04 \ub418\uba74 \ub5a0\ub0a9\ub2c8\ub2e4. \uc2dc\uacc4\ud558\uace0\ub294 \uc598\uae30\uac00 \ub410\uc5b4\uc694."},
     {L"Front seat upstairs is free. It's always the grown-ups who ask.", L"2\uce35 \ub9e8 \uc55e\uc790\ub9ac \ube44\uc5c8\uc5b4\uc694. \uaf2d \uc5b4\ub978\ub4e4\uc774 \ubb3b\ub354\ub77c\uace0\uc694."},
@@ -73,7 +73,7 @@ const Line kBoarding[] = {
     {L"Exact money. Now there's a thing.", L"\uc794\ub3c8\uc744 \ub531 \ub9de\ucdb0 \uc624\uc2dc\ub2e4\ub2c8. \ubcc4\uc77c\uc774\ub124\uc694."}};
 const Line kPenniless[] = {
     {L"Nothing on you? Get in. Tell nobody, it isn't that sort of bus.", L"\ud55c \ud47c\ub3c4 \uc5c6\uc5b4\uc694? \ud0c0\uc138\uc694. \uc18c\ubb38\ub0b4\uc9c0\ub294 \ub9c8\uc2dc\uace0\uc694."},
-    {L"You own a manor and no seventy pence. In you get.", L"\uc800\ud0dd\uc740 \uc788\ub294\ub370 70\ud39c\uc2a4\uac00 \uc5c6\uc73c\uc2dc\ub2e4. \uc77c\ub2e8 \ud0c0\uc138\uc694."}};
+    {L"You own a manor and no seventy pence. In you get.", L"\uc800\ud0dd\uc740 \uc788\ub294\ub370 70\ud39c\uc2a4\uac00 \uc5c6\uc73c\uc2dc\ub2e4\ub2c8. \uc77c\ub2e8 \ud0c0\uc138\uc694."}};
 const Line kAllChange = {L"All change. Or don't, it's going back anyway.", L"\uc885\uc810\uc785\ub2c8\ub2e4. \uc548 \ub0b4\ub9ac\uc154\ub3c4 \ub429\ub2c8\ub2e4. \uc5b4\ucc28\ud53c \ub3cc\uc544\uac00\uc694."};
 
 void speak(const Line& l) { said = {korean() ? l.ko : l.en, 4.5f}; }
@@ -500,31 +500,62 @@ bool bus_camera(int* x, int* y, int* z, int* tx, int* ty, int* tz) {
     return true;
 }
 
-// Somebody else is always going to town.
+// Somebody else is always going to town: more of them when the town goes to work and comes home, few late at night.
+// Also seated holidaymakers in motorcoaches on Ringway and the coast road.
 void bus_riders(std::vector<Person>& out, float ex, float ez) {
     const traffic::Traffic* const t = life_traffic();
     if (!t) return;
-    static const struct { float left, ahead; bool top; } kPlaces[] = {
-        {.95f, .60f, false}, {-.52f, -.19f, false}, {-.95f, -.98f, false}, {.52f, -2.56f, false}, {.95f, -3.35f, false}, {-.95f, 1.39f, false}, {.95f, 1.55f, true}, {-.52f, -.85f, true},
-        {-.95f, -2.45f, true}, {.52f, -3.25f, true}, {.95f, -4.05f, true}};
+    struct Place { float left, ahead, floor, ceil; };
+    // bus_double: lower floor 0.70 (rows -3.30..+0.65, +1.50 left wheelarch at 1.06; NO right seat at +1.39 where the stair is),
+    // upper floor 2.42 (rows -4.00..+0.80 both sides, +1.60..+3.20 left only, +3.95 front both sides). ahead = row_z + 0.04 on cushion.
+    static const Place kDouble[] = {
+        { .95f,  .69f, .70f, 2.36f}, {-.54f, -.10f, .70f, 2.36f}, {-.95f, -.89f, .70f, 2.36f}, { .54f, -2.47f, .70f, 2.36f},
+        { .95f, -3.26f, .70f, 2.36f}, { .95f, 1.54f, 1.06f, 2.36f}, {-.95f, -2.47f, .70f, 2.36f}, { .95f, -.89f, .70f, 2.36f},
+        { .95f,  3.99f, 2.42f, 4.18f}, {-.95f,  3.99f, 2.42f, 4.18f}, { .95f,  2.44f, 2.42f, 4.18f}, { .95f,  1.64f, 2.42f, 4.18f},
+        {-.54f, -.76f, 2.42f, 4.18f}, {-.95f, -2.36f, 2.42f, 4.18f}, { .54f, -3.16f, 2.42f, 4.18f}, { .95f, -3.96f, 2.42f, 4.18f}};
+    // bus_single: floor 0.64, rows -4.45..+1.95 step 0.80, cushion centre row_z + 0.04, ceiling 2.86
+    static const Place kSingle[] = {
+        {-.95f,  1.99f, .64f, 2.84f}, { .95f,  1.19f, .64f, 2.84f}, {-.54f,  .39f, .64f, 2.84f}, { .95f, -.41f, .64f, 2.84f},
+        {-.95f, -1.21f, .64f, 2.84f}, { .54f, -2.01f, .64f, 2.84f}, {-.95f, -2.81f, .64f, 2.84f}, { .95f, -3.61f, .64f, 2.84f},
+        {-.54f, -1.21f, .64f, 2.84f}, { .54f,  1.19f, .64f, 2.84f}, { .95f, -4.41f, .64f, 2.84f}, {-.95f, -4.41f, .64f, 2.84f}};
+    // motorcoach: high floor 1.08, rows -4.50..+2.70 step 0.80, cushion centre row_z + 0.04, rack/ceiling 2.66
+    static const Place kCoach[] = {
+        { .95f,  2.74f, 1.08f, 2.74f}, {-.95f,  2.74f, 1.08f, 2.74f}, { .95f,  1.94f, 1.08f, 2.74f}, {-.54f,  1.14f, 1.08f, 2.74f},
+        { .95f,   .34f, 1.08f, 2.74f}, {-.95f,  .34f, 1.08f, 2.74f}, { .54f, -.46f, 1.08f, 2.74f}, {-.95f, -1.26f, 1.08f, 2.74f},
+        { .95f, -2.06f, 1.08f, 2.74f}, {-.54f, -2.86f, 1.08f, 2.74f}, { .95f, -3.66f, 1.08f, 2.74f}, {-.95f, -4.46f, 1.08f, 2.74f}};
     static const char* const kWho[] = {"oldwoman", "man", "woman", "oldman", "youngwoman", "youngman", "officewoman", "schoolgirl"};
+    const float hour = year::hour();
+    const bool rush = (hour > 7.4f && hour < 9.4f) || (hour > 16.f && hour < 18.6f);
     for (int i = 0; i < t->size(); ++i) {
         const auto& v = (*t)[i];
-        if (v.kind != traffic::BusK || v.doing == traffic::Nothing || std::hypot(v.now.x - ex, v.now.z - ez) > 46 * 1024.f) continue;
+        const bool is_coach = v.kind == traffic::Coach;
+        if ((v.kind != traffic::BusK && !is_coach) || v.doing == traffic::Nothing || std::hypot(v.now.x - ex, v.now.z - ez) > 92 * 1024.f) continue;
         CarPose whole;
         char kind[24];
         if (!life_pose(i, whole)) continue;
         car_kind(whole.number, kind, sizeof kind);
-        if (std::string(kind) != "bus_double") continue;
+        const bool single = !std::strcmp(kind, "bus_single");
+        const bool coach_m = !std::strcmp(kind, "motorcoach");
+        if (!single && !coach_m && std::strcmp(kind, "bus_double")) continue;
         Frame a, b;
         if (!frame(i, 0, a) || !frame(i, 1, b)) continue;
-        const float hour = year::hour();
-        const unsigned many = hour < 6 || hour > 22.5f ? 1u : 3u + v.seed % 5u;
-        for (unsigned k = 0; k < 11 && out.size() + 1 < kPeople; ++k) {
+        const Place* const seats = coach_m ? kCoach : single ? kSingle : kDouble;
+        const unsigned nseats = coach_m ? 12u : single ? 12u : 16u;
+        const unsigned many = is_coach ? 6u + v.seed % 6u
+                              : !v.route ? 0u
+                              : hour < 6 || hour > 23 ? 1u
+                              : hour > 20 ? 2u + v.seed % 3u
+                              : rush ? (single ? 7u : 10u) + v.seed % 4u
+                              : (single ? 4u : 5u) + v.seed % 5u;
+        for (unsigned k = 0; k < nseats && out.size() + 1 < kPeople; ++k) {
             const uint32_t h = traffic::mix(v.id * 131u + k * 7919u);
-            if (h % 11u >= many + 1u) continue;
-            const auto& q = kPlaces[k];
-            const float up = q.top ? 2.42f : .70f;
+            if (h % nseats >= many + 1u) continue;
+            const auto& q = seats[k];
+            const unsigned who = is_coach ? 6u : ((hour > 7.7f && hour < 9) || (hour > 15.3f && hour < 16.6f) ? 8u : 7u);
+            const unsigned look = people_look(kWho[(h >> 12) % who], h);
+            const float tall = people_height(look);
+            // Sit solidly on the cushion, clamped so tall heads never clip the window frame or ceiling
+            const float up = (std::min)(q.floor, q.ceil - .08f - .45f - .50f * tall);
             Person p = {};
             put(a, q.left, up, q.ahead, p.was.p);
             put(b, q.left, up, q.ahead, p.now.p);
@@ -532,8 +563,7 @@ void bus_riders(std::vector<Person>& out, float ex, float ez) {
             p.now.act = p.was.act = uint8_t(h >> 8 & 3 ? ActSit : ActSitRead);
             p.now.since = p.was.since = 9.f + float(h % 90);
             p.before = p.now.act;
-            const unsigned who = (hour > 7.7f && hour < 9) || (hour > 15.3f && hour < 16.6f) ? 8u : 7u;
-            p.look = uint16_t(people_look(kWho[(h >> 12) % who], h));
+            p.look = uint16_t(look);
             out.push_back(p);
         }
     }

@@ -1454,8 +1454,8 @@ void send_request(const std::wstring& prompt) {
     j += "  \"prompt\": " + jstr(utf8(prompt)) + ",\n";
     j += "  " + camera_json() + ",\n";
     j += "  " + lara_json() + ",\n";
-    static const char* const kMode[4] = {"clear", "rain", "snow", "auto"};
-    j += fmt("  \"weather\": {\"mode\":\"%s\",\"hour\":%.2f},\n", kMode[clampv(weather::mode(), 0, 3)],
+    static const char* const kMode[weather::kModes] = {"clear", "rain", "snow", "auto", "fog"};
+    j += fmt("  \"weather\": {\"mode\":\"%s\",\"hour\":%.2f},\n", kMode[clampv(weather::mode(), 0, weather::kModes - 1)],
              double(weather::test_hour().load()));
     j += fmt("  \"pointer\": [%d,%d], \"window\": [%d,%d],\n", g_px.load(), g_py.load(), g_cw.load(), g_ch.load());
     j += "  \"shot\": " + jstr(utf8(shot)) + ",\n";
@@ -1726,7 +1726,7 @@ std::wstring hud_text() {
         if (!g_status.empty() && GetTickCount64() - g_status_at < 4000) t += L"\n\x03" + g_status;
         return t;
     }
-    static const wchar_t* const kMode[4] = {L"\uB9D1\uC74C", L"\uBE44", L"\uB208", L"\uC790\uB3D9"};
+    static const wchar_t* const kMode[weather::kModes] = {L"\uB9D1\uC74C", L"\uBE44", L"\uB208", L"\uC790\uB3D9", L"\uC548\uAC1C"};
     const float hour = weather::test_hour().load();
     wchar_t hs[32];
     if (hour >= 0) swprintf_s(hs, L"%02d:%02d", static_cast<int>(hour), static_cast<int>((hour - std::floor(hour)) * 60));
@@ -1738,7 +1738,7 @@ std::wstring hud_text() {
                iround(g_speed));
     t += b;
     swprintf_s(b, L"\n\uBCBD \uBCF4\uAE30 %ls (G) \u00B7 \uD22C\uC2DC %ls (X) \u00B7 \uB0A0\uC528 %ls (1-4) \u00B7 \uC2DC\uAC04 %ls ([ ] \\)", g_overlay ? L"\uCF2C" : L"\uB054",
-               g_xray ? L"\uCF2C" : L"\uB054", kMode[clampv(weather::mode(), 0, 3)], hs);
+               g_xray ? L"\uCF2C" : L"\uB054", kMode[clampv(weather::mode(), 0, weather::kModes - 1)], hs);
     t += b;
     if (g_overlay) {
         swprintf_s(b, L"\n\x02\uBCF4\uC774\uB294 \uBC94\uC704: \uBCBD %d \u00B7 \uD131 %d \u00B7 \uCC9C\uC7A5 \uB0AE\uC74C %d \u00B7 \uBBF8\uB044\uB7EC\uC9D0 %d \u00B7 \uD018\uC2A4\uD2B8 \uB9C9\uD798 %d \u00B7 \uBD80\uB52A\uD788\uB294 \uBB3C\uCCB4 %d \u00B7 \uBCF4\uC774\uAE30\uB9CC %d",

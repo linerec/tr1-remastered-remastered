@@ -53,13 +53,13 @@ call first low / kin low
 == sibling_of | kin | Person Person | all | life
 never married_to partner_of parent_of child_of courting ex_of grandparent_of grandchild_of
 feel 48 24 14 60 3 8 28 12
-is my sister~my brother || 우리 형제
+is my sister~my brother || 우리 자매~우리 형제
 call first low
 
 == half_sibling_of | kin | Person Person | all | life
 never married_to partner_of parent_of child_of courting sibling_of
 feel 34 20 14 44 3 14 22 8
-is my half-sister~my half-brother || 우리 형제
+is my half-sister~my half-brother || 우리 이복자매~우리 이복형제
 call first low
 
 == uncle_of / nephew_of | kin | Person Person | all | life
@@ -77,7 +77,7 @@ call first low
 == parent_in_law_of / child_in_law_of | kin | Person Adult | all | since
 never married_to partner_of
 feel 32 18 2 42 2 18 24 4 / 28 18 2 40 10 18 44 16
-is my daughter-in-law~my son-in-law || 우리 며느리~우리 사위 / my mother-in-law~my father-in-law || 제 짝의 어머니~제 짝의 아버지
+is my daughter-in-law~my son-in-law || 우리 며느리~우리 사위 / my mother-in-law~my father-in-law || 배우자 어머니~배우자 아버지
 call first low / kin high
 
 == sibling_in_law_of | kin | Person Person | all | since
@@ -413,7 +413,7 @@ call first ages / first ages
 
 == new_partner_of_ex_of / has_been_replaced_by | follows | Adult Adult | circle | while
 feel -8 0 4 -6 4 22 0 0 / -16 4 26 -12 2 24 -4 0
-is the one who was there before me || 그 사람의 전 짝 / the one my ex went to || 제 전 짝이 만나는 사람
+is the one who was there before me || 그 사람의 전 연인 / the one my ex went to || 제 전 연인이 만나는 사람
 call mister high / mister high
 
 == awkward_with | follows | Person Person | circle | while
@@ -598,7 +598,7 @@ owes_neighbour      | owes(a,b) & next_door_to(a,b) => awkward_with(a,b) | I owe
 boss_and_friend     | boss_of(a,b) & friend_of(a,b) => awkward_with(a,b) | I'm over {b} till five, and then I'm not. || 다섯 시까진 제가 윗사람이고, 그 뒤엔 친구예요.
 boss_of_married     | married_to(a,x) & boss_of(b,x) & not near(a,b) => awkward_with(a,b) | {b} is {x}'s boss. I say 'lovely' a lot. || {b}[은] {x} 직장 윗사람이에요. 전 좋다는 말만 하죠.
 fate_of_married     | married_to(a,x) & holds_the_fate_of(b,x) => sides_against(a,b) | It's {b} who says whether {x} stays on. || {x}[이] 계속 다닐지는 {b} 손에 달렸어요.
-family_firm         | works_under(a,b) & child_of(a,b) => must_work_beside(a,b) | I work for {b}. We don't talk shop at Sunday dinner. We try. || 부모님 밑에서 일해요. 일요일 저녁엔 일 얘기를 안 하려고 하죠.
+family_firm         | works_under(a,b) & child_of(a,b) => must_work_beside(a,b) | I work for {b}. We don't talk shop at Sunday dinner. We try. || 부모님 밑에서 일해요. 일요일 점심엔 일 얘기를 안 하려고 하죠.
 # --- what is known, and by whom not
 flame_unsaid        | confides_in:old_flame(a,x) & married_to(a,b) => hides_from(a,b) | There's a letter I've not mentioned at home. || 집에 얘기 안 한 편지가 하나 있어요.
 flame_unsaid_too    | confides_in:old_flame(a,x) & partner_of(a,b) => hides_from(a,b) | There's a letter I've not mentioned at home. || 집에 얘기 안 한 편지가 하나 있어요.

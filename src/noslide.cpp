@@ -12,6 +12,7 @@
 //     in most states, so she would stand but could not walk off. With walk_slopes=1 those two flags are cleared,
 //     only for her own collision inside LaraControl (between this mod's pre and post).
 #include "city_tops.h"
+#include "city_wild_slide.h"
 #include "common.h"
 #include "engine.h"
 
@@ -27,7 +28,18 @@ bool g_walk_slopes = true;
 bool g_in_lara = false;   // inside LaraControl (game thread)
 int g_logged = 0;
 
+bool on_chute(uint8_t* item,int8_t& x,int8_t& z) {
+    const auto tilt=city::wild::chute();
+    return tilt && item && !eng::two() && tilt(item,x,z);
+}
+
 int __fastcall test_slide_hook(uint8_t* item, uint8_t* coll) {
+    int8_t sx,sz;
+    if (on_chute(item,sx,sz)) {
+        coll[tr1::COLL_TILT_X]=uint8_t(sx);
+        coll[tr1::COLL_TILT_Z]=uint8_t(sz);
+        return g_orig_slide(item,coll);
+    }
     if (noslide_mod.on) {
         if (g_logged < 40) {
             const int tx = static_cast<int8_t>(coll[tr1::COLL_TILT_X]), tz = static_cast<int8_t>(coll[tr1::COLL_TILT_Z]);
@@ -47,7 +59,9 @@ void __fastcall coll_info_hook(uint8_t* coll, int x, int y, int z, int16_t room,
             static_cast<uint16_t>(~(tr1::COLL_SLOPES_ARE_WALLS | tr1::COLL_SLOPES_ARE_PITS));
     g_orig_coll(coll, x, y, z, room, height);
     int8_t tx, tz;                                          // a windscreen has no tilt in the level's data
-    if (g_in_lara && !eng::two() && city::tops::lean(x, z, tx, tz)) { coll[tr1::COLL_TILT_X] = uint8_t(tx); coll[tr1::COLL_TILT_Z] = uint8_t(tz); }
+    if (g_in_lara && !eng::two() && (on_chute(tr1::lara_item(),tx,tz) || city::tops::lean(x, z, tx, tz))) {
+        coll[tr1::COLL_TILT_X] = uint8_t(tx); coll[tr1::COLL_TILT_Z] = uint8_t(tz);
+    }
 }
 
 // A running slide becomes the standing animation, the way the engine itself stops her (anim 11, state 2/2, speed 0).
@@ -70,6 +84,8 @@ void noslide_pre() {
         if (*reinterpret_cast<uint16_t*>(item + tr1::ITEM_FLAGS) & tr1::ITEM_AIRBORNE) return;
         const int16_t st = *reinterpret_cast<int16_t*>(item + tr1::ITEM_STATE);
         if (st == tr1::ST_SLIDE || st == tr1::ST_SLIDE_BACK) {
+            int8_t x,z;
+            if (on_chute(item,x,z)) return;
             stand_up(item);
             if (g_logged++ < 40) log("noslide: slide stopped, standing");
         }

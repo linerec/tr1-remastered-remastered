@@ -77,6 +77,12 @@ struct Actor {
     JointSpring pitch,bank,height;
     Foot feet[2];
     void reset() { *this=Actor{}; }
+    // A train or a moving stair took her along: her feet stand on it, not on the ground under it.
+    void carry(V d) {
+        if (!live) return;
+        last.x+=d.x; last.y+=d.y; last.z+=d.z;
+        for (auto& f:feet) { f.pin.x+=d.x; f.pin.y+=d.y; f.pin.z+=d.z; }
+    }
     float distance(Pose p) const { return std::hypot(p.x-last.x,p.z-last.z); }
     bool continuous(Pose p) const {
         return live && distance(p)<190 && std::fabs(p.y-last.y)<180 &&

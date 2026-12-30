@@ -83,7 +83,7 @@ These tools and models are not in the archive. What they made is.
       They are synthetic. Many were designed from written descriptions; Lara's and others go on from a few seconds
       spoken by Ming-3.0-tts by inclusionAI (MIT License) in a voice that is built into that model, changed in pitch,
       throat, melody and pace. https://huggingface.co/Qwen  https://huggingface.co/inclusionAI
-  Stable Audio 3, by Stability AI: sound effects of the opening and of the films. https://stability.ai
+  Stable Audio 3, by Stability AI: sound effects of the opening, the films and Kingsmere. https://stability.ai
   Google Gemini image models: the coast's morning sky, material maps, and pictures in the films (cloth, armour, skin,
       rock, carvings), ordered with TRR's own sentences.
   Blender, NumPy, SciPy, Numba, Shapely, Pillow, meshoptimizer and Microsoft's texconv: models, pictures, city.

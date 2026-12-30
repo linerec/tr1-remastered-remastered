@@ -135,6 +135,12 @@ range = 20 200
 volume = 100
 bus = sfx
 
+; The same church from inside the house, when it calls her (hook_model_bell.inl): over the music, and not behind three walls.
+[sound bell_house]
+file = bell.wav
+volume = 45
+bus = sfx
+
 [sound babble]
 file = babble_a.wav
 file = babble_b.wav
@@ -147,4 +153,80 @@ bus = sfx
 [sound change_clothes]
 file = change_clothes.wav
 volume = 48
+bus = sfx
+
+; --- The gallery (src/museum.cpp): what the old things do when she stands before them; each asks for its own loudness on top of this one.
+[sound museum_port_air]
+file = museum_port_air_a.wav
+file = museum_port_air_b.wav
+file = museum_port_air_c.wav
+volume = 75
+bus = sfx
+
+[sound museum_brass_step]
+file = museum_brass_step_a.wav
+file = museum_brass_step_b.wav
+file = museum_brass_step_c.wav
+volume = 70
+bus = sfx
+
+[sound museum_pivot]
+file = museum_pivot_a.wav
+file = museum_pivot_b.wav
+file = museum_pivot_c.wav
+volume = 70
+bus = sfx
+
+[sound museum_crate_knock]
+file = museum_crate_knock_a.wav
+file = museum_crate_knock_b.wav
+file = museum_crate_knock_c.wav
+volume = 95
+bus = sfx
+
+[sound museum_amber_tick]
+file = museum_amber_tick_a.wav
+file = museum_amber_tick_b.wav
+file = museum_amber_tick_c.wav
+volume = 70
+bus = sfx
+
+[sound museum_lay]
+file = museum_lay_a.wav
+file = museum_lay_b.wav
+volume = 42
+bus = sfx
+
+; The two-string fiddle beside the silk (src/dagger_play.inl), one answer to each act and one for the end.
+[sound fiddle_rise]
+file = fiddle_rise_a.wav
+file = fiddle_rise_b.wav
+file = fiddle_rise_c.wav
+volume = 46
+bus = sfx
+
+[sound fiddle_thin]
+file = fiddle_thin_a.wav
+file = fiddle_thin_b.wav
+file = fiddle_thin_c.wav
+volume = 42
+bus = sfx
+
+[sound fiddle_fire]
+file = fiddle_fire_a.wav
+file = fiddle_fire_b.wav
+file = fiddle_fire_c.wav
+volume = 50
+bus = sfx
+
+[sound fiddle_broom]
+file = fiddle_broom_a.wav
+file = fiddle_broom_b.wav
+volume = 34
+bus = sfx
+
+[sound fiddle_end]
+file = fiddle_end_a.wav
+file = fiddle_end_b.wav
+volume = 50
 bus = sfx

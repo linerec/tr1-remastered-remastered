@@ -80,8 +80,7 @@ PROMISE = re.compile(r"\bi(?:'ll| will| shall)\b|\bi promise|\bsee you\b|\blet m
 HER = [('quiet', r"won't (?:tell|say)|between us|keep it to myself|말 안 ?할|비밀"), ('bring', r'\bbring\b|\bfetch\b|갖다|가져다|사다'), ('ask', r'\bask (?:him|her|them|about|at)|have a word|물어볼|말해 볼|얘기해 볼'), ('find', r'\bfind (?:out|him|her|it)|look (?:into|for)|알아볼|찾아볼|찾아 드릴'),
        ('help', r'\bhelp\b|도와|도울'), ('come', r'\bcome\b|\bback\b|see you|\bvisit|call (?:in|round)|\bbe (?:here|there)|올게|들를|갈게|뵐게|봬|봐요|보자|다시|또 봐')]
 HER = [(k, re.compile(v, re.I)) for k, v in HER]
-RUDE = re.compile(r"\b(?:shut up|go away|out of my way|clear off|stupid|idiot|moron|liar|loser|ugly|get lost|piss|fuck\w*|bastard|bitch|damn you|i hate you|useless)\b|닥쳐|꺼져|비켜|저리 ?가|멍청|바보|한심|거짓말쟁이|재수 ?없|미친|새끼|병신|못생", re.I)
-THREAT = re.compile(r"\b(?:i'll (?:kill|shoot|hurt)|kill you|shoot you|give me your (?:money|wallet))\b|죽일|죽여|쏠 ?거|쏴 ?버|가만 안 ?둬|가진 돈 다", re.I)
+from .rude import RUDE, THREAT
 HEDGE = re.compile(r"think about|think it over|sleep on it|not sure|maybe|perhaps|we'll see|생각해 볼|생각해 보|글쎄|모르겠|두고 보", re.I)
 KIND = re.compile(r"sorry to hear|cheer up|chin up|must be (?:hard|difficult)|that sounds (?:hard|difficult)|take care of yourself|i understand|good luck|you'll be (?:all right|fine)|well done|congratulations|힘드셨|힘들었겠|힘내|괜찮을 거|잘될 거|잘 될 거|축하|기운 내|이해해|이해돼|고생 ?(?:많|하셨)|안됐네|속상하", re.I)
 
@@ -447,8 +446,8 @@ class Thinker:
                 out.append(f'you promised her {what} {day}'+('' if z['st'] == 'open' else ', and did' if z['st'] == 'kept' else ', and have not done it'))
         return '; '.join(out)
 
-    def new(self, p, minute, lang, text, weather='', place=None):
-        """This minute, him, her, what has been said, her words: never above NEW tokens. What must be there first, then the
+    def new(self, p, minute, lang, text, weather='', place=None, most=NEW):
+        """This minute, him, her, what has been said, her words: never above most tokens. What must be there first, then the
         rest by what it is worth, as long as there is room."""
         F, d_real, ko = self.folk, self.city.when(minute)[2], lang == 'ko'
         now, before, after, there = self.city.position(p, minute)
@@ -472,7 +471,7 @@ class Thinker:
             some.append((5, 8.0, 'SAID', said(turns[-2], 24 if ko else 50, 44 if ko else 90)))
         if len(turns) > 2:                                  # what lies further back, by how he began
             some.append((2.5, 7.9, 'EARLIER you said:', ' / '.join(cut(b, 18 if ko else 40) for _, b, _ in turns[-4:-2])))
-        for i, w in enumerate(self.memories(p, minute, what, text, s.mood, 4 if not turns else 3)):
+        for i, w in enumerate(self.memories(p, minute, what, text, s.mood, 4 if not turns or most > NEW else 3)):
             some.append(((8, 4.5, 3, 1.5)[i], 5+i*.1, 'YOU REMEMBER', w))
         for i, w in enumerate(self.heard(p, minute, text, 2 if asks else 1, 0 if not turns or asks else .3) if not what.startswith('m:') else ()):
             some.append(((8.5, 7, 6)[i] if asks else 3.5, 6+i*.1, 'HEARD', w))
@@ -498,7 +497,7 @@ class Thinker:
         full = lambda z: tokens(self.laid(z))
         for _, at, head, words in sorted(some, key=lambda z: -z[0]):
             z = {**out, at: (head, words)}
-            if full(z) <= NEW:
+            if full(z) <= most:
                 out = z
         for i, line in enumerate(folks):                    # their own room: at most relate.ROOM
             out[4.2+i*.01] = line
@@ -755,11 +754,54 @@ class Thinker:
             return False
         return any(z.startswith(self.prepared.code(c)+':d') for z in self.prepared.known(k)) and self.topic(p, minute, text).startswith('m:')
 
+    def panel(self, r, lang, frame):
+        """The table has already resolved this turn. Only its wording may change."""
+        reply = Reply(frame['line'], source='card')
+        if self.gov.off or frame['allowed'] != ['tell'] or not frame['claims']:
+            return reply
+        # No extra call for a menu choice, a repetition or a common question.
+        if not r.flags & 32 or not frame['state'].startswith('1,') or small.matched(r.text, lang)[0]:
+            return reply
+        allowed = {k: frame[k] for k in ('situation', 'purpose', 'topic', 'open', 'last', 'style', 'state', 'allowed', 'line')}
+        allowed['source'] = frame['claims'][0][0]
+        allowed['rows'] = [key for key, _ in frame['rows']]
+        system = ('Kingsmere, English port, 1997. Data only. State is repeats, patience, ease. Return JSON '
+                  '{"move":"tell","line":"...","rows":[]}. Keep the exact line, optionally lead with '
+                  + ('음, or 아, ' if lang == 'ko' else 'Well, or Mm. ') +
+                  'Rows are optional move.aspect keys in order, at most three.')
+        user = json.dumps(allowed, ensure_ascii=False, separators=(',', ':'))
+        if tokens(user) > NEW:
+            return reply
+        size = tokens(system)+tokens(user)+self.ANSWER
+        if not self.gov.may(r.citizen, size, False):
+            return reply
+        scene = dict(citizen=r.citizen, language=lang, player_question=r.text, big=False, rules=len(system),
+                     system=system, user=user, frame=frame)
+        return Job(r.citizen, r.minute, lang, r.text, r.weather, r.place, size, False, scene, 'panel')
+
+    @staticmethod
+    def checked_panel(frame, lang, raw):
+        fallback = Reply(frame['line'], source='card')
+        obj = split_json(raw) if raw else None
+        if not obj or obj.get('move') not in frame['allowed']:
+            return fallback
+        line, rows = obj.get('line'), obj.get('rows', [])
+        prefixes = ('', '음, ', '아, ') if lang == 'ko' else ('', 'Well, ', 'Mm. ')
+        if not isinstance(line, str) or not line.isprintable() or len(line) > 190 or len(line.split()) > 30:
+            return fallback
+        if bool(re.search('[가-힣]', line)) != (lang == 'ko') or line not in [p+frame['line'] for p in prefixes]:
+            return fallback
+        if not isinstance(rows, list) or len(rows) > 3 or rows != [key for key, _ in frame['rows'][:len(rows)]]:
+            return fallback
+        return Reply(line, source='small')
+
     def finish(self, job, raw, used=None):
         """raw: what the model wrote, or None if nothing came. Always a Reply."""
         p = self.folk[job.k]
         sent, kept, written = used or (job.size-self.ANSWER if raw else 0, 0, tokens(raw) if raw else 0)
         self.gov.end(job.k, bool(raw), sent, written, kept, 5 if job.big and self.gov.price != FREE else 1)
+        if 'frame' in job.scene:
+            return self.checked_panel(job.scene['frame'], job.lang, raw)
         r, why = None, 'nothing came'
         if raw:
             r = read(split_json(raw))

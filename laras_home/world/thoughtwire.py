@@ -9,8 +9,8 @@ import mmap
 import struct
 from typing import NamedTuple
 
-TAG = r'Local\TRR.Home.World.v8.thought'
-MAGIC, NEAR = 0x32485454, 7                                 # 'TTH2'; [0] the one she speaks to, then the candidates
+TAG = r'Local\TRR.Home.World.v9.thought'
+MAGIC, NEAR = 0x33485454, 7                                 # 'TTH3'; [0] the one she speaks to, then the candidates
 NOBODY = 0xffffffff
 WORDS = struct.Struct('<160s160s')                          # English, Korean: 80 characters each
 ASK = struct.Struct('<6IfI')                                # magic, tick, minute, flags, two overheard, seconds listened, the chapters she has finished (fame::finished)
@@ -21,7 +21,9 @@ FAME = struct.Struct('<804s380s256s')                       # fame::facts, what 
 ON, ONS = struct.Struct('<20sI'), 16                        # an occasion with somebody in the street now, the place he is nearest to
 PERSON = MIND.size+320+4*SEEN.size+2*NEWS.size+FAME.size
 AT_ON = ASK.size+NEAR*PERSON
-ASKS = AT_ON+ONS*ON.size
+AT_FRAME = AT_ON+ONS*ON.size
+FRAME = struct.Struct('<II512s384s192s192s192s160s160s160s')
+ASKS = AT_FRAME+FRAME.size
 READY = struct.Struct('<II256s192s192s192s')                # citizen, language 0 en 1 ko, +256 she knows his name; first words, three questions
 SHOWN = struct.Struct('<II12B4h')                           # serial, citizen, act then hear manner mien felt look next tone tells source state, voice
 LINE = struct.Struct('<I384s')
@@ -39,7 +41,7 @@ AT_MOVED = AT_MORE+16+4*LINE.size
 AT_WAIT = AT_MOVED+MOVES*MOVED.size
 AT_BUDGET = AT_WAIT+WAITS*WAIT.size
 SIZE = AT_BUDGET+BUDGET.size
-assert PERSON == 3780 and ASKS == 26876 and SIZE == 35260
+assert PERSON == 3780 and FRAME.size == 1960 and ASKS == 28836 and SIZE == 37220
 SLEEPING, LISTENING, WET, FOG, SNOW, KOREAN = 1, 2, 4, 8, 16, 32
 HEARD = 64                                                  # times 1, 2, 4: what of her open car has gone round the town (small.HEARD)
 TONES = 'plain warm merry dry curt cross low nervous proud tender'.split()
@@ -69,6 +71,7 @@ class Sample(NamedTuple):
     on: list = []                       # [(occasion, place)]: who is in town today, for small_hints.txt
     fame: dict = {}                     # {citizen: (1 no name, 2 the name, 3 the face; facts, what he has heard, the first thing he says)}
     car: dict = {}                      # {citizen: bits of small.CAR}, of her open car
+    frame: object = None
 
 
 def lines_of(raw):
@@ -115,7 +118,17 @@ def read_ask(data):
         people.append((k, score, state, bond, seen, news))
     on = [ON.unpack_from(data, AT_ON+i*ON.size) for i in range(ONS)]
     on = [(i.split(b'\0')[0].decode('ascii', 'replace'), place) for i, place in on if i[0]]
-    return Sample(tick, minute, flags, (a, b), listened, people, finished, on, fame, car)
+    serial, who, meta, line, *values = FRAME.unpack_from(data, AT_FRAME)
+    frame = None
+    if serial:
+        fields = meta.partition(b'\0')[0].decode('ascii', 'replace').split('|')
+        if len(fields) == 10 and text_of(line):
+            situation, purpose, topic, opened, last, style, state, move, sources, offered = fields
+            frame = dict(serial=serial, citizen=who, situation=situation, purpose=purpose, topic=topic,
+                         open=opened, last=last, style=style, state=state, allowed=[move], line=text_of(line),
+                         claims=list(zip(sources.split(), map(text_of, values[:3]))),
+                         rows=list(zip(offered.split(), map(text_of, values[3:]))))
+    return Sample(tick, minute, flags, (a, b), listened, people, finished, on, fame, car, frame)
 
 
 def pack_ready(rows):

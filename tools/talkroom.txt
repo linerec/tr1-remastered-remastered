@@ -1,0 +1,186 @@
+# UTF-8. who SPEAKER citizen age traits. hour DAY HOUR MINUTE. Scene facts exist only in this file.
+# fact KIND ID ASPECT SOURCE NEXT_KIND ID NEXT_ASPECT EN || KO [ / NEXT_EN || NEXT_KO]
+# more N ... provides a further known detail to an admirer. voice uses the generated table.
+== 1 nothing_to_say
+who MAN 11 40 walk hurry
+where High_Street
+hour 20 8 20
+speak
+wait 4
+speak
+
+== 2 at_the_stop
+who WOMAN 22 50
+where stop
+hour 20 14 36
+weather rain
+fact setting 1 what self plan 0 where Since twenty past. || 두 시 이십 분부터요. / Got far to go? || 멀리 가세요?
+fact plan 0 where self matter 22 why The Infirmary. I'm meant to be there by three. || 병원이요. 세 시까지 가야 되는데. / Nothing serious, I hope? || 큰일은 아니죠?
+fact matter 22 why self matter 22 how_is My sister's in. Had her hip done on Monday. || 언니가 입원했어요. 월요일에 고관절 수술을 했거든요. / How is she? || 좀 어떠세요?
+fact matter 22 how_is self none 0 none Telling the nurses what to do. She's on the mend. || 간호사들한테 잔소리하는 거 보니 나아졌나 봐요.
+speak
+row 1
+row 1
+row 1
+row 1
+row 2
+
+== 3 off_the_quay
+who HELPER 33 38 wet
+where quay
+hour 20 14 0
+event into_the_water 343
+tag ran_in
+wait 2
+voice ASKER street into_the_water asker ask.what
+voice TELLER street into_the_water teller tell.what
+voice ASKER street into_the_water asker doubt.true
+voice TELLER street into_the_water teller insist.true
+voice GUESSER street into_the_water guesser guess.why
+voice TELLER street any any doubt.what
+voice HELPER street into_the_water helper ask.how_is
+voice NEWCOMER street any asker ask.what
+tag told
+voice ASKER street into_the_water teller tell.what
+action [Lara climbs out.] || [라라가 물에서 올라온다.]
+purpose are_you_ok
+speak
+row 1
+row 1
+
+== 4 four_times
+who MAN 44 35
+where bank
+hour 20 14 12
+seed 9
+speak
+say Is there a telephone near here? || 근처에 공중전화 있어요?
+row 2
+row 2
+row 1
+
+== 5 he_would_go_on_all_day
+who FAN 55 28 adores
+where bank
+hour 20 14 20
+more 1 place 1 where knows none 0 none By the post office. Shall I show you? || 우체국 옆이요. 같이 가 드릴까요?
+more 2 place 1 where knows none 0 none Just by the post office door. Takes cards, too. || 우체국 문 바로 옆이요. 거긴 카드도 돼요.
+more 3 place 1 where knows none 0 none Straight on. See the bench? It's just past that. || 쭉 가세요. 저 벤치 보이죠? 거기서 조금만 더 가면 돼요.
+more 4 place 1 where knows none 0 none The post office. You can ask me again, you know. || 우체국이요. 또 물어보셔도 돼요.
+speak
+say Is there a telephone near here? || 근처에 공중전화 있어요?
+row 2
+row 2
+row 2
+leave
+
+== 6 as_if_for_the_first_time
+who OLD 66 81 odd
+where bench
+hour 20 15 15
+fact setting 2 since self relation 64 who Since the bells. My Arthur used to ring them. || 종 칠 때부터요. 우리 아서가 저 종을 쳤어요. / Your husband? || 남편분이요?
+fact relation 64 who self relation 64 where Forty-one years he did that. He'll be up there now. || 사십일 년을 쳤어요. 지금쯤 저 위에 있을 텐데. / Is he up there today? || 오늘도 올라가셨어요?
+fact relation 64 where self relation 64 what Who, love? || 누구요? / Arthur. || 아서 씨요.
+fact relation 64 what self none 0 none Oh, Arthur rang those bells. Forty-one years. || 아, 우리 아서가 저 종을 쳤어요. 사십일 년이나.
+speak
+say Have you been here long? || 여기 오래 계셨어요?
+row 1
+row 1
+row 1
+action [Lara sits down beside her.] || [라라가 옆에 앉는다.]
+leave
+
+== 7 go_on_ask_her
+who SHY 77 19
+where High_Street
+hour 20 16 10
+event famous_face
+drive 38 95 94 4
+voice FRIEND pass nudges encourage
+voice SHY pass nudges refuse
+wait 121
+drive 38 95 94 4
+seed 11
+speak
+row 1
+row 1
+
+== 8 a_shot
+who NURSE 88 43
+where Mason_Street
+hour 20 18 12
+event shot_fired
+voice MAN street shot_fired fleer react.shocked
+voice MOTHER street danger shepherd order.come_here
+event man_down
+tag nurse
+voice NURSE street man_down helper ask.how_is
+voice NURSE street man_down helper order.ring
+tag
+voice CLERK street any caller accept.ring
+voice NURSE street man_down helper request.help
+wait 6
+where corner
+event shot_fired
+voice ASKER street shot_fired asker ask.what
+voice GUESSER street shot_fired guesser guess.what
+voice TELLER street man_down teller tell.what
+action [They fall silent as Lara comes round the corner.] || [라라가 모퉁이를 돌자 다들 입을 다문다.]
+
+== 9 a_woman_crying
+who WOMAN 99 35 sad
+where building_society
+hour 20 11 14
+event in_tears
+voice MAN street in_tears helper ask.how_is
+voice WOMAN street in_tears any tell.how_is
+voice MAN street in_tears helper offer.help
+voice WOMAN street in_tears any decline.help
+action [If Lara reaches her first] || [라라가 먼저 말을 걸면]
+fact matter 99 how_is self matter 99 what_next They turned us down. For the house. || 대출이 안 된대요. 집 살 돈이요.
+fact matter 99 what_next self none 0 none I'll have to tell him, won't I. || 남편한테 얘기해야죠, 뭐.
+speak
+row 1
+row 1
+row 1
+leave
+
+== 10 on_the_car
+who OWNER 100 49 car
+where bakery
+hour 21 9 40
+event stands_on_it 345
+purpose that_is_mine
+speak
+row 1
+row 1
+row 1
+
+== 11 on_thursday
+who WOMAN 22 50
+kin 33
+where grocer
+hour 22 10 0
+fact matter 22 what self none 0 none Oh, it's you! My sister's home. She wanted to thank you. || 어머, 그때 그분! 언니 퇴원했어요. 고맙다고 전해 달래요.
+speak
+row 1
+row 1
+row 2
+row 1
+
+== 12 on_the_front
+who CONSTABLE 120 26
+where market
+hour 24 11 20
+event up_a_front
+voice ASKER street up_a_front asker ask.what
+voice TELLER street up_a_front teller tell.what
+voice GUESSER street up_a_front guesser guess.why
+voice MOTHER street danger shepherd order.come_here
+voice CHILD:8 street danger child ask.why
+action [Her hand slips. Nobody speaks.] || [손이 미끄러진다. 다들 숨을 죽인다.]
+wait 2
+voice CONSTABLE come come_down warn
+action [She disappears over the roof.] || [지붕 너머로 사라진다.]
+wait 8
+voice WATCHER street any watcher close.leave

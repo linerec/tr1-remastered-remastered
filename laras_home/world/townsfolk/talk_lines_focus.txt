@@ -1,0 +1,620 @@
+# Replies for the changes of state. The general questions and calls are in talk_lines_a.
+== street into_the_water teller tell.how_known | worried
+ran_in saw | She took a run at it. I saw her. || 저 봤어요. 달려와서 뛰어들었어요.
+dived saw | She dived in. || 머리부터 뛰어들던데요.
+fell_in saw | She fell in just there. || 바로 저기서 떨어졌어요.
+saw | A woman went in, just there. || 어떤 여자분이 저기로 들어갔어요.
+told | A woman went in, they said. || 어떤 여자분이 물에 들어갔대요.
+ | A woman's gone in. || 여자 한 분이 물에 들어갔어요.
+ | There's someone in there. || 저 안에 사람 있어요.
+ | See the water? There's a woman in it. || 저 물에 여자 한 명 보이죠?
+ | Somebody's gone over the side. || 저 아래로 누가 빠졌어요.
+ | A woman, down there in the water. || 물에요, 저 밑에 여자분이요.
+ | It's that woman in the water. || 저기 물에 있는 여자 때문에요.
+told tal- | Someone went in, apparently. || 누가 들어갔대요.
+told wor+ | A woman went in. That's what they told me. || 여자분이 물에 들어갔다고 하더라고요.
+saw docker | In off the quay. Right there. || 부두 저기서 물로 들어갔어요.
+== street into_the_water asker ask.true | plain
+ran_in | Meant to, did she? || 일부러요?
+ | On purpose, then? || 그럼 일부러 그런 거예요?
+ | She went in of her own accord? || 스스로 들어갔단 말이에요?
+ | You mean she meant to go in? || 들어가려고 들어간 거라고요?
+ | Was she trying to get in? || 물에 들어가려던 거예요?
+ | So it wasn't an accident? || 그럼 사고가 아니에요?
+ | What, she wanted a swim? || 뭐예요, 수영하려고요?
+ran_in tal+ | What, took a run at it and everything? || 도움닫기까지 했다고요?
+ran_in wor+ | You reckon she did it deliberately? || 정말 일부러 뛰어든 거 같아요?
+ran_in young | She actually jumped? || 진짜 뛰어들었어요?
+ran_in a>60 | Ran straight in, did she? || 뛰어서 곧장 들어갔다고요?
+ran_in visitor | Is that what people do here? || 여기선 원래들 그래요?
+ran_in tal- | Deliberate, was it? || 일부러요?
+ran_in war+ | She knew what she was doing, did she? || 알고 그런 거겠죠?
+== street into_the_water teller tell.true | plain
+ran_in saw | Looked that way to me. || 제가 보기엔 그랬어요.
+ | I think so, yes. || 네, 그런 것 같아요.
+ | Well, that's how it looked. || 제가 봐선 그래요.
+ | Seemed to, anyway. || 어쨌든 그래 보였어요.
+ | I'd say so. || 그렇지 않을까요?
+ | Far as I could tell. || 제가 보기엔요.
+ | Couldn't swear to it. || 확실하진 않아요.
+saw ran_in | She didn't slow down. || 속도를 안 줄이던데요.
+saw wor+ | I hope so. I thought she did. || 그래야 할 텐데요. 그런 줄 알았어요.
+saw tal+ | You should've seen the run she took. || 얼마나 달려왔는데요.
+saw young | Reckon so, yeah. || 네, 아마도요.
+saw a>60 | Didn't look like a slip to me. || 미끄러진 것 같진 않던데요.
+saw tal- | Looked deliberate. || 일부러 같아요.
+saw docker | Straight over the side, no stopping. || 멈추지도 않고 바로 뛰어들었어요.
+== street into_the_water guesser guess.true | plain
+ | Someone bet her she wouldn't, I reckon. || 못 할 거라고 누가 내기라도 걸었나 보죠.
+ | Bet she's been dared. || 누가 해 보라고 부추겼나 봐요.
+ | Somebody put her up to it, I bet. || 분명 누가 시켰을걸요.
+ | A dare, perhaps? || 누가 시킨 거 아닐까요?
+ | I reckon there's money on it. || 돈 걸고 했나 봐요.
+ | Is it a bet or something? || 뭐 내기라도 하는 거예요?
+tal+ | Ten to one her mates dared her. || 친구들이 부추긴 게 뻔하죠.
+young | Someone's gone and said she wouldn't. || 누가 못 할 거라고 약 올렸나 봐요.
+wor+ | You don't think they dared her, do you? || 설마 누가 하라고 한 건 아니겠죠?
+a>60 | Some silly wager, I daresay. || 쓸데없는 내기나 했겠죠.
+student | Probably a dare. You know what they're like. || 내기겠죠. 원래들 그러잖아요.
+tal- | Bet, I expect. || 내기겠죠.
+war+ | I hope nobody put her up to that. || 누가 등 떠밀어서 한 건 아니면 좋겠네요.
+company | Think her friends dared her? || 친구들이 시킨 거 아냐?
+== street into_the_water helper react.relieved | warm
+ | Oh, there she is. || 아, 저기 있네요.
+ | There she is. She's out. || 저기요. 나왔어요.
+ | She's got out, look. || 저기 나왔어요, 봐요.
+ | Oh, thank goodness. || 아이고, 다행이다.
+ | That's her over there. || 저기 있는 저분이네요.
+ | She's back on dry land. || 이제 뭍으로 올라왔네요.
+wor+ | Oh, thank God. She's out. || 아이고, 놀라라. 나왔네요.
+war+ | There we are. She's all the way out. || 됐어요. 다 올라왔어요.
+tal- | Out now. Good. || 나왔네요. 됐다.
+docker | Back on the quay, look. || 저기 부두로 올라왔어요.
+a>60 | Well, that's a relief. || 이제 좀 안심이 되네요.
+young | Oh! She's over there! || 어! 저쪽에 있어요!
+nurse | She's out. Give her a minute. || 나왔어요. 좀 쉬게 둬요.
+constable | She's clear. Stand back, please. || 나왔습니다. 뒤로 좀 가 주세요.
+== street into_the_water helper react.warm | warm
+ | Hot. Oh, right. || 더워서요? 아, 네.
+ | Oh. Too hot, was it? || 아, 더우셨어요?
+ | Just cooling off, then. || 그냥 더위 식히려고요?
+ | You gave us a fright. || 깜짝 놀랐잖아요.
+ | Right. Long as you're all right. || 네. 괜찮으시면 됐어요.
+ | Oh, well. That's all right then. || 아, 그럼 됐네요.
+wor+ | Hot? I thought you'd gone under. || 더워서요? 가라앉은 줄 알았어요.
+war+ | Hot? I thought you'd slipped. || 더워서요? 전 미끄러진 줄 알았어요.
+young | Bit cooler now, I bet. || 이젠 좀 시원하시겠네요.
+a>60 | Dear me. All that for a swim. || 세상에, 수영 한번 하시겠다고.
+tal- | Oh. Fair enough. || 아, 그러셨어요.
+docker | Mind how you go next time. || 다음엔 조심하세요.
+constable | Right. Mind the edge, please. || 네. 가장자리는 조심해 주세요.
+nurse | All right. Take your time. || 그래요. 천천히 가세요.
+== street up_a_front watcher ask.true | worried
+ | Can you do that? || 저래도 돼요?
+ | Is she allowed up there? || 저기 올라가도 되는 거예요?
+ | Can anybody just climb up there? || 저기 아무나 막 올라가도 돼요?
+ | Is she meant to be up there? || 저기 올라가야 되는 사람이에요?
+ | Should she be doing that? || 저렇게 해도 괜찮아요?
+ | Is that allowed, then? || 저게 되는 거예요?
+wor+ | Isn't somebody going to stop her? || 아무도 안 말려요?
+tal+ | You can't just go up a building, can you? || 건물을 막 타고 올라가도 되는 건 아니죠?
+young | Can you really get up that way? || 진짜 저기로 올라갈 수 있어요?
+a>60 | Who's let her go up there? || 누가 저기 올라가게 놔뒀대요?
+visitor | Is this something they let you do here? || 여긴 저런 것도 하게 해 줘요?
+by_pipe | That pipe'll hold her, will it? || 저 배관이 버텨요?
+rope | You can go up on a rope like that? || 저렇게 줄로 올라가도 돼요?
+roof | Do they let people on the roof? || 옥상에 사람들 올라가도 돼요?
+== street up_a_front teller tell.how_known | excited
+by_pipe saw | She's gone straight up the pipe. || 저 배관 타고 쭉 올라가던데요.
+roof saw | She's up on the roof now. || 이젠 지붕까지 올라갔어요.
+rope saw | She's on a rope. Look. || 저기 줄에 매달려 있어요.
+saw | She's climbing up the front. || 건물 앞쪽으로 올라가고 있어요.
+told | They say she climbed up there. || 저길 타고 올라갔대요.
+ | There's a woman climbing up there. || 저기 여자 한 분이 올라가고 있어요.
+ | Look at the front. See her? || 건물 앞에 저분 보여요?
+ | It's her, up there. || 저 위에 저 여자요.
+ | Someone's climbing the building. || 누가 건물을 타고 올라가요.
+ | Up there. See the woman? || 위에요. 여자분 보이죠?
+ | They're all watching that woman climb. || 다들 저 여자분 올라가는 거 봐요.
+saw by_pipe | She went up the pipe. I watched her. || 제가 봤어요. 배관 타고 갔어요.
+told tal- | Someone's up there, apparently. || 저 위에 누가 있대요.
+told wor+ | They said she's climbing. Where is she? || 올라가고 있다는데 어디 있어요?
+== street up_a_front shepherd warn | worried
+ | Don't you go trying that. || 넌 저런 거 따라 하면 안 돼.
+ | You stay down here, mind. || 넌 여기 얌전히 있어.
+ | Don't get any ideas. || 너 딴생각하지 마.
+ | None of that from you. || 넌 저러면 안 된다.
+ | Don't even think about it. || 꿈도 꾸지 마.
+ | Look with your eyes, all right? || 넌 보기만 해, 응?
+wor+ | Stay by me. I mean it. || 내 옆에 꼭 붙어 있어. 알았지?
+war+ | Here, hold my hand a minute. || 자, 잠깐 손 잡자.
+a>60 | You keep both feet on the ground. || 넌 두 발 땅에 딱 붙이고 있어.
+by_pipe | That's not what drainpipes are for. || 배수관은 저러라고 있는 게 아니야.
+rope | That rope's not for playing on. || 저 줄 갖고 노는 거 아니야.
+roof | Roofs are no place for children. || 애들은 지붕에 가면 안 돼.
+tal- | Don't you dare. || 따라 하기만 해 봐.
+tal+ | I know that look. You're not going up. || 눈빛 보니까 알겠다. 넌 안 돼.
+== street up_a_front child react.shocked | excited
+ | Look how high she is! || 와, 저기까지 올라갔어!
+ | How did she get up there? || 어떻게 저기 올라갔어?
+ | She's still going! || 계속 올라가!
+ | Look! Look at her! || 저기 봐! 저 사람 봐!
+ | She can climb all that way? || 저기까지 올라갈 수 있어?
+ | She's higher than us! || 우리보다 훨씬 높아!
+a<7 | She's ever so little! || 엄청 쪼끄매 보여!
+a>10 | How's she hanging on? || 뭘 잡고 매달린 거야?
+wor+ | What if she falls? || 저러다 떨어지면 어떡해?
+by_pipe | She's on the pipe! || 저기 관에 매달렸어!
+rope | Can you see the rope? || 줄 보여?
+roof | She's on top of the house! || 집 꼭대기야!
+tal+ | I can see her! I can see her feet! || 보여! 저기 발 보여!
+tal- | Up there! Look! || 저 위에! 봐!
+== street up_a_front watcher react.shocked | hushed
+ | I can't watch this. || 못 보겠어요.
+ | Oh! Mind! || 어머, 조심해요!
+ | Oh, no. No. || 아이고, 안 돼.
+ | She's slipping! || 미끄러지잖아!
+ | My stomach went then. || 가슴이 철렁했네.
+ | Oh, hang on! || 아, 꽉 잡아요!
+wor+ | I thought she'd gone then. || 떨어지는 줄 알았어요.
+tal- | Oh, God. || 아, 세상에.
+tal+ | Did you see that? She nearly went. || 봤어요? 떨어질 뻔했어요.
+young | That was close! || 큰일 날 뻔했네!
+a>60 | Oh, my poor nerves. || 아이고, 심장이야.
+by_pipe | Hold that pipe! || 배관 꼭 잡아요!
+rope | Don't let go of the rope! || 줄 놓지 마요!
+war+ | Easy, love. Hang on. || 천천히요. 꽉 잡아요.
+== street up_a_front asker ask.where | plain
+ | Where's she gone now? || 어디로 갔지?
+ | Where's she got to? || 어디로 간 거예요?
+ | Can you still see her? || 아직 보여요?
+ | Which way did she go? || 어느 쪽으로 갔어요?
+ | Have we lost her? || 이젠 안 보이죠?
+ | Is she still up there? || 아직 저 위에 있어요?
+wor+ | Where is she? Is she safe? || 어디 있어요? 괜찮대요?
+roof | Over the roof, was it? || 지붕 너머로 갔어요?
+by_pipe | Can you see where she went? || 어디로 갔는지 보여요?
+a>60 | Where's that young woman got to? || 그 아가씨 어디 갔대요?
+young | Hang on. Where's she gone? || 잠깐, 어디 갔지?
+tal+ | I looked away for a second. Where is she? || 잠깐 한눈팔았는데 어디 갔어요?
+tal- | Gone round there? || 저리 돌아갔어요?
+visitor | Is there a way down round the back? || 뒤로 내려가는 길이 있어요?
+== street up_a_front guesser guess.where | plain
+ | Other side, I expect. || 반대쪽으로 넘어갔겠죠.
+ | Round the back, perhaps. || 뒤쪽으로 갔나 봐요.
+ | Could be just out of sight. || 안 보이는 데 있겠죠.
+ | Over the top, I'd say. || 꼭대기 넘어간 것 같은데요.
+ | Might be on the other side. || 반대편에 있을지도 몰라요.
+ | I reckon she's gone round. || 옆으로 돌아갔나 봐요.
+wor+ | I hope there's a way down over there. || 저쪽에 내려갈 데가 있어야 할 텐데.
+roof | Probably on the far side of the roof. || 아마 지붕 저편에 있을걸요.
+tal- | Behind it, maybe. || 뒤에 있나 봐요.
+tal+ | Might've found a way in up there. || 저 위에서 들어가는 데를 찾았나 보죠.
+young | Over there somewhere, I think. || 아마 저쪽 어디요.
+visitor | Could be stairs up there for all I know. || 뭐, 저 위에 계단이 있을지도 모르죠.
+a>60 | She'll be down the back by now, I expect. || 벌써 뒤로 내려갔겠죠.
+war+ | Perhaps she's stopped for a breather. || 잠깐 쉬고 있지 않을까요?
+== street man_down caller accept | short
+ | I... right. || 저... 네.
+ | Right. I'll ring. || 네. 제가 전화할게요.
+ | Me? Right, yes. || 저요? 아, 네.
+ | I'm going now. || 지금 갈게요.
+ | Ambulance. Right. || 구급차요. 네.
+ | Yes. Leave it to me. || 네, 제가 할게요.
+wor+ | An ambulance. Yes. Yes. || 구급차요. 네, 네.
+tal- | Right. Going. || 네, 가요.
+tal+ | I'll ring. You stay there. || 제가 전화할게요. 거기 계세요.
+young | Yeah, I'm on it. || 네, 바로 갈게요.
+a>60 | I'll see to that. || 그건 제가 맡을게요.
+war+ | Yes. Stay with them. || 네. 옆에 계셔 주세요.
+constable | I'll get one here. || 제가 부르겠습니다.
+worker | Right away. I'm off. || 지금 바로 갑니다.
+== street man_down teller doubt.what | shocked
+ | No, someone's down. I saw. || 아니에요. 사람 쓰러지는 거 봤어요.
+ | No, look. Somebody's hurt. || 아뇨, 저기요. 사람 다쳤어요.
+ | I saw somebody go down. || 누가 쓰러지는 거 봤어요.
+ | Hang on. There's someone on the ground. || 잠깐만요. 저기 사람 쓰러져 있어요.
+ | No. Look over there. || 아뇨. 저기 좀 봐요.
+ | That's not it. Someone fell. || 그게 아니에요. 사람이 쓰러졌어요.
+she_fell | No, she went down. I saw her. || 아뇨, 여자분 쓰러지는 거 봤어요.
+he_fell | A man went down, though. || 근데 남자 한 분이 쓰러졌어요.
+saw wor+ | No. Oh God, somebody's hurt. || 아니에요. 어떡해, 사람 다쳤어요.
+saw tal- | No. Someone's down. || 아뇨. 사람 쓰러졌어요.
+saw tal+ | I was looking straight at them. They went down. || 제가 보고 있었어요. 그냥 쓰러졌어요.
+saw young | No, someone fell over there! || 아니에요, 저기 누가 쓰러졌어요!
+saw a>60 | I'm telling you, I saw a person fall. || 사람 쓰러지는 걸 봤다니까요.
+saw one_shot | Then why did somebody go down? || 그럼 사람은 왜 쓰러졌겠어요?
+== street man_down teller does_not_know | hushed
+ | I didn't see who. || 누군지는 못 봤어요.
+ | I couldn't see a face. || 얼굴이 안 보였어요.
+ | Too far off to tell. || 멀어서 누군지는 몰라요.
+ | I don't know who it is. || 누군지 모르겠어요.
+ | Can't tell from here. || 여기선 잘 모르겠어요.
+ | Didn't get a proper look. || 제대로는 못 봤어요.
+dark | Too dark to see who. || 어두워서 누군진 안 보여요.
+rain | I couldn't see through the rain. || 비가 와서 잘 못 봤어요.
+tal- | No idea who. || 누군진 몰라요.
+wor+ | I don't know. I daren't look again. || 모르겠어요. 무서워서 다시 못 보겠어요.
+young | I only saw them fall. || 쓰러지는 것만 봤어요.
+visitor | I don't know anybody here. || 전 여기 아는 사람이 없어요.
+a>60 | My eyes aren't that good. || 제가 눈이 어두워서요.
+she_fell | A woman. That's all I know. || 여자분이요. 그거밖에 몰라요.
+he_fell | Some bloke. Couldn't say who. || 남자였어요. 누군진 모르겠고요.
+== street man_down watcher ask.how_is | worried
+ | What can I do? || 제가 뭐 할까요?
+ | Do you need a hand here? || 여기 좀 도와드릴까요?
+ | How can I help? || 어떻게 도와드려요?
+ | What do you need? || 뭐가 필요하세요?
+ | Can I do anything? || 제가 할 일 없어요?
+ | Where do you want me? || 저 어디 있을까요?
+war+ | Here, I'm with you. What do you need? || 저 왔어요. 뭐 해 드려요?
+tal- | Need a hand? || 도울까요?
+wor+ | Tell me what to do, please. || 저 뭐 하면 되는지 좀 알려 주세요.
+a>60 | Can I be of any use? || 저라도 좀 거들까요?
+young | Here. What can I do to help? || 저 왔어요. 뭐 도와드려요?
+constable | What do you need me to do? || 제가 뭘 하면 되겠습니까?
+nurse | I'm a nurse. Need a hand? || 간호사예요. 도와드릴까요?
+doctor | Doctor. How are we doing? || 의사입니다. 상태가 어때요?
+== street man_down helper order.help | short
+ | Give us a bit of room, please. || 잠깐만 비켜 주세요.
+ | Back a bit, please. || 좀 물러나 주세요.
+ | Let them through. || 지나가게 비켜 주세요.
+ | Give them some space. || 자리 좀 내주세요.
+ | Stand clear, please. || 비켜 주세요.
+ | Let them get on with it. || 이제 저분들한테 맡겨요.
+constable | Step back, everybody. || 다들 뒤로 물러나세요.
+tal- | Make room. || 길 좀 터요.
+tal+ | Here they are. Let them get in. || 오셨어요. 들어오시게 비켜요.
+war+ | Could you move back a little? || 조금만 뒤로 가 주시겠어요?
+a>60 | Give them room to work, please. || 일하시게 자리 좀 비워 주세요.
+young | Move over a bit, will you? || 옆으로 좀 가 줄래요?
+doctor | Right. Over to you. || 자, 이제 부탁합니다.
+nurse | I'll move out of your way. || 제가 비켜 드릴게요.
+== street shot_fired guesser guess.why | worried
+ | Sounded like a car backfiring. || 차에서 난 소리 같은데요.
+ | Could've been a car. || 차 소리 아니었을까요?
+ | A car, was it? || 차였나?
+ | Maybe an exhaust going off. || 배기통에서 난 소리 같기도 하고요.
+ | I thought it was an engine. || 전 엔진 소린 줄 알았는데요.
+ | Backfire, do you reckon? || 차에서 펑 한 거 아니에요?
+wor+ | Please tell me that was a car. || 차 소리겠죠? 그렇죠?
+tal- | Exhaust, maybe. || 배기통인가 봐요.
+tal+ | You get that with old cars, don't you? || 오래된 차는 저런 소리 나잖아요?
+young | Could just be some old banger. || 그냥 고물차 같은데요.
+a>60 | I'd have said a motor backfiring. || 제가 듣기엔 차에서 난 소린데요.
+driver | Sounded like a backfire to me. || 제가 듣기엔 엔진에서 펑 한 건데요.
+one_shot | One bang. Could be a car. || 한 번 났잖아요. 차일 수도 있죠.
+many_shots | Could be an engine playing up. || 엔진이 말썽인가 봐요.
+== street in_tears any tell.how_is | hushed
+ | Yes. No. I'm all right, thanks. || 네. 아니... 괜찮아요. 고마워요.
+ | I'm fine. Sorry, I just... || 괜찮아요. 죄송해요, 그냥...
+ | Oh. Give me a second. || 아... 잠깐만요.
+ | No, I'm... I'll be all right. || 아뇨, 저... 괜찮아질 거예요.
+ | I'll be fine in a minute. || 좀 있으면 괜찮아져요.
+ | Sorry. I thought I'd stopped. || 죄송해요. 이제 그친 줄 알았는데.
+tal- | I'm... sorry. || 저... 미안해요.
+wor+ | I'm all right. I can't seem to stop. || 괜찮은데 눈물이 안 멈춰서요.
+a>60 | I'm making a fool of myself. || 남들 보는데 이게 무슨 꼴이람.
+young | Yeah. No, hang on. || 네. 아니, 잠깐만요.
+== street in_tears helper offer.help | warm
+ | Want me to fetch someone? || 누구 좀 불러 드릴까요?
+ | Shall I find you somewhere to sit? || 앉을 데 좀 찾아 드릴까요?
+ | Would a drink of water help? || 물 좀 드실래요?
+ | Want a bit of company? || 옆에 있어 드려요?
+ | Anything I can do for you? || 뭐 도와드릴 일 없어요?
+war+ | Want me to sit with you a bit? || 잠깐 같이 앉을까요?
+tal- | Shall I wait? || 기다릴까요?
+a>60 | Can I find someone for you? || 누구 좀 찾아 드릴까요?
+young | Want me to get a friend? || 친구분 불러 드려요?
+== street in_tears any decline | hushed
+ | No, thanks. Just one of those days. || 아뇨, 오늘 좀 그래서요.
+ | No, no. Thanks for stopping. || 아뇨. 신경 써 주셔서 고마워요.
+ | It's kind of you, but no. || 마음은 고마운데 괜찮아요.
+ | No. I'll manage, thanks. || 아뇨. 저 혼자 괜찮아요. 고마워요.
+ | No, thanks. Give me a minute. || 아뇨, 고마워요. 잠깐이면 돼요.
+ | No need. Honestly. || 정말 안 그러셔도 돼요.
+tal- | No, I'm fine. || 아뇨, 괜찮아요.
+young | No. Sorry, I'm a bit of a mess. || 아뇨. 죄송해요, 제가 좀 엉망이죠.
+a>60 | Oh, don't trouble yourself. || 아유, 번거롭게 뭘요.
+war+ | No, thank you. That's very kind. || 아뇨, 됐어요. 참 고마워요.
+== street in_tears helper close | warm
+ | I'll just wait here a bit, then. || 그럼 저 여기 잠깐만 있을게요.
+ | All right. I'll be just here. || 네. 저 여기 있을게요.
+ | Well, give me a shout. || 그럼 필요하면 불러요.
+ | I'll leave you be, then. || 그럼 편히 계세요.
+ | Right. Take your time. || 네. 천천히 추스르세요.
+ | All right. Just checking. || 네. 걱정돼서요.
+war+ | If you change your mind, I'm here. || 마음 바뀌면 말씀하세요. 저 여기 있어요.
+tal- | Right. Take care. || 네. 잘 가세요.
+young | OK. Sorry to bother you. || 네. 귀찮게 해서 죄송해요.
+a>60 | All right, love. No hurry. || 그래요. 서두를 거 없어요.
+== street stands_on_it owner complain | cross
+ | Oi, that's my car! || 저기요, 그거 제 차예요!
+ | That's my car you're standing on! || 지금 제 차 위에 서 계시잖아요!
+ | Hey! I own that! || 이봐요! 그거 제 거예요!
+ | Excuse me! That's mine! || 저기요! 제 차거든요!
+ | Oi! What are you doing on my car? || 이봐요! 제 차 위에서 뭐 하세요?
+ | My car! Mind the paint! || 내 차! 흠집 나잖아요!
+tal- | Here! That's mine! || 거기요! 내 차예요!
+wor+ | You're going to dent my car! || 제 차 찌그러지겠어요!
+a>60 | That's my motor, if you don't mind. || 저기, 그거 제 차인데요.
+young | Oi! That's my motor! || 아니, 내 차잖아!
+== street stands_on_it owner order | cross
+ | Well, get off it, then! || 그럼 얼른 내려오세요!
+ | Get down, will you? || 좀 내려오실래요?
+ | Off you get. Now. || 내려와요. 지금요.
+ | Well, don't just stand there! || 그렇게 서 있지만 말고요!
+ | Sorry's no good up there. Get off. || 거기서 미안하다고만 하면 뭐 해요. 내려와요.
+ | Come on. Off! || 얼른요. 내려와요!
+tal- | Then get down. || 그럼 내려와요.
+a>60 | Would you mind getting down now? || 이제 좀 내려와 주시겠어요?
+wor+ | Careful! Down you come. || 조심해서 내려와요!
+young | Right, well, off my car! || 알았으니까 차에서 내려요!
+== street stands_on_it owner ask.why | plain
+ | What were you doing up there? || 거기서 뭐 하셨어요?
+ | What was all that about? || 대체 무슨 일이었어요?
+ | Why my car? || 왜 하필 제 차예요?
+ | What did you get up there for? || 뭐 하러 거길 올라갔어요?
+ | What were you after? || 뭐 하려고 그랬어요?
+ | Was there some reason for that? || 무슨 사정이라도 있었어요?
+tal- | What for, though? || 근데 왜요?
+young | What was that in aid of? || 그 짓은 왜 한 거예요?
+wor+ | Was something after you? || 뭐가 쫓아오기라도 했어요?
+a>60 | What's got into you, then? || 도대체 왜 그러시는 거예요?
+== street stands_on_it owner forgive | plain
+ | All right. You did say sorry. || 됐어요. 사과하셨으니까.
+ | Oh, all right. Leave it. || 아, 됐어요. 그만해요.
+ | Right. Don't do it again. || 네. 다신 그러지 마요.
+ | Fair enough. Not on my car next time. || 알았어요. 다음엔 제 차는 빼 줘요.
+ | Well, mind where you put your feet. || 그래도 발 디딜 데는 좀 보고요.
+ | All right. I'll let it go. || 됐어요. 그냥 넘어갈게요.
+tal- | Right. Forget it. || 네. 됐어요.
+war+ | Oh, I see. No harm meant, then. || 아, 일부러 그런 건 아니었네요.
+young | Fine. Just ask next time. || 됐어요. 다음엔 물어나 봐요.
+a>60 | Well, that's that. Off you go. || 그럼 됐어요. 가 보세요.
+== street famous_face any refuse | shy
+ | It isn't. Is it? || 아닌데. 맞나?
+ | No it isn't. Is it her? || 아냐. 맞아?
+ | You sure? Look again. || 확실해? 다시 봐.
+ | Don't be daft. Here? || 말도 안 돼. 여기에?
+ | I don't think so. Hang on. || 아닌 것 같은데. 잠깐만.
+ | That can't be her. || 설마 그 사람이겠어.
+tal- | No. Really? || 아냐. 진짜?
+wor+ | What if it isn't her? || 아니면 어떡해?
+young | You're winding me up. || 너 나 놀리지?
+tal+ | Look again. I don't think it's her. || 다시 봐. 아닌 거 같은데.
+== street famous_face any react.glad | warm
+ | There, what did I tell you? || 거봐, 내가 뭐랬어.
+ | See? Told you. || 봤지? 내 말 맞지.
+ | There you go. Easy! || 거봐, 쉽잖아!
+ | You got it, then! || 결국 받았네!
+ | Well? Let's have a look. || 어디 봐, 좀 보자.
+ | Go on, show me! || 빨리 보여 줘!
+young | I want to see it! || 나도 볼래!
+tal- | Knew it was her. || 그 사람 맞네.
+war+ | Aren't you glad you asked? || 물어보길 잘했지?
+tal+ | And you weren't going to ask! || 그러게 안 물어봤으면 어쩔 뻔했어!
+== street any helper ask.how_is | warm
+ | Are you all right there? || 저기요, 좀 괜찮으세요?
+ | Everything all right? || 별일 없으시죠?
+ | Do you need a hand? || 도와드릴까요?
+ | Are you feeling all right? || 몸은 괜찮으세요?
+ | Is something the matter? || 무슨 일 있으세요?
+ | Can I help at all? || 제가 좀 도와드려요?
+war+ | You look a bit lost. All right? || 어쩔 줄 모르시는 것 같은데 괜찮으세요?
+tal- | All right there? || 괜찮아요?
+a>60 | Are you all right, my dear? || 아이고, 어디 불편하세요?
+young | You OK there? || 저기요, 괜찮아요?
+== street into_the_water watcher tell.how_is | hushed
+ | There. She's swimming. || 저기요. 헤엄치고 있어요.
+ | Yes, just there. || 네, 바로 저기요.
+ | Yes. I can see her now. || 네. 이제 보여요.
+ | There she is. Look. || 저기 있네요. 보세요.
+ | She's on the surface. || 물 위로 나와 있어요.
+ | I can see her head. || 머리 보여요.
+saw | There. She's still up. || 저기요. 계속 떠 있어요.
+tal- | Yes, there. || 네, 저기요.
+wor+ | Yes, thank goodness. There. || 다행이다. 네, 저기요.
+war+ | She's all right so far. || 아직은 괜찮아 보여요.
+young | Yeah, just over there! || 네, 바로 저기요!
+a>60 | I can just make her out. || 간신히 보이네요.
+docker | Out there off the quay. || 부두 바로 앞에요.
+tal+ | Look where I'm looking. See her now? || 제가 보는 쪽 봐요. 이제 보이죠?
+== street any watcher react.warm | warm
+ | Oh, I see. || 아, 그랬어요?
+ | Oh, right. I see. || 아, 그런 거였어요?
+ | Well, that explains it. || 이제 알겠네요.
+ | Right you are. || 네, 알겠어요.
+ | Oh, is that it? || 아, 그래서요?
+ | Ah. Fair enough. || 아, 그러셨구나.
+tal- | Right. OK. || 네, 그래요.
+war+ | Oh, thanks for telling me. || 아, 말해 줘서 고마워요.
+young | Oh, got you. || 아, 알았어요.
+a>60 | Ah, now I see. || 아이고, 이제야 알겠네.
+== street performs watcher does_not_know | plain
+ | No idea. Only just stopped myself. || 글쎄요. 저도 방금 왔어요.
+ | Never seen them before. || 전 처음 보는데요.
+ | I was going to ask you. || 제가 물어보려던 참인데요.
+ | Haven't a clue, sorry. || 죄송해요, 통 모르겠어요.
+ | Not a face I recognise. || 전 처음 보는 얼굴인데요.
+ | Wish I knew. || 저도 궁금하네요.
+visitor | I'm only visiting. No idea. || 여기 놀러 와서 잘 몰라요.
+tal- | Don't know them. || 모르는 사람이에요.
+young | Beats me. Any good? || 모르겠어요. 잘해요?
+a>60 | I couldn't tell you, I'm afraid. || 글쎄요, 저도 잘 모르겠네요.
+== street taken_away any does_not_know | plain
+ | Didn't hear what they said. || 무슨 말인진 못 들었어요.
+ | Nobody's said. || 아무도 얘길 안 해 줘요.
+ | Don't know. I missed that bit. || 몰라요. 그건 놓쳤어요.
+ | I couldn't hear. || 안 들렸어요.
+ | I was wondering myself. || 저도 그게 궁금했어요.
+ | They didn't say, did they? || 말 안 해 줬잖아요?
+tal- | Not a clue. || 전혀요.
+a>60 | I'm sure I don't know. || 저야 알 수가 있나요.
+young | How should I know? || 제가 어떻게 알아요?
+wor+ | No. Hope it's nothing serious. || 아뇨. 큰일 아니면 좋겠는데요.
+== street up_a_front watcher ask.what | worried
+ | How's she going to get down? || 저기서 어떻게 내려오려고요?
+ | How does she get back down? || 다시 어떻게 내려와요?
+ | What happens when she gets to the top? || 꼭대기 가면 그다음엔요?
+ | Can she get down again? || 도로 내려올 수는 있어요?
+ | Is there another way down? || 다른 길로 내려올 데가 있어요?
+ | Where's she going from there? || 저기서 어디로 가려고요?
+wor+ | What if she's stuck up there? || 저러다 못 내려오면 어떡해요?
+a>60 | Has she thought about getting down? || 내려올 생각은 했대요?
+young | Can she come back the same way? || 올라간 대로 내려올 수 있어요?
+by_pipe | How on earth will she get back down? || 대체 다시 어떻게 내려오죠?
+rope | Does she come down on that rope? || 저 줄 타고 내려와요?
+roof | How do you get off that roof? || 저 지붕에서 어떻게 내려와요?
+tal- | Which way down? || 어디로 내려오죠?
+visitor | Are there stairs inside? || 안에 계단은 있어요?
+== street up_a_front any does_not_know | worried
+ | I wouldn't like to try. || 전 엄두도 안 나요.
+ | I wouldn't know. || 글쎄요, 모르겠어요.
+ | Your guess is as good as mine. || 저도 짐작만 하죠.
+ | I'd sooner stay down here. || 전 그냥 여기 있을래요.
+ | Haven't the faintest. || 통 감이 안 와요.
+ | I can't see a way. || 길이 안 보이는데요.
+wor+ | Don't ask me. I can't bear to look. || 저한테 묻지 마요. 못 보겠어요.
+tal- | No telling. || 알 수 없죠.
+young | No chance I'd do that. || 전 절대 못 해요.
+a>60 | Not for all the tea in China. || 저라면 천만금을 줘도 못 해요.
+by_pipe | Not down that pipe, I hope. || 설마 저 배관으로 내려오진 않겠죠.
+rope | I know nothing about ropes. || 전 줄 같은 건 잘 몰라서요.
+roof | Can't see the other side from here. || 여기선 지붕 너머가 안 보이네요.
+visitor | Never been in there myself. || 저도 들어가 본 적이 없어요.
+== street burning caller order.ring | short
+ | I'll ring the fire brigade! || 제가 소방서에 전화할게요!
+ | I'll get the brigade! || 제가 소방차 부를게요!
+ | I'm going to ring! || 전화하러 갈게요!
+ | I'll call them out! || 제가 신고할게요!
+ | I'll find a phone! || 전화 좀 찾고 올게요!
+ | Leave the call to me! || 전화는 저한테 맡겨요!
+young | I'm ringing nine nine nine! || 제가 긴급 전화 할게요!
+tal- | I'll ring! Go! || 전화할게요! 가요!
+a>60 | I'll see they send an engine! || 소방차 보내 달라고 할게요!
+wor+ | Fire brigade! I'll ring now! || 소방서요! 바로 전화할게요!
+== street child_alone asker ask.who | worried
+ | Who did you come with? || 너 누구랑 왔어?
+ | You here on your own? || 너 혼자 왔어?
+ | Are you waiting for someone? || 누구 기다리고 있어?
+ | Have you lost somebody? || 누구랑 헤어졌어?
+ | Where's everybody else? || 다른 사람들은 어디 갔어?
+ | Did you come with someone? || 같이 온 사람 있어?
+a<15 | Are you looking for your mum? || 엄마 찾고 있어?
+war+ | Want me to help you look? || 같이 찾아 줄까?
+tal- | Who're you with? || 누구랑 같이 왔어?
+wor+ | Is someone looking for you? || 누가 너 찾고 있는 거 아니야?
+== street child_alone helper close | warm
+ | Let's wait here, shall we? || 여기서 같이 기다릴까?
+
+# Lines of the lead for the four kinds of trouble with a car. They stand beside the general ones of talk_lines_a.
+ | We'll stay right here. || 우리 여기 있자.
+ | Wait here with me a minute. || 나랑 잠깐 여기서 기다려.
+ | Best stay where they can see us. || 잘 보이는 데 있는 게 좋겠다.
+ | Don't go off looking, all right? || 찾으러 가지 말고, 알았지?
+ | I'll wait with you. || 같이 기다려 줄게.
+war+ | Here we are. I'll stay too. || 자, 나도 여기 있을게.
+a>60 | Stop here by me a bit. || 여기 내 옆에 잠깐 있어.
+constable | We'll wait here. I'm a police officer. || 경찰이야. 같이 기다리자.
+tal- | Stay here, eh? || 여기 있자, 응?
+== street crash teller tell.what | shocked
+crash_hit saw | It went straight into them. || 그대로 들이받았어요.
+crash_hit saw | They went right up in the air. || 사람이 붕 떴어요.
+crash_hit told | Somebody got hit, they said. || 사람이 치였대요.
+near_miss saw | Missed them by that much. || 요만큼 차이로 피했어요.
+near_miss saw | I shut my eyes. I couldn't look. || 전 눈 감았어요. 못 보겠더라고요.
+near_miss told | Somebody nearly got run over. || 누가 치일 뻔했대요.
+wild_driving saw | That's twice it's been past. || 저 차 벌써 두 번째예요.
+wild_driving saw | It took the corner on two wheels! || 모퉁이를 거의 넘어질 듯이 돌던데요!
+on_pavement saw | It was up on the pavement! || 차가 인도로 올라왔다니까요!
+on_pavement saw | I was stood right there. || 제가 바로 거기 서 있었어요.
+== street crash teller tell.how_is | worried
+crash_hit saw | They're not getting up. || 못 일어나고 있어요.
+near_miss saw | Shaken. Not hurt, I don't think. || 놀라긴 했는데, 다치진 않은 것 같아요.
+wild_driving saw | Nobody. Not yet. || 아직은 아무도요.
+on_pavement saw | We all jumped. Everybody's here. || 다들 피했어요. 다친 사람은 없어요.
+ | Can't see from here. || 여기선 안 보여요.
+ | Not sure. I didn't see the end of it. || 글쎄요. 끝까지 못 봤어요.
+ | I couldn't tell you yet. || 아직은 모르겠어요.
+ | I don't know. Can you see? || 몰라요. 그쪽에선 보여요?
+ | I can only see the car. || 차밖에 안 보여요.
+ | Hard to tell from back here. || 뒤라서 잘 모르겠어요.
+near_miss saw war+ | Frightened, I should think. || 많이 놀랐겠죠.
+near_miss saw young | Looks all right to me. || 제가 봐선 괜찮아 보여요.
+on_pavement saw wor+ | I think we all got clear. || 다들 피한 것 같아요.
+crash_hit saw tal- | Still down. || 아직 쓰러져 있어요.
+== street crash scold complain.why | cross
+crash_hit | You hit somebody! Get out and help! || 사람을 쳤잖아요! 내려서 도와요!
+crash_hit | Don't you dare drive off! || 그냥 갈 생각 하지 마요!
+near_miss | You nearly had me there! || 나 방금 칠 뻔했잖아요!
+near_miss | Didn't you see me? I'm right here! || 사람 안 보여요? 여기 있잖아요!
+wild_driving | Slow down! || 천천히 좀 가요!
+wild_driving | There's children about! || 애들 다니는 데예요!
+on_pavement | This is the pavement! || 여기 인도예요, 인도!
+on_pavement | The road's over there! || 차도는 저쪽이에요!
+on_pavement a>60 | I'm not safe on the pavement now? || 이젠 인도에서도 마음을 못 놓겠네.
+== street crash asker ask.how_is | worried
+crash_hit | Are they breathing? || 숨은 쉬고 있어요?
+near_miss | You all right? That was close. || 괜찮아요? 큰일 날 뻔했네요.
+on_pavement | Did it get anybody? || 누구 안 부딪혔어요?
+== street crash helper ask.how_is | worried
+crash_hit | Don't move. Where does it hurt? || 움직이지 마세요. 어디가 아파요?
+crash_hit | Can you hear me? Squeeze my hand. || 제 말 들려요? 손 한번 쥐어 봐요.
+near_miss | Come and sit down a minute. || 여기 잠깐 앉으세요.
+near_miss | Look at you, you're shaking. || 어머, 손 떨리는 것 좀 봐.
+ | Are you hurt at all? || 어디 아픈 데 있으세요?
+ | Here, are you all right? || 저기요, 괜찮으신 거예요?
+ | Can you tell me your name? || 성함 좀 말씀해 주실래요?
+ | Can you hear what I'm saying? || 제가 하는 말 들리세요?
+ | Just take a breath. How are you? || 숨 좀 고르세요. 어떠세요?
+ | Can you look at me? || 저 좀 보시겠어요?
+near_miss war+ | Take your time. No need to rush. || 천천히 하세요. 서두를 거 없어요.
+near_miss young | You OK? That was close. || 괜찮아요? 아슬아슬했어요.
+crash_hit nurse | I'm a nurse. Can you hear me? || 간호사예요. 제 목소리 들려요?
+crash_hit doctor | I'm a doctor. Where does it hurt? || 의사예요. 어디가 아프세요?
+== street crash any react.relieved | warm
+near_miss | I'm all right. I'm all right. || 괜찮아요. 저 괜찮아요.
+near_miss | My legs have gone. || 다리에 힘이 풀렸어요.
+near_miss | It never even slowed down. || 속도도 안 줄이더라고요.
+ | I'm OK. Thanks. || 저 괜찮아요. 고마워요.
+ | Just a bit shaken. || 그냥 좀 놀랐어요.
+ | I'm in one piece. || 다친 데는 없어요.
+ | Give me a second. I'm all right. || 잠시만요. 저 괜찮아요.
+ | I'm fine, honestly. || 정말로 괜찮아요.
+ | No, I'm not hurt. || 아뇨, 안 다쳤어요.
+near_miss young | Blimey. I'm all right. || 와, 저 괜찮아요.
+near_miss wor+ | Oh, my legs are shaking. || 아, 다리가 떨리네요.
+near_miss a>60 | Nothing broken, thank goodness. || 다행히 부러진 덴 없네요.
+near_miss tal- | I'm fine. Really. || 괜찮아요. 정말요.
+near_miss war+ | I'm all right. Thanks for asking. || 괜찮아요. 걱정해 줘서 고마워요.
+== street crash child react.shocked | excited
+wild_driving | Mum, look how fast! || 엄마, 저 차 엄청 빨라!
+near_miss | It nearly squashed us! || 우리 깔릴 뻔했어!
+ | Did you see that car? || 저 차 봤어?
+ | What's he doing? || 저 사람 뭐 해?
+ | Look at that! || 저것 좀 봐!
+ | That made me jump! || 깜짝 놀랐어!
+ | Can we go now? || 이제 가면 안 돼?
+ | What was that noise? || 무슨 소리야?
+a<7 | Pick me up! || 안아 줘!
+a>10 | They can't do that! || 저러면 안 되잖아!
+wor+ | Are we all right here? || 여기 있어도 돼?
+tal- | That car! Look! || 저 차! 봐!
+wild_driving a>7 | How fast was that going? || 얼마나 빨리 가는 거야?
+on_pavement | The car's up here! || 차가 여기 올라왔어!
+== street crash shepherd warn | worried
+wild_driving | Stay this side. Hold my hand. || 이쪽으로 와. 손 잡고.
+on_pavement | Back! Get back against the wall! || 뒤로! 벽 쪽으로 붙어!
+near_miss | Did you look? Did you look both ways? || 봤어? 양쪽 다 보고 건넜어?
+ | Come away from there. || 거기서 이리 와.
+ | Stay close to me. || 내 옆에 딱 붙어.
+ | Here. Give me your hand. || 자, 손 줘.
+ | Mind the road. || 차 조심해.
+ | Stand this side of me. || 내 이쪽에 서.
+ | Don't go near the kerb. || 차도 쪽에 가지 마.
+war+ | You're all right. Stay here with me. || 괜찮아. 나랑 여기 있자.
+wor+ | Don't let go of my hand! || 손 놓지 마!
+a>60 | Watch where you're going, love. || 앞 좀 보고 가야지.
+tal- | Back here. Quick. || 이리 와. 빨리.
+on_pavement wor+ | In here! Away from that car! || 이쪽이야! 차 피해!

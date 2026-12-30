@@ -107,6 +107,13 @@ void animate(Track& track,uint8_t* item,const street::Rig& rig,int index,int scr
              int idle,int mode,bool stride,bool feet,int spine,float landing=0) {
     auto& actor=track.actor;
     const bool player=index==home_draw::player;
+    if (player) {
+        static float seen[3];
+        float all[3];
+        city::rooms_carried(all);
+        actor.carry({all[0]-seen[0],all[1]-seen[1],all[2]-seen[2]});
+        std::copy(all,all+3,seen);
+    }
     const int anim=at<int16_t>(item,tr1::ITEM_ANIM);
     if (anim<0 || anim>=spar::firstStyle+5 || idle<0 || idle>=1216) { actor.reset(); return; }
     if (idle!=track.idle) {
@@ -178,8 +185,22 @@ void animate(Track& track,uint8_t* item,const street::Rig& rig,int index,int scr
         among.reset();
     }else if(player){
         if(feet && wholeRig.n==15)among.lay(frame,wholeRig,pose,anim,phase);
+        brawl::Reach r; // BRAWL
+        if(brawl::reach(r) && r.slap>=0) {
+            street::Frame slap{};
+            if(sample(spar::first+spar::SlapRight,float(r.slap),15,slap))
+                crowdpose::upper(frame,slap,r.weight);
+        }else if(r.weight>0)city_hands(frame,wholeRig,pose,r);
+        if(r.weight>0 && (r.slap>=0 || r.kind==brawl::Push || r.kind==brawl::Kind) && wholeRig.n==15) {
+            const int j=r.kind==brawl::Kind?12:9;
+            const auto w=motionkit::joint(frame,wholeRig,j);
+            const auto t=w+street::unit(w-motionkit::joint(frame,wholeRig,j-1))*39.f;
+            const float sn=std::sin(pose.yaw),cs=std::cos(pose.yaw);
+            brawl::palm_at(pose.x-city::kX*1024.f+cs*t.x+sn*t.z,2560-pose.y-t.y,pose.z-city::kZ*1024.f+cs*t.z-sn*t.x);
+        }
     }else if(!player && !bodies[index].routine.active && bodies[index].mind.mood==spar::Calm && !bodies[index].attention.remaining)
         social::glance(frame,rig,bodies[index].personal.look);
+    if(player)city_flinch(frame); // BRAWL
     track.raw=raw;
     track.visible=frame;
     const bool guard=player && (press.kind>=0 || fight.swing.active() || anim>=spar::first);     // (her hands stay where they guard and hit)

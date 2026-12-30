@@ -22,7 +22,12 @@ $zipBase = 'TRR'
 $catalog = "$root\laras_home\home_assets.json"
 if ($Video -and !$LarasHome) { throw '-Video needs -LarasHome' }
 if ([bool]$City -ne [bool]$LarasHome) { throw '-LarasHome and -City belong together' }
-if ($LarasHome) { Assert-HomeRecipe $LarasHome $catalog }
+if ($LarasHome) {
+    if (!$Gate) { throw '-LarasHome needs -Gate TRR_FILMS for the six entrance files' }
+    & python -B -I "$root\tools\release_list.py" --pack $LarasHome --data $City --gate $Gate
+    if ($LASTEXITCODE -ne 0) { throw 'Home inventory refused. See tools/release_list.py and docs/DEVELOPMENT.md.' }
+    Assert-HomeRecipe $LarasHome $catalog
+}
 if ($Films) { Assert-Films $Films "$root\laras_home\film_release.json" $catalog }
 if ($Build) { & "$root\build.ps1" -Test }
 

@@ -15,8 +15,11 @@ struct State {
     float u[21][4] = {};
     float fog[3] = {.5f, .5f, .5f};      // its colour now (linear), whether there is any or not
     float haze[4] = {1.f, 1.f, 1.f, 0.f};
+    float veil[4] = {};                  // in fog every haze has the fog's colour: that, and how far it has come to it
 };
 State st;
+// A program's own haze as it is at this hour and in this weather (home_night.inl's rk_horizon).
+void tint(float* c) { for (int i = 0; i < 3; ++i) c[i] = c[i] * st.haze[i] * (1.f - st.veil[3]) + st.veil[i] * st.veil[3]; }
 sky::Baker& baker() {   // (never destroyed: its thread may still be baking when the game exits)
     static sky::Baker* b = new sky::Baker;
     return *b;
@@ -24,25 +27,7 @@ sky::Baker& baker() {   // (never destroyed: its thread may still be baking when
 
 // What stood in the sky that day of 1997 and no other (almanac.h, year.h).
 int today() { return year::today(); }
-// The moon where it stood, as bright as it was lit; and the earth's shadow, when it went through it.
-void moon(double jd, sky::Moon& m, float* phase, float* shade) {
-    const auto at = [](const almanac::Sight& s) { return sky::from(static_cast<float>(s.az), static_cast<float>(s.el)); };
-    const auto p = almanac::moon(jd);
-    const sky::V3 real = at(almanac::look(p, jd)), sun = at(almanac::look(almanac::sun(jd), jd));
-    m.real = true;
-    m.dir = at(almanac::moon_sight(jd));
-    phase[0] = sun.x; phase[1] = sun.y; phase[2] = sun.z;
-    const auto e = almanac::eclipse(jd);
-    const float r = static_cast<float>(std::asin(.2725 / p.dist));
-    const sky::V3 off = (sun * -1.f - real) * (1.f / r);
-    const bool near_ = e.off < 9.;
-    shade[0] = near_ ? off.x : 99.f; shade[1] = near_ ? off.y : 0.f; shade[2] = near_ ? off.z : 0.f;
-    shade[3] = near_ ? static_cast<float>(e.shadow) : 1.f;
-    const float lit = static_cast<float>(almanac::moon_lit(jd)), dark = near_ ? (std::min)(1.f, (std::max)(0.f, static_cast<float>(e.shadow + 1. - e.off) * .5f)) : 0.f;
-    m.light = std::pow(lit, 1.7f) * (1.f - .97f * dark) * sky::smooth(-.02f, .10f, sky::elevation(m.dir));
-    // Without it there is the light of the stars and the town's own.
-    if (m.light < .05f) { m.light = .05f; m.dir = sky::elevation(m.dir) > .02f ? m.dir : sky::V3{0.f, -1.f, 0.f}; }
-}
+using sky::moon;
 // fog_tick: what the sky should be now. home: Lara's Home outdoors is shown; the rest from the town's day and weather.
 void tick(bool home, float hour, float rain, float snow, float lamps, float seconds) {
     static int want = 1;
@@ -53,7 +38,7 @@ void tick(bool home, float hour, float rain, float snow, float lamps, float seco
         want = cfg_int(L"weather", L"sky", 1);
     }
     st.on = home && want != 0;
-    st.haze[3] = 0.f;
+    st.haze[3] = st.veil[3] = 0.f;
     if (!st.on) return;
     st.look.hour = hour;
     st.look.rain = rain;
@@ -79,17 +64,28 @@ void tick(bool home, float hour, float rain, float snow, float lamps, float seco
     if (!st.have_now || !st.have_then) return;   // (the first fraction of a second: the photograph as it was)
     sky::uniforms(st.now, st.then, st.look, st.u, st.haze);
     sky::events(day, clock, st.u[4][3], st.u + 15);
+    // In the town houses and trees stand before the photograph's far land: its colour in their haze ended in a line at its top.
+    const float out = float(*reinterpret_cast<const int32_t*>(g_base + tr1::RVA_CAMERA_POS_X + 8)) / 1024.f - float(city::kZ);
+    st.u[9][3] = city::downs::ready() ? 2.f : (std::min)(1.f, (std::max)(0.f, out / 24.f));
+    // Over the streets a low cloud is lit from below: in these years with the colour of sodium.
+    if (const float lit = ov * lamps * sky::smooth(-.02f, -.15f, sky::elevation(st.now.sun)) * sky::smooth(0.f, 24.f, out); lit > 0.f) {
+        const float sodium[3] = {.034f, .021f, .012f};
+        for (int i = 0; i < 3; ++i) st.u[10][i] += sodium[i] * lit;
+    }
     // Fog: every program's haze takes its colour, and the sky is what one sees through seventy metres of it.
     {
         const float thick = weather::fog(), k = sky::smooth(.0f, .22f, thick), glow = thick * lamps * sky::smooth(-.02f, -.15f, sky::elevation(st.now.sun));
         const sky::V3 c = sky::fog_light(st.now, rain, m);
-        const float* const game = game_fog();
-        const float own[3] = {c.x + .060f * glow, c.y + .031f * glow, c.z + .011f * glow};
+        // Over the path in the grass there is no street lamp: what lights the fog there is the night itself. // JOY strip
+        const float open = strip::mist > 0.f && !strip::evening() ? 1.f - sky::smooth(0.f, 24.f, out) : 0.f;
+        const auto lit = [&](float sodium, float grey) { return (sodium + (grey - sodium) * open) * glow; };
+        const float own[3] = {c.x + lit(.060f, .070f), c.y + lit(.031f, .089f), c.z + lit(.011f, .113f)};
         for (int i = 0; i < 3; ++i) {
-            st.u[20][i] = st.fog[i] = own[i];
-            if (game && game[i] > 1e-5f) st.haze[i] += (own[i] / game[i] - st.haze[i]) * k;
+            st.u[20][i] = st.fog[i] = st.veil[i] = own[i];
         }
-        st.u[20][3] = thick > .004f ? 3.f * 70.f / year::sees(thick) : 0.f;
+        st.veil[3] = k;   // (not as a multiple of the game's: that is dark, and what had another one shone)
+        const float mine = city_pass::old_fog();           // what is a body of air lays itself over the sky
+        st.u[20][3] = mine > .004f ? 3.f * 70.f / year::sees(mine) : 0.f;
         const float left = std::exp(-st.u[20][3] * 1.6f);
         st.u[1][3] *= left;                                // no disc in it, and no glitter
         st.u[3][3] *= left; st.u[4][3] *= left; st.u[15][3] *= left;
@@ -103,6 +99,7 @@ void tick(bool home, float hour, float rain, float snow, float lamps, float seco
     // The sea goes by the wind of that hour, or by the rain somebody asked for.
     st.u[7][3] = (std::max)(weather::mode() == weather::kAuto ? 0.f : st.u[7][3], (std::min)(1.f, (std::max)(0.f, (weather::wind() - .10f) * 1.35f)));
     st.haze[3] = frame_id() - st.drawn <= 3 ? 1.f : 0.f;
+    if (st.haze[3] < .5f) st.veil[3] = 0.f;
 }
 
 // The picture's finish: the textures (made once, the air uploaded when it changed) and the uniforms of its program.

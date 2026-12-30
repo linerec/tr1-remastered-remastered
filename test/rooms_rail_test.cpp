@@ -96,7 +96,7 @@ static double until_ = -1;                              // seconds_ when the voi
 static float horn[3], echo_ = 0;
 static int length = 7000, hushed = 0, over_each_other = 0;
 uint64_t key(const char* who, const char* words) { asked.push_back(std::string(who) + "/" + words); return asked.size(); }
-int announce(uint64_t k, const float* at, float echo) {
+int announce(uint64_t k, const float* at, float echo, bool) {
     OK(k >= 1 && k <= asked.size(), "no such line");
     known.insert(asked[size_t(k) - 1]);
     memcpy(horn, at, sizeof horn); echo_ = echo;

@@ -561,7 +561,7 @@ void row_info(const RowRef& ref, RockRowInfo* r) {
         case R_REQUESTS:
             r->name = L"Requests a run, at most";
             r->desc = L"The companion stops asking the AI after this many in one run and goes on with the built-in "
-                      L"lines. 0: no limit.";
+                      L"lines. A whole talk in the city counts as one, and as none with a signed-in plan. 0: no limit.";
             r->kind = 2;
             r->frac = g_set.requests / 400.0f;
             if (g_set.requests) swprintf_s(r->value, L"%d", g_set.requests);

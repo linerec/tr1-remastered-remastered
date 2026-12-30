@@ -1,4 +1,8 @@
 #include "city_market.h"
+#include "own_things_counter.h" // JOY account
+#include "city_outcry.h"
+#include "city_prom.h"
+#include "city_loose.h"
 
 #include <algorithm>
 #include <atomic>
@@ -9,6 +13,7 @@
 #include "city_citizens.h"
 #include "city_data.h"
 #include "city_life.h"
+#include "city_front.h"
 #include "year.h"
 
 namespace trmod { namespace market {
@@ -17,9 +22,12 @@ constexpr float kFar = 90 * 1024.f, kGoods = 70 * 1024.f, kFolk = 60 * 1024.f, k
 struct Stall {
     uint32_t row = 0;
     city::Moving at = {};                                  // the frame, as the file has it
-    unsigned pitch = 0;
+    unsigned pitch = 0, canvas = 0;
     int lamp = -1;                                         // its bulbs among the lamps of the file, and whether they burn
     bool burns = false;
+    bool away = false;                                     // the frame is put away: nothing of it is drawn
+    bool priced = true;                                    // its price cards, which are props of the file
+    std::vector<uint32_t> cards;
     int upset = -1;                                        // the day somebody ran into it, and how much is left on it since
     float left = 1, angry = 0;
     uint32_t seen = 0;                                     // the frame it was moved in
@@ -33,8 +41,13 @@ struct State {
     const void* file = nullptr;
     size_t size = 0;
     std::vector<Stall> stalls;
-    int top = -1, half = -1, sheet = -1, packed = -1, goods[Trades][2][2] = {};       // [late][winter]
+    int half = -1, rolled = -1, sheet = -1, packed = -1, goods[Trades][2][2] = {};       // [late][winter]
     int loose[Trades][3] = {};
+    int canvas[6] = {};
+    bool hall_there = false;
+    float hall_p[3] = {}, hall_yaw = 0;
+    bool ride_there = false;
+    float ride_p[3] = {}, ride_scale = 1.f;
     std::vector<Bit> bits;
     size_t next = 0;
     std::vector<city::Person> folk;
@@ -44,8 +57,12 @@ struct State {
 } st;
 std::mutex gate;
 std::vector<Post> posts;                                   // for the control thread: who sells at this moment
+#include "city_prom_market.inl"
 std::vector<Stand> manned;                                 // and where they stand
+std::vector<Board> stood;                                  // and the frames that stand
+std::vector<Box> solids;                                   // solid stall & open counter footprints for walkers
 std::atomic<bool> others[128];                             // pitch * 2 + which: somebody else draws that one
+std::atomic<bool> down[128];                               // by pitch: its frame is put away (city_nods.cpp)
 constexpr size_t kBits = 240;
 
 void turned(const float* q, const float* v, float* o) {
@@ -56,12 +73,23 @@ void turned(const float* q, const float* v, float* o) {
 void open_file(const city::File& f) {
     st.file = &f; st.size = f.raw.size();
     st.stalls.clear(); st.bits.clear();
-    const int frame = city::prop("stall");
+    const int frame = city::prop("stall"), hall = city::prop("market.0.0"), ride = city::prop("gallopers"), price = city::prop("print2_price_card");
+    st.hall_there = false; st.ride_there = false;
     size_t n = 0, nl = 0;
     const auto* t = f.get<city::Thing>("THNG", n);
     const auto* l = f.get<city::Lamp>("LAMP", nl);
-    for (size_t i = 0; t && frame >= 0 && i < n; ++i) {
-        if (t[i].mesh != f.first_prop + uint32_t(frame)) continue;
+    for (size_t i = 0; t && i < n; ++i) {
+        if (ride >= 0 && t[i].mesh == f.first_prop + uint32_t(ride)) {
+            st.ride_there = true;
+            memcpy(st.ride_p, t[i].p, sizeof st.ride_p);
+            st.ride_scale = t[i].scale / 4096.f;
+        }
+        if (hall >= 0 && t[i].mesh == f.first_prop + uint32_t(hall)) {
+            st.hall_there = true;
+            memcpy(st.hall_p, t[i].p, sizeof st.hall_p);
+            st.hall_yaw = t[i].yaw * (6.28318531f / 65536.f);
+        }
+        if (frame < 0 || t[i].mesh != f.first_prop + uint32_t(frame)) continue;
         Stall s;
         s.row = uint32_t(i);
         city::thing(s.row, s.at);
@@ -70,14 +98,22 @@ void open_file(const city::File& f) {
         s.at.q[1] = std::sin(-a / 2); s.at.q[3] = std::cos(a / 2);
         for (size_t k = 0; l && k < nl; ++k)
             if (l[k].power == 0 && std::hypot(l[k].x - s.at.p[0], l[k].z - s.at.p[2]) < 200.f) s.lamp = int(k);
+        for (size_t k = 0; price >= 0 && k < n; ++k)
+            if (t[k].mesh == f.first_prop + uint32_t(price) && std::hypot(t[k].p[0] - s.at.p[0], t[k].p[2] - s.at.p[2]) < 1.25f * kM) s.cards.push_back(uint32_t(k));
         st.stalls.push_back(s);
     }
     // Pitches are counted along the rows, whatever order the file has them in.
     std::vector<size_t> by(st.stalls.size());
     for (size_t i = 0; i < by.size(); ++i) by[i] = i;
-    const auto place = [](const Stall& s) { return s.at.p[0] * .83f + s.at.p[2] * 2.9f; };
+    const auto place = [](const Stall& s) { return along_rows(s.at.p[0], s.at.p[2]); };
     std::sort(by.begin(), by.end(), [&](size_t a, size_t b) { return place(st.stalls[a]) < place(st.stalls[b]); });
-    for (size_t i = 0; i < by.size(); ++i) st.stalls[by[i]].pitch = unsigned(i);
+    unsigned cuts[Trades] = {};
+    for (size_t i = 0; i < by.size(); ++i) {
+        auto& stall = st.stalls[by[i]];
+        stall.pitch = unsigned(i);
+        const unsigned trade = kPlan[i % sizeof kPlan];
+        stall.canvas = (trade * 5u + cuts[trade]++) % 6u;
+    }
     static const char* const kName[Trades] = {"fruit", "veg", "fish", "bread", "cheese", "flowers", "cloth", "crockery", "books", "records", "tools"};
     static const char* const kLoose[Trades][3] = {{"apple", "orange", "tray"}, {"potato", "cabbage", "tomato"}, {"fish", "fish", "tray"}, {"loaf", "loaf", "tray"}, {"cheese", "cheese", "plate"},
         {"bunch", "bunch", "bunch"}, {"cloth", "cloth", "book"}, {"plate", "plate", "plate"}, {"book", "book", "book"}, {"record", "record", "tray"}, {"spanner", "spanner", "spanner"}};
@@ -90,7 +126,12 @@ void open_file(const city::File& f) {
         }
         for (int i = 0; i < 3; ++i) st.loose[k][i] = city::prop((std::string("loose_") + kLoose[k][i]).c_str());
     }
-    st.top = city::prop("stall_top"); st.half = city::prop("stall_half"); st.sheet = city::prop("market_sheeted"); st.packed = city::prop("market_packed");
+    st.canvas[0] = city::prop("stall_top");
+    for (int j = 1; j < 6; ++j) {
+        const int roof = city::prop(("goods3_top" + std::to_string(j)).c_str());
+        st.canvas[j] = roof < 0 ? st.canvas[0] : roof;
+    }
+    st.half = city::prop("stall_half"); st.rolled = city::prop("stall_rolled"); st.sheet = city::prop("market_sheeted"); st.packed = city::prop("market_packed");
 }
 
 // share of what is still on the boards goes with the blow: up, and on the way the stall was pushed.
@@ -112,6 +153,7 @@ void strew(Stall& s, const city::Moving& at, Trade trade, float share, const flo
         const bool round = trade == Fruit || trade == Veg;
         b.flat = !round || r % 3 == 2;
         b.r = b.flat ? 14.f : 16.f + 4.f * roll(r + 11);
+        if (loose::spill && round && !(trade == Fruit && r % 3 == 2) && loose::spill(b.mesh,b.p,b.v,b.r)) continue;
         if (st.bits.size() < kBits) st.bits.push_back(b); else st.bits[st.next++ % kBits] = b;
     }
     s.left *= 1 - share;
@@ -124,6 +166,7 @@ void fall(Bit& b, float dt, double ox, double oz) {
     for (int k = 0; k < 3; ++k) b.p[k] += b.v[k] * dt;
     const float floor = city::height(float(b.p[0] + ox), float(b.p[2] + oz)) + b.r;
     if (b.p[1] < floor) {
+        if(b.mesh==st.loose[Fruit][2] && b.v[1]<-2*kM) outcry::clatter(b.p[0],b.p[2]);
         b.p[1] = floor;
         const float fast = std::hypot(b.v[0], b.v[2]);
         b.v[1] = b.v[1] < -1.2f * kM ? -b.v[1] * (b.flat ? .12f : .34f) : 0.f;
@@ -145,6 +188,8 @@ void fall(Bit& b, float dt, double ox, double oz) {
 }
 }
 
+#include "own_things_market.inl" // JOY counter
+
 void moved(uint32_t row, const city::Moving& at) {
     for (Stall& s : st.stalls) if (s.row == row) { s.now = at; s.seen = st.frame; return; }
 }
@@ -165,14 +210,80 @@ void draw(const city::View& v, std::vector<city::Moving>& list) {
     const bool holiday = year::holiday(v.day);
     static std::vector<Post> selling;
     static std::vector<Stand> manning;
-    selling.clear(); manning.clear();
+    static std::vector<Board> standing_;
+    static std::vector<Box> solid_;
+    selling.clear(); manning.clear(); standing_.clear(); solid_.clear();
+    ClosedLeaves leaves;
+    parade(*f,v,eye,o,list,selling,leaves);
+    chandler(*f,eye,list,solid_); // JOY counter
+    if (st.ride_there) {
+        // Keep pier walkers clear of the raised wooden carousel platform (octagon approx by two crossed OBBs).
+        const float r = 6.95f * st.ride_scale * kM;
+        solid_.push_back({st.ride_p[0], st.ride_p[2], 0.f, 1.f, r, r, false});
+        solid_.push_back({st.ride_p[0], st.ride_p[2], .70710678f, .70710678f, r, r, false});
+    }
+    // The keepers here are already walkers. The goods stand on the same side of
+    // each booth as its queue, with the middle left free for conversation.
+    {
+        size_t counters=0, meshes=0;
+        const auto* bar=f->get<front::Counter>("LFST",counters);
+        const auto* mesh=f->get<uint32_t>("LFMS",meshes);
+        const bool sun_front = holiday || almanac::date(v.day).weekday==6;
+        for (unsigned i=0; i<counters && i<13 && i<meshes; ++i) {
+            const auto& a=bar[i];
+            const auto h=front::hours(int(i),v.day,sun_front,v.rain);
+            if (v.hour<h.first || v.hour>=h.last) continue;
+            const float sn=std::sin(a.yaw), cs=std::cos(a.yaw);
+            // Solid footprint of open counter (centred at +0.55m ahead of keeper, facing customer).
+            solid_.push_back({a.x + .55f * kM * sn, a.z + .55f * kM * cs, sn, cs, .90f * kM, .42f * kM, false});
+            const float d=std::hypot(a.x-eye[0],a.z-eye[2]);
+            if (d>57*kM || eye[0]<=270*1024.f || eye[2]>=170*1024.f) continue;
+            city::Moving m={};
+            m.p[0]=a.x; m.p[1]=a.y; m.p[2]=a.z;
+            m.mesh=mesh[i]; m.tint=0xffffffff; m.scale=1;
+            // front_goods.py builds front at +z; city_shaders.h laid() negates z, so add pi to face (sn, cs).
+            const float qa=(a.yaw+3.14159265f)*.5f;
+            m.q[1]=std::sin(qa); m.q[3]=std::cos(qa);
+            list.push_back(m);
+            if (d<12*1024.f)
+                selling.push_back({float(a.x+o[0]),float(o[1]-a.y),float(a.z+o[2]),sn,cs,64+i,Nobody});
+            if (v.lamps>.15f && meshes>27 && d<31*kM) for (int side : {-1,1}) {
+                m.p[0]=a.x+kM*(.7f*sn+side*.67f*cs); m.p[2]=a.z+kM*(.7f*cs-side*.67f*sn);
+                m.p[1]=a.y+1.06f*kM; m.mesh=mesh[27]; m.flags=1;
+                list.push_back(m);
+            }
+        }
+    }
+    static int draw_day = -1;
+    static float draw_hour = -99.f;
+    const bool draw_jump = v.day != draw_day || std::fabs(v.hour - draw_hour) > .25f;
+    draw_day = v.day; draw_hour = v.hour;
+    if (draw_jump) for (const Stall& s : st.stalls)
+        if (s.pitch < 128) down[s.pitch].store(!standing(s.pitch, v.day, v.hour, holiday), std::memory_order_relaxed);
     for (Stall& s : st.stalls) {
         const bool shoved = s.seen == st.frame;
         const city::Moving& at = shoved ? s.now : s.at;
         const float far_ = std::hypot(at.p[0] - eye[0], at.p[2] - eye[2]);
-        const Pitch p = pitch(s.pitch, v.day, v.hour, v.rain, holiday);
+        const bool away = s.pitch < 128 && down[s.pitch].load(std::memory_order_relaxed);
+        if (away != s.away) { s.away = away; city::hide(s.row, away); }
+        const Pitch p = away ? Pitch() : pitch(s.pitch, v.day, v.hour, v.rain, holiday);
+        if (!away) {
+            ++st.out.up;
+            if (p.sight < Canvas && v.hour > 9 && v.hour < 15) ++st.out.bare;
+            float n[3];
+            const float face[3] = {0, 0, -1};
+            turned(s.at.q, face, n);
+            Board b;
+            b.pitch = int(s.pitch); b.yaw = std::atan2(n[0], n[2]); b.now = p;
+            std::copy(s.at.p, s.at.p + 3, b.p);                // where the keepers and the folk are counted
+            standing_.push_back(b);
+            solid_.push_back({at.p[0], at.p[2], n[0], n[2], 1.52f * kM, .88f * kM, p.sight >= Sheeted});
+        }
         if (s.upset != v.day) { s.upset = -1; s.left = 1; s.angry = 0; }
         s.angry = (std::max)(0.f, s.angry - dt);
+        // The price cards are stuck into the goods: without goods there are none.
+        const bool priced = p.sight >= Open && s.left > .3f && !shoved;
+        if (priced != s.priced) { s.priced = priced; for (uint32_t k : s.cards) city::hide(k, !priced); }
         if (p.sight >= Open) ++st.out.open;
         const bool burns = p.sight != Folded && v.lamps > .2f;
         if (burns != s.burns && s.lamp >= 0) { s.burns = burns; city::lamp_power(unsigned(s.lamp), burns ? 1.5f : 0.f); }
@@ -190,13 +301,15 @@ void draw(const city::View& v, std::vector<city::Moving>& list) {
         const auto put = [&](int mesh, const city::Moving& where, bool canvas = false) {
             if (mesh < 0) return;
             city::Moving m = where;
-            m.mesh = uint32_t(mesh); m.flags = canvas && burns ? 1u : 0u; m.scale = 1.f;
+            m.mesh = uint32_t(mesh); m.flags = (canvas && burns ? 1u : 0u) | (canvas ? 0x8000u : 0u); m.scale = 1.f;
             if (!canvas) m.tint = 0xFFFFFFFFu;
             list.push_back(m);
             ++st.out.drawn;
         };
         if (p.trade >= 0) {
-            if (p.sight != Folded) put(st.top, at, true); else if (p.halfway) put(st.half, at, true);
+            if (p.sight != Folded) put(st.canvas[s.canvas], at, true);
+            else if (p.halfway) put(st.half, at, true);
+            else if (st.rolled >= 0) put(st.rolled, at, false);
             // Strawberries have their months, and so have firs.
             const bool cold = p.trade == Fruit ? v.day < 135 || v.day > 270 : v.day >= 330 && v.day < 359;
             if (far_ < kGoods) {
@@ -274,10 +387,80 @@ void draw(const city::View& v, std::vector<city::Moving>& list) {
         list.push_back(m);
         ++st.out.strewn;
     }
+    // Victorian Market Hall interior trading (Mon-Sat 08:30-17:30): stallholders and shoppers along nave & aisles.
+    if (st.hall_there && !holiday && almanac::date(v.day).weekday <= 5 && v.hour >= 8.5f && v.hour < 17.5f &&
+        std::hypot(st.hall_p[0] - eye[0], st.hall_p[2] - eye[2]) < 85 * kM && city::people_ready()) {
+        const float ch = std::cos(st.hall_yaw), sh = std::sin(st.hall_yaw);
+        const float floor_y = st.hall_p[1] + .08f * kM;
+        const auto put_hall = [&](float lx, float lz, float lyaw, const char* kind, uint32_t seed, uint8_t act, float walked = 0.f) {
+            if (folk.size() >= city::kPeople) return;
+            city::Person e = {};
+            const float wx = st.hall_p[0] + (ch * lx + sh * lz) * kM;
+            const float wz = st.hall_p[2] + (sh * lx - ch * lz) * kM;
+            e.now.p[0] = wx;
+            e.now.p[1] = (std::max)(floor_y, city::height(float(wx + o[0]), float(wz + o[2])));
+            e.now.p[2] = wz;
+            // Local (sin(lyaw), cos(lyaw)) maps to city (ch*sin + sh*cos, sh*sin - ch*cos).
+            const float dx = ch * std::sin(lyaw) + sh * std::cos(lyaw), dz = sh * std::sin(lyaw) - ch * std::cos(lyaw);
+            e.now.yaw = std::atan2(dx, dz);
+            e.now.act = e.before = act;
+            e.now.since = float(std::fmod(v.seconds + double(seed % 53), 120.0));
+            e.now.walked = walked;
+            e.now.flags = 0;
+            e.now.bears = 120;
+            e.was = e.now;
+            e.look = uint16_t(city::people_look(kind, seed));
+            e.wears = city::people_wears(e.look, seed);
+            folk.push_back(e);
+        };
+        static constexpr float hxs[4] = {-11.6f, -3.3f, 3.3f, 11.6f};
+        static const char* const hkinds[6] = {"woman", "man", "oldwoman", "oldman", "youngwoman", "youngman"};
+        static const uint8_t kacts[5] = {city::ActServe, city::ActCounter, city::ActTalkRelaxed, city::ActStand, city::ActReach};
+        static const uint8_t sacts[5] = {city::ActStand, city::ActTalkRelaxed, city::ActListen, city::ActLookRound, city::ActWait};
+        int idx = 0;
+        for (int xi = 0; xi < 4; ++xi) {
+            for (int zi = 0; zi < 9; ++zi) {
+                const float sx = hxs[xi], sz = -24.f + 6.f * float(zi);
+                if (std::fabs(sz) < 1.f && std::fabs(sx) < 5.f) continue;
+                const uint32_t hseed = mix(uint32_t(idx) * 2654435761u + uint32_t(v.day) * 97u + 4111u);
+                const float side = (idx % 2 == 0) ? 1.f : -1.f;
+                const int beat = int((v.seconds + double(idx * 5)) / 12.0);
+                // Keeper cleanly behind stall table (table spans z +/- 1.25m, x +/- 1.75m).
+                if (idx % 2 == 0 || (hseed & 3u) < 2u) {
+                    const float kx = sx + .45f * (roll(hseed + 1) - .5f);
+                    const float kz = sz - side * 1.55f;
+                    put_hall(kx, kz, side > 0 ? 0.f : 3.14159265f, hkinds[hseed % 6], 54000u + uint32_t(idx) * 19u, kacts[(hseed + unsigned(beat)) % 5]);
+                }
+                // Shopper cleanly in front of stall in cross-aisle (clear of +/-1.25m table).
+                if ((hseed >> 3) % 3 != 0) {
+                    const float cx = sx + .7f * (roll(hseed + 2) - .5f);
+                    const float cz = sz + side * 1.95f;
+                    put_hall(cx, cz, side > 0 ? 3.14159265f : 0.f, hkinds[(hseed + 2) % 6], 55000u + uint32_t(idx) * 23u, sacts[(hseed + unsigned(beat) + 1) % 5]);
+                }
+                ++idx;
+            }
+        }
+        // Strolling & chatting shoppers along the central nave (x in [-1.1, +1.1]) and side aisles (x = +/-7.8).
+        for (int i = 0; i < 14; ++i) {
+            const uint32_t s = mix(uint32_t(i) * 7919u + 8811u);
+            const float lane = i < 8 ? (i % 2 ? .72f : -.72f) : (i % 2 ? 7.85f : -7.85f);
+            const float period = 34.f + float(i % 5) * 4.f;
+            const float phase = float(std::fmod(v.seconds * (.85f + .08f * float(i % 4)) + double(i * 7), double(period * 2.f)));
+            const bool back = phase >= period;
+            const float frac = (back ? 2.f * period - phase : phase) / period;
+            const float lz = -22.f + 44.f * frac;
+            if (i < 8 && std::fabs(lz) < 1.35f) continue; // clear of central clock plinth
+            put_hall(lane, lz, back ? 3.14159265f : 0.f, hkinds[s % 6], 56000u + uint32_t(i) * 31u,
+                     (i % 3 == 0) ? uint8_t(city::ActShop) : uint8_t(city::ActWalk), phase * 1.05f);
+        }
+    }
     ++st.frame;
     const std::lock_guard<std::mutex> hold(gate);
     posts.swap(selling);
+    shut = leaves;
     manned.swap(manning);
+    stood.swap(standing_);
+    solids.swap(solid_);
 }
 void join(std::vector<city::Person>& folk) { folk.insert(folk.end(), st.folk.begin(), st.folk.end()); }
 Stats stats() { return st.out; }
@@ -287,6 +470,19 @@ int stands(Stand* out, int room, float x, float z, float reach) {
     for (const Stand& s : manned) if (n < room && std::hypot(s.p[0] - x, s.p[2] - z) < reach) out[n++] = s;
     return n;
 }
+int boards(Board* out, int room) {
+    const std::lock_guard<std::mutex> hold(gate);
+    int n = 0;
+    for (const Board& b : stood) if (n < room) out[n++] = b;
+    return n;
+}
+int boxes(Box* out, int room) {
+    const std::lock_guard<std::mutex> hold(gate);
+    int n = 0;
+    for (const Box& b : solids) if (n < room) out[n++] = b;
+    return n;
+}
+void frame_up(unsigned pitch, bool up) { if (pitch < 128) down[pitch].store(!up, std::memory_order_relaxed); }
 void kept(int pitch, int which, bool on) {
     if (pitch >= 0 && pitch < 64 && which >= 0 && which < 2) others[size_t(pitch) * 2 + size_t(which)].store(on, std::memory_order_relaxed);
 }
@@ -306,6 +502,26 @@ const Good kGood[Trades] = {
     {50, 0, L"Buy a paperback, 50p", L"\ubb38\uace0\ubcf8 \ud55c \uad8c \uc0ac\uae30, 50\ud39c\uc2a4", L"The last page is missing. The keeper knows how it ends and will not say.", L"\ub9c8\uc9c0\ub9c9 \uc7a5\uc774 \uc5c6\ub2e4. \uc8fc\uc778\uc740 \uacb0\ub9d0\uc744 \uc544\ub294\ub370 \ub9d0\ud574 \uc8fc\uc9c0 \uc54a\ub294\ub2e4."},
     {50, 0, L"Buy a single, 50p", L"\uc2f1\uae00 \uc74c\ubc18 \ud55c \uc7a5 \uc0ac\uae30, 50\ud39c\uc2a4", L"The other side is the better one, says the keeper. It always is.", L"\uc8fc\uc778 \ub9d0\ub85c\ub294 \ub4b7\uba74\uc774 \ub0ab\ub2e4\uace0 \ud55c\ub2e4. \ub298 \uadf8\ub807\ub2e4."},
     {100, 0, L"Buy a spanner, \u00a31", L"\uc2a4\ud328\ub108 \ud558\ub098 \uc0ac\uae30, 1\ud30c\uc6b4\ub4dc", L"It fits nothing she owns. But it was a pound.", L"\ub9de\ub294 \ub370\ub294 \uc5c6\ub2e4. \uadf8\ub798\ub3c4 1\ud30c\uc6b4\ub4dc\uc600\ub2e4."}};
+#include "city_market_front.inl"
+}
+// The boards are only out during trading hours. Use the very same posts as
+// the offer below, in level coordinates, so a closed stall blocks no path.
+bool counter_push(float& x, float y, float& z, float radius) {
+    const std::lock_guard<std::mutex> hold(gate);
+    bool hit=hit_leaf(x,y,z,radius);
+    for (const Post& p : posts) {
+        if (p.y-y>.935f*kM || y-p.y>1.6f*kM) continue;
+        const float dx=x-p.x, dz=z-p.z;
+        const bool bar = p.pitch >= 64;
+        const float f=dx*p.fx+dz*p.fz-(bar ? .55f*kM : 0.f), s=dx*p.fz-dz*p.fx;
+        const float along=(bar ? .28f : .84f)*kM+radius-std::fabs(f), across=(bar ? .78f : 1.48f)*kM+radius-std::fabs(s);
+        if (along<=0 || across<=0) continue;
+        const float a=along<across ? std::copysign(along,f) : 0.f;
+        const float b=along<across ? 0.f : std::copysign(across,s);
+        x+=a*p.fx+b*p.fz; z+=a*p.fz-b*p.fx;
+        hit=true;
+    }
+    return hit;
 }
 bool offer(float x, float y, float z, float yaw, Sale& out) {
     const std::lock_guard<std::mutex> hold(gate);
@@ -314,15 +530,18 @@ bool offer(float x, float y, float z, float yaw, Sale& out) {
         if (std::fabs(y - p.y) > 200 || ahead < 380 || ahead > 900 || std::fabs(side) > 640) continue;
         if (std::sin(yaw) * p.fx + std::cos(yaw) * p.fz > -.6f) continue;                   // she looks at it
         if (std::fabs(side) < 210) continue;                                                // before the keeper himself
-        out = {int(p.pitch), p.trade, kGood[p.trade].pence, p.x + p.fx * 260 + p.fz * side, p.z + p.fz * 260 - p.fx * side};
+        if (p.pitch>=64 && std::fabs(side)>424) continue;
+        const int pitch = p.pitch == 77 ? (side > 0 ? 67 : 64) : int(p.pitch);
+        out = {pitch, p.trade, goods(pitch,p.trade).pence, p.x + p.fx * 260 + p.fz * side, p.z + p.fz * 260 - p.fx * side};
         return true;
     }
     return false;
 }
-const wchar_t* words(const Sale& s, bool ko) { return ko ? kGood[s.trade].ko : kGood[s.trade].en; }
+const wchar_t* words(const Sale& s, bool ko) { const Good& g=goods(s.pitch,s.trade); return ko ? g.ko : g.en; }
 std::wstring bought(const Sale& s, bool ko, int& health) {
-    health = kGood[s.trade].health;
-    return ko ? kGood[s.trade].like_ko : kGood[s.trade].like;
+    const Good& g=goods(s.pitch,s.trade);
+    health = g.health;
+    return ko ? g.like_ko : g.like;
 }
 const wchar_t* short_of(bool ko) { return ko ? L"\uc794\ub3c8\uc774 \ubaa8\uc790\ub780\ub2e4. \uc8fc\uc778\uc774 \ud558\ub298\uc744 \ubcf8\ub2e4." : L"Not enough change. The keeper studies the sky."; }
 } }

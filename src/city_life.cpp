@@ -1,5 +1,20 @@
 // See city_life.h.
+#include "life_clock.h"
+#include "city_gunplay.h" // GUNS
 #include "city_life.h"
+#include "parlour_record.h" // VENICE parlour
+#include "wonders.h" // JOY wonder
+#include "nights.h" // JOY night
+#include "dagger_roofs.h" // DAGGER roofs
+#include "snowball.h" // JOY winter
+#include "litter.h" // JOY leaves
+#include "snow_marks.h"
+#include "lures.h" // JOY lure
+#include "city_folk_joy.h" // JOY folk
+#include "ropeway.h" // JOY rope
+#include "toys.h" // JOY toys
+#include "city_hum.h"
+#include "city_will.h"
 
 #include <algorithm>
 #include <array>
@@ -9,19 +24,28 @@
 #include <mutex>
 
 #include "city_bus.h"
+#include "wheels_bridge.inl" // JOY wheels
+#include "city_beach.h"
 #include "city_cars.h"
 #include "city_crowd_play.h"
 #include "city_data.h"
 #include "city_game.h"
+#include "city_climb.h"
+#include "pause.h"
+#include "gaps.h" // JOY lines
 #include "almanac.h"
 #include "city_hurt.h"
 #include "city_mind_play.h"
+#include "city_body.h" // BODY
+#include "city_feel.h" // FEEL
 #include "city_people.h"
 #include "city_physics.h"
 #include "city_rooms.h"
 #include "city_small.h"
+#include "city_world.h"
 #include "city_sound.h"
 #include "city_traffic.h"
+#include "cyclists.h"
 #include "city_trifle.h"
 #include "city_walkers.h"
 #include "common.h"
@@ -30,8 +54,11 @@
 #include "town_day.h"
 #include "weather.h"
 #include "year.h"
+#include "city_twilight.h"
 #include "city_fame.h"
 #include "city_market.h"
+#include "city_front.h"
+#include "city_ground_places.h"
 #include "year_show.h"
 #include "stop_board_show.h"
 #include "city_seats.h"
@@ -65,6 +92,7 @@ std::vector<Called> called(const traffic::Net& net) {
 struct Town {
     bool tried = false, on = false;
     traffic::Net net;
+    ground::Directory directory;
     std::vector<Called> called;             // by stop
     traffic::Traffic cars;
     walkers::Walkers folk;
@@ -79,6 +107,9 @@ struct Town {
     Life stats;
 } t;
 
+#include "wheels_floor.inl" // JOY wheels
+#include "wheels_road.inl" // JOY wheels
+#include "wheels_life.inl" // JOY wheels
 struct Block { uint32_t id; float x, z, half, left; bool person; };
 std::vector<Block> blocks;
 // Cars that stand where nobody parks, hers and the ones that were knocked about, and whatever else is big enough to matter.
@@ -119,13 +150,14 @@ void look_for_wrecks(float x, float z) {
 void clear_away(float x, float z);
 
 // What the renderer gets: filled by the control thread, copied out under the lock.
-struct CarShown { traffic::Pose was, now; int model; float mid; uint32_t tint, seed, flags; int slot; uint8_t doors; float open; };
+struct CarShown { traffic::Pose was, now; int model; float mid; uint32_t tint, seed, flags; int slot; uint8_t doors; float open; uint16_t belt[2] = {}; bool rack = false; }; // JOY lure
 struct Put { int mesh; float x, y, z, yaw; uint32_t tint, seed; uint8_t n = 0, no[4] = {}; };           // a pole (and the numbers on its flag), a shelter, a triangle
-struct Shown { std::vector<CarShown> cars; std::vector<Person> folk; std::vector<Put> puts; float ex = 0, ez = 0; } made, shown;
+struct Shown { std::vector<cyclists::Picture> cycles; std::vector<CarShown> cars; std::vector<Person> folk; std::vector<Put> puts; float ex = 0, ez = 0; } made, shown;
+std::vector<Moving> front_made, front_shown;
 std::mutex gate;
 struct Doors { uint8_t want = 0, bits = 0; float open = 0; };
 std::array<Doors, 256> doors;                   // by slot of the traffic
-struct GestureSample { float motion[4]={}, injury[4]={}; };
+struct GestureSample { float motion[4]={}, injury[4]={}, seatX=0, seatZ=0; };
 std::vector<GestureSample> gestures;
 std::vector<float> gone;                        // by slot: metres walked, for the feet
 std::vector<uint32_t> whose;                    // by slot: which citizen that was
@@ -155,14 +187,17 @@ const Model& pick(int kind, uint32_t seed) {
 Act act_of(const walkers::Walker& w) {
     switch (w.doing) {
     case walkers::Walk: case walkers::Board: return w.extra & walkers::Bag ? ActShop : ActWalk;
-    case walkers::Hurry: return ActHurry;
+    case walkers::Hurry: return w.extra & walkers::Bag ? ActShop : ActHurry;
     case walkers::Run: return w.mood == walkers::Scared ? ActFlee : ActRun;
     case walkers::WaitKerb: case walkers::Queue: return ActWait;
     case walkers::Sit: return w.with >= 0 ? ActSitTalk : w.look % 5 == 0 ? ActSitRead : ActSit;
-    case walkers::Lie: return ActFall;
+    case walkers::Lie: return ActSitFloor;
     case walkers::Lean: return ActLean;
     case walkers::Talk: return w.look & 1 ? ActTalk : ActListen;
-    case walkers::Browse: return ActBrowse;
+    case walkers::Browse: {
+        static constexpr Act b[8] = {ActStand, ActWait, ActLookRound, ActThink, ActReach, ActTalkRelaxed, ActTouchFace, ActBrowse};
+        return b[w.id & 7u];
+    }
     case walkers::Call: return ActPhone;
     case walkers::Gape: return ActLookUp;
     case walkers::Cower: return ActCower;
@@ -171,6 +206,18 @@ Act act_of(const walkers::Walker& w) {
 }
 unsigned look_of(const walkers::Walker& w) {
     const char* kind = "";
+    if (w.work_clothes == 2 && t.book.ready()) {
+        const bool driver = w.id % 3 == 0;
+        const bool woman = t.book.woman(w.id);
+        return people_look(driver ? (woman ? "woman" : "man") : (woman ? "porter.f" : "docker"), w.look);
+    }
+    if (w.work_clothes == 1 && t.book.ready())
+        return people_look(t.book.woman(w.id) ? "officewoman" : "officeman", w.look);
+    if (w.purpose==walkers::ToWork && unsigned(w.place)<t.net.places.n) {
+        const auto& p=t.net.places[w.place];
+        if (front::role(p)==front::Patrol) return people_look("police",w.look);
+        if (front::role(p)==front::Ticket && !front::number(p)) return people_look("warden",w.look);
+    }
     if (t.book.ready())
         return people_look(t.book.look(w.id, w.purpose == walkers::ToWork || w.purpose == walkers::ToSchool), w.look);
     const uint32_t r = w.look >> 3;
@@ -219,12 +266,41 @@ bool begin_life() {
     t.places.clear();
     for (uint32_t i = 0; i < t.net.places.n; ++i) t.places.push_back({t.net.places[i].x, t.net.places[i].z, t.net.places[i].kind});
     if (!t.book.load((std::wstring(module_dir()) + L"\\trr_city\\citizens.dat").c_str())) log("city: no citizens.dat, the people make up their days");
-    else if (t.book.places() != int(t.net.places.n) || t.book.mark() != citizens::place_mark(t.places.data(), int(t.places.size()))) {
+    // A step that adds places keeps the old ones and puts the new ones at the end: the book still knows everybody's day for the places
+    // it was made for, and nobody's day leads to a new one until it is made again. Without the book the town has a third of its people.
+    else if (t.book.places() > int(t.net.places.n) || t.book.mark() != citizens::place_mark(t.places.data(), t.book.places())) {
         log("city: citizens.dat is of another city (%d places, here %u): run.py citizens build", t.book.places(), unsigned(t.net.places.n));
         t.book.unload();
-    }
+    } else if (t.book.places() != int(t.net.places.n) && t.book.places() != int(t.net.booked()))
+        log("city: citizens.dat knows %d of the %u places, the rest are in nobody's day: run.py citizens build", t.book.places(), unsigned(t.net.places.n));
 #ifdef CITY_ROOMS
     rooms_lives(t.book.ready(), [](uint32_t c) { return t.book.name(c, false); });     // then whoever works in a room looks as he does at his work
+#endif
+    // The daily book still addresses the same places. Move their live
+    // destinations with the rebuilt promenade before routing any visitors.
+    struct ParadeMove { uint32_t row; traffic::Place place; };
+    static_assert(sizeof(ParadeMove)==32, "PRMV");
+    size_t count = 0;
+    if (const auto* moves = f->get<ParadeMove>("PRMV",count)) {
+        static std::vector<traffic::Place> live;
+        live.assign(t.net.places.begin(),t.net.places.end());
+        for (size_t i=0; i<count; ++i) {
+            const auto& p = moves[i].place;
+            if (p.way >= t.net.ways.n || p.kind >= traffic::PlaceKinds || p.zone >= traffic::Zones) continue;
+            const unsigned row = moves[i].row;
+            if (row == 0xffffffffu && p.kind == traffic::Bench && live.size() < 65000) live.push_back(p);
+            else if (row < t.net.places.n && live[row].kind == p.kind) live[row] = p;
+        }
+        t.net.places = {live.data(),uint32_t(live.size())};
+        t.places.clear();
+        for (const auto& p : live) t.places.push_back({p.x,p.z,p.kind});
+        log("city: promenade, %u live places", t.net.places.n);
+    }
+    t.seen.reserve(256); // JOY wheels
+    t.directory.start(t.book,t.net,*f);
+    if (!walkbridge::bind(t.net,*f)) log("city: the heights of the footbridges are of another city"); // JOY wheels
+#ifdef WITH_RIDES
+    find_work(); // JOY wheels
 #endif
     t.on = t.cars.start(t.net, a) && t.folk.start(t.net, b, t.book.ready() ? &t.book : nullptr);
     if (t.on) fame::open(t.book.ready() ? &t.book : nullptr);
@@ -278,12 +354,22 @@ int life_lamps(int slot) {
     const auto& v = t.cars[slot];
     if (v.kind == traffic::Coach) return 0x300;             // PRIVATE HIRE
     if (v.kind != traffic::BusK || !t.net.times.n) return 0;
-    return v.route == 9 ? 0x100 : v.route ? 0 : 0x200;      // 9 CROFT MANOR; NOT IN SERVICE (city_shaders.h)
+    if (v.route == 9) return 0x100;                         // 9 CROFT MANOR; NOT IN SERVICE (city_shaders.h)
+    if (!v.route) return 0x200;
+    // the number and the end it runs to: buses.py's routes, leg 0 to the last of its points (city_shaders.h WORD)
+    const int leg = t.cars.bus(slot).leg & 1;
+    switch (v.route) {
+    case 4: return (5 + leg) << 8;
+    case 11: return (7 + leg) << 8;
+    case 27: return (9 + leg) << 8;
+    case 36: return (11 + leg) << 8;
+    default: return 0x200;
+    }
 }
 namespace {
 int show_cars(int ticks, float rain) {
     made.cars.clear();
-    const bool dark = year::light(ticks).lamps > .3f || rain > .3f || weather::fog() > .3f;
+    const bool dark = twilight::dipped(ticks) || rain > .25f || weather::fog() > .25f;
     int parked = 0;
     for (int i = 0; i < t.cars.size(); ++i) {
         const auto& v = t.cars[i];
@@ -292,19 +378,26 @@ int show_cars(int ticks, float rain) {
         const Model& m = pick(v.kind, v.seed);
         if (m.whole < 0) continue;
         Doors& leaf = doors[size_t(i) % doors.size()];                 // swung open and shut in half a second
-        if (std::hypot(v.now.x - v.was.x, v.now.z - v.was.z) > 6.f) leaf.want = 0;
+        if (v.kind == traffic::BusK && v.doing == traffic::Serving && t.cars.bus(i).stands) leaf.want = 1u << 1;
+        else if (std::hypot(v.now.x - v.was.x, v.now.z - v.was.z) > 6.f) leaf.want = 0;
         if (leaf.want & ~leaf.bits) leaf.bits |= leaf.want;
         leaf.open += (std::max)(-.07f, (std::min)(.07f, (leaf.want ? 1.f : 0.f) - leaf.open));
         if (!leaf.want && leaf.open <= 0) leaf = {};
         uint32_t f = uint32_t(life_lamps(i));
-        if ((v.lamps & traffic::HeadLamp) || (dark && v.doing == traffic::Driving)) f |= 1;
+        const bool active = v.doing != traffic::Parked;
+        if (active) f |= 128u;                                         // moving/active vehicle: no lying snow (city_shaders.h)
+        const bool transit = v.kind == traffic::BusK || v.kind == traffic::Coach;
+        if (active) snowmarks::rolls(uint32_t(v.id)*2u,v.now.x,v.now.y,v.now.z,transit ? 425.f : 313.f,transit ? 58.f : 39.f);
+        if (active && litter::active) litter::wheel(v.now.x,v.now.y,v.now.z,v.now.x-v.was.x,v.now.z-v.was.z,transit ? 425.f : 313.f); // JOY leaves
+        if ((v.lamps & traffic::HeadLamp) || (dark && (v.doing == traffic::Driving || ((transit || v.kind == traffic::Cab) && v.doing == traffic::Serving)))) f |= 1;
         if (v.lamps & traffic::BrakeLamp) f |= 2;
-        if (v.blink && (v.lamps & traffic::LeftLamp)) f |= 4;
-        if (v.blink && (v.lamps & traffic::RightLamp)) f |= 8;
+        if (v.lamps & traffic::LeftLamp) f |= 4;
+        if (v.lamps & traffic::RightLamp) f |= 8;
         if (v.lamps & traffic::ReverseLamp) f |= 16;
         if (v.lamps & traffic::BlueLamp) f |= 32;
-        if (v.lamps & traffic::CabinLamp) f |= 64;
-        made.cars.push_back({v.was, v.now, m.whole, m.mid, (v.tint & 0xFFFFFFu) | (0xF0u | (6u + v.seed % 9u)) << 24, v.seed, f, i, leaf.bits, leaf.open});
+        if ((v.lamps & traffic::CabinLamp) || (dark && transit && (v.doing == traffic::Driving || v.doing == traffic::Serving))) f |= 64;
+        made.cars.push_back({v.was, v.now, m.whole, m.mid, v.tint >> 24 ? v.tint : ((v.tint & 0xFFFFFFu) | (0xF0u | (6u + v.seed % 9u)) << 24), v.seed, f, i, leaf.bits, leaf.open});
+        if (v.kind == traffic::BusK && v.route == 9 && t.cars.bus(i).leg == 1) made.cars.back().rack = true; // JOY lure
         if (v.kind == traffic::Tractor && t.trailer.number >= 0) {          // the axle runs after the hook
             const CarSize& s = t.trailer;
             const float hx = v.now.x - std::sin(v.now.yaw) * kHitch, hz = v.now.z - std::cos(v.now.yaw) * kHitch, mid = (s.axle_front + s.axle_rear) * .5f, l = kEye - mid;
@@ -336,39 +429,7 @@ void beside(const traffic::Vehicle& v, float* p, float& yaw) {
     p[1] = t.net.road(p[0], p[2]);
     yaw = v.now.yaw + kPi;
 }
-// Somebody at the wheel of whatever drives or waits near the eye. The crowd has no pose for a car's low seat: they sit as at a table, hands before them,
-// lowered as far as their heads stay under the roof; what goes through the floor is in the shadow under the car. From the same seed as the one who
-// stands before it when it breaks down.
-void show_drivers(float ex, float ez) {
-    for (int i = 0; i < t.cars.size() && made.folk.size() + 1 < kPeople; ++i) {
-        const auto& v = t.cars[i];
-        const bool high = v.kind == traffic::BusK || v.kind == traffic::Coach || v.kind == traffic::Lorry || v.kind == traffic::FireEngine;
-        if (v.doing == traffic::Nothing || v.doing == traffic::Parked || t.cars.troubled(i) || t.cars.there(i, v.id) || std::hypot(v.now.x - ex, v.now.z - ez) > (high ? 62 : 44) * 1024.f) continue;
-        const Model& m = pick(v.kind, v.seed);
-        char kind[24];
-        car_kind(m.whole, kind, sizeof kind);
-        const CarSeat* const s = m.whole < 0 ? nullptr : car_seat(kind);
-        if (!s) continue;
-        const char* const who = v.kind == traffic::Police ? "police" : v.kind == traffic::Ambulance ? "ambulance" : high ? "officeman" : v.seed & 1 ? "man" : "woman";
-        const unsigned look = people_look(who, v.seed);
-        const float tall = people_height(look) * 434.f, up = (std::min)(s->up - 195.f, s->tall - 26.f - 195.f - .50f * tall);       // the soles: the seat is .45 m over them, the crown half his height over that
-        Person p = {};
-        const auto put = [&](PersonState& o, const traffic::Pose& at) {
-            const float sn = std::sin(at.yaw), cs = std::cos(at.yaw), sp = std::sin(at.pitch), cp = std::cos(at.pitch), ahead = s->ahead - m.mid;
-            o.p[0] = at.x + cs * s->right + sn * (cp * ahead - sp * up);
-            o.p[1] = at.y + sp * ahead + cp * up;
-            o.p[2] = at.z - sn * s->right + cs * (cp * ahead - sp * up);
-            o.yaw = at.yaw;
-            o.act = uint8_t(ActKeys);
-            o.since = 9.f + float(v.seed % 90);
-        };
-        put(p.was, v.was);
-        put(p.now, v.now);
-        p.before = p.now.act;
-        p.look = uint16_t(look);
-        made.folk.push_back(p);
-    }
-}
+#include "driver_traffic.inl"
 // Poles and shelter of the bus, the triangle behind a car that will not go on, and its driver, who looks at the engine.
 void show_puts(float ex, float ez, int ticks) {
     made.puts.clear();
@@ -391,11 +452,23 @@ void show_puts(float ex, float ez, int ticks) {
             made.puts.back().n = t.called[i].n;
             std::copy(t.called[i].no, t.called[i].no + 4, made.puts.back().no);
         }
-        // The terminus at the manor has a roof.
-        if (shelter >= 0 && t.net.ends.n && q.lane + 0u < t.net.lanes.n && t.net.lanes[q.lane].flags & traffic::Yard) {
+        // The terminus at the manor has a roof, and busy wide-pavement town stops get shelters where clear of walls and kerbs.
+        const bool yard_stop = t.net.ends.n && q.lane + 0u < t.net.lanes.n && (t.net.lanes[q.lane].flags & traffic::Yard);
+        if (shelter >= 0 && (yard_stop || (q.z >= 0 && (t.called[i].n >= 2 || (i % 3 == 0))))) {
             const float lx = -std::cos(at.yaw), lz = std::sin(at.yaw), hx = std::sin(at.yaw), hz = std::cos(at.yaw);
-            const float x = q.x + lx * 700.f - hx * 1900.f, z = q.z + lz * 700.f - hz * 1900.f;
-            made.puts.push_back({shelter, x, t.net.height(x, z), z, at.yaw + kPi / 2, 0xFF2A5A1Eu, 5u});
+            const float back = yard_stop ? 700.f : 1180.f, up = yard_stop ? -1900.f : -2150.f;
+            const float x = q.x + lx * back + hx * up, z = q.z + lz * back + hz * up;
+            bool clear = yard_stop;
+            if (!clear) {
+                clear = true;
+                for (float a : {-1050.f, 0.f, 1050.f})
+                    for (float b : {-620.f, 0.f, 520.f}) {
+                        const int surf = t.net.lies(x + hx * a + lx * b, z + hz * a + lz * b);
+                        if (surf < 0 || (surf & 24) != 0 || (surf & 7) == 1) clear = false;
+                    }
+            }
+            if (clear)
+                made.puts.push_back({shelter, x, t.net.height(x, z), z, at.yaw + kPi / 2, 0xFF2A5A1Eu, 5u + i * 31u});
         }
     }
     static std::vector<traffic::Sign> signs;
@@ -415,7 +488,7 @@ void show_puts(float ex, float ez, int ticks) {
     }
 }
 void show_road(const traffic::Scene& s, const Watch&, int ticks, float rain) {
-    made.folk.clear();
+    made.cycles.clear(); made.folk.clear();
     made.ex = s.ex; made.ez = s.ez;
     show_cars(ticks, rain);
     show_puts(s.ex, s.ez, ticks);
@@ -423,12 +496,13 @@ void show_road(const traffic::Scene& s, const Watch&, int ticks, float rain) {
     show_drivers(s.ex, s.ez);
     if (also) also(made.folk);
     const std::lock_guard<std::mutex> hold(gate);
+    front_shown.clear();
     std::swap(made, shown);
 }
 }
 namespace { mindplay::Her her_now; }
 namespace {
-walkers::Scene::Still strangers[32];
+walkers::Scene::Still strangers[kGuestsAbout];
 int strangers_n = 0;
 thought::On on_[thought::kOn];
 int on_n = 0;
@@ -456,22 +530,54 @@ int now_at(uint32_t citizen, walkers::Line& line);
 #include "city_sellers.inl"
 }
 void life_guests(const float (*at)[2], int n) {
-    strangers_n = (std::min)(n, 32);
+    strangers_n = (std::min)(n, kGuestsAbout);
     for (int i = 0; i < strangers_n; ++i) strangers[i] = {at[i][0] - kX0, at[i][1] - kZ0};
 }
-namespace { struct Posed { uint32_t who; float x, z; }; std::vector<Posed> put_there; }      // for a test: whom life_put() has set down, and what he looks at
+namespace {
+struct Posed { uint32_t who; float x, z; };
+std::vector<Posed> put_there;      // for a test: whom life_put() has set down, and what he looks at
+std::vector<walkers::Scene::Parked> parked_cache;
+std::vector<traffic::Foot> road_feet;
+std::vector<walkers::Scene::Ride> walk_rides;
+bool parked_ready = false;
+unsigned parked_step = 0;
+float parked_cx = 0, parked_cz = 0;
+void refresh_parked_cache(float cx, float cy, float cz, unsigned step) {
+    if (parked_ready && step >= parked_step && step - parked_step < 45 &&
+        std::hypot(cx - parked_cx, cz - parked_cz) < 6.f * 434.f) return;
+    parked_ready = true;
+    parked_step = step;
+    parked_cx = cx; parked_cz = cz;
+    parked_cache.clear();
+    static CarPose poses[256];
+    const int n = cars_round(cx, cy, cz, 120.f * 434.f, poses, 256);
+    for (int i = 0; i < n; ++i) {
+        const auto& cp = poses[i];
+        char kind[24] = {};
+        car_kind(cp.number, kind, sizeof kind);
+        CarSize sz;
+        if (!car_size(kind, sz)) continue;
+        const float qx = cp.q[0], qy = cp.q[1], qz = cp.q[2], qw = cp.q[3];
+        const float ax = -2.f * (qx * qz + qw * qy);
+        const float az = -(1.f - 2.f * (qx * qx + qy * qy));
+        const float yaw = std::atan2(ax, az);
+        parked_cache.push_back({cp.p[0], cp.p[1], cp.p[2], yaw, sz.front * cp.scale, sz.rear * cp.scale, sz.half * cp.scale});
+    }
+}
+}
 void life_step(const Watch& w) {
     if (!ready() || !cityphys::ready() || !start()) return;
     const bool town = w.z >= kZ0 - 110 * 1024.f;                // ten seconds off at 95 km/h; else out on the A37: drivers only, and the people beside it are others' business
     if (!town && !life_road(w.x, w.z)) {
         if (t.stats.cars || t.stats.people) {
             const std::lock_guard<std::mutex> hold(gate);
-            shown.cars.clear(); shown.folk.clear(); shown.puts.clear();
+            shown.cycles.clear(); shown.cars.clear(); shown.folk.clear(); shown.puts.clear(); front_shown.clear();
             t.stats = {};
         }
         return;
     }
     const auto from = std::chrono::steady_clock::now();
+    LIFE_START();
     const int ticks = daylight::clock_ticks().load(std::memory_order_relaxed), date = year::today();
     const float hour = year::hour();
     const auto wet = weather::effective(ticks);
@@ -485,6 +591,9 @@ void life_step(const Watch& w) {
     her.id = 1;
     if (w.bus >= 0) { her.x = her.z = -9e6f; her.vx = her.vz = 0; }           // she is a passenger
     t.seen.push_back(her);
+    wonders::step({her.x,kY0-w.y,her.z},w.yaw,her.person,hour,date,wet.wet,t.seen,&t.cars); // JOY wonder
+    nights::step({her.x,kY0-w.y,her.z},w.yaw,her.person,hour,date,t.seen); // JOY night
+    lures::step({w.x-kX0,kY0-w.y,w.z-kZ0},hour,weather::wind()); // JOY lure
     if (t.steps++ % 12 == 0) look_for_wrecks(her.x, her.z);
     if (t.steps % 64 == 0) clear_away(her.x, her.z);
     t.seen.insert(t.seen.end(), t.left.begin(), t.left.end());
@@ -497,6 +606,58 @@ void life_step(const Watch& w) {
         ++i;
     }
 
+    LIFE_LAP("wonders nights lures");
+    static walkers::Scene::Box mboxes[176];
+    int nmb = 0;
+    road_feet.clear();
+    if (town) {
+        market::Box raw_boxes[96];
+        nmb = market::boxes(raw_boxes, 96);
+        for (int i = 0; i < nmb; ++i) mboxes[i] = {raw_boxes[i].x, raw_boxes[i].z, raw_boxes[i].fx, raw_boxes[i].fz, raw_boxes[i].hw, raw_boxes[i].hd, raw_boxes[i].stall};
+#ifdef WITH_RIDES
+        toys::Berth round_[80];
+        const int berths = toys::berths(round_, 80, [](float x, float z) { return t.net.height(x, z); });
+        see_decks(round_,berths); // JOY wheels
+        for (int i = 0; i < berths; ++i) mboxes[nmb++] = {round_[i].x, round_[i].z, round_[i].fx, round_[i].fz, round_[i].hw, round_[i].hd, false};
+#endif
+        const float cx = w.bus >= 0 ? w.ex - kX0 : her.x, cz = w.bus >= 0 ? w.ez - kZ0 : her.z;
+        refresh_parked_cache(cx, t.net.height(cx, cz), cz, t.steps);
+        if (road_feet.capacity() < 192) road_feet.reserve(192);
+        beach::Crossing crossing[64];
+        int across = beach::step({her.x, kY0-w.y, her.z, w.yaw}, crossing);
+        for (int i=0;i<across;++i) {
+            const auto& f=crossing[i];
+            road_feet.push_back({f.x,f.z,f.vx,f.vz,.27f*434,true});
+        }
+        for (int i = 0; i < t.folk.size(); ++i) {
+            const auto& f = t.folk[i];
+            if (f.doing == walkers::Away || f.hid || f.doing == walkers::Sit || f.doing == walkers::Lie) continue;
+            if (std::fabs(f.now.x - cx) > 120.f * 434.f || std::fabs(f.now.z - cz) > 120.f * 434.f) continue;
+            float vx = (f.now.x - f.was.x) * 30.f, vz = (f.now.z - f.was.z) * 30.f;
+            const float sp = std::hypot(vx, vz);
+            if (sp > 5.f * 434.f) { const float k = 5.f * 434.f / sp; vx *= k; vz *= k; }
+            const int sf = t.net.lies(f.now.x, f.now.z);
+            const bool on_road = sf >= 0 && (sf & 8) != 0;
+            bool near_road = on_road;
+            if (!near_road && f.speed > .15f * 434.f) {
+                const int sf2 = t.net.lies(f.now.x + vx * .28f, f.now.z + vz * .28f);
+                near_road = sf2 >= 0 && (sf2 & 8) != 0;
+            }
+            if (!near_road && f.doing == walkers::Board) {
+                const int sf3 = t.net.lies(f.now.x + vx * .35f, f.now.z + vz * .35f);
+                near_road = sf3 >= 0 && (sf3 & 8) != 0;
+            }
+            if (!near_road) continue;
+            if (std::fabs(f.now.y - t.net.height(f.now.x, f.now.z)) > 700.f) continue;
+            road_feet.push_back({f.now.x, f.now.z, vx, vz, .24f * 434.f, on_road});
+        }
+        for (int i = 0; i < strangers_n; ++i) {
+            const int sf = t.net.lies(strangers[i].x, strangers[i].z);
+            if (sf >= 0 && (sf & 8) != 0) road_feet.push_back({strangers[i].x, strangers[i].z, 0.f, 0.f, .24f * 434.f, true});
+        }
+    }
+
+    LIFE_LAP("parked and feet");
     traffic::Scene s;
     s.x = her.x; s.z = her.z;
     s.watched = true;
@@ -504,8 +665,14 @@ void life_step(const Watch& w) {
     s.hour = hour; s.minute = life_minute(); s.rain = wet.rate; s.snow = weather::snow();
     s.day = year::holiday(date) ? 0 : (year::weekday(date) + 1) % 7;
     s.month = almanac::date(date).month - 1;
+    if (town) cyclists::step(t.net, t.cars, s, t.seen, &t.folk, parked_cache.data(), int(parked_cache.size()), mboxes, nmb);
+    LIFE_LAP("cyclists");
+    s.dim = twilight::dipped(ticks) || weather::fog() > .3f;
     s.things = t.seen.data(); s.count = int(t.seen.size());
+    s.feet = town ? road_feet.data() : nullptr; s.nfeet = town ? int(road_feet.size()) : 0;
     t.cars.step(s);
+    LIFE_LAP("traffic");
+    if (town) cyclists::mark_crossings(t.net);
     if (!town) {
         hear_town(t.cars, t.folk);
         show_road(s, w, ticks, wet.rate);
@@ -527,12 +694,98 @@ void life_step(const Watch& w) {
         p.plan = t.book.plan(days);
     }
     p.rain = wet.rate;
+    p.snow = s.snow > .08f;
+    p.summer = s.month >= 4 && s.month <= 8 && s.snow < .1f;
+    p.picnic = s.month >= 3 && s.month <= 8 && hour >= 9 && hour < 19 && wet.rate < .15f && s.snow < .1f;
+    if (t.book.ready()) front::prepare(t.net,t.book,p,date);
+    LIFE_LAP("front prepare");
     p.person = true;
     p.px = her.x; p.pz = her.z; p.pvx = her.vx; p.pvz = her.vz; p.phalf = her.half; p.plen = her.front; p.pyaw = w.yaw;
     p.still = strangers; p.stills = strangers_n;
+    p.boxes = mboxes; p.nboxes = nmb;
+    walk_rides.clear();
+    if (litter::active) for (const auto& m:cyclists::machines()) litter::wheel(m.x,m.y,m.z,m.vx/30.f,m.vz/30.f,0); // JOY leaves
+    if (snowmarks::on()) for (const auto& m:cyclists::machines()) snowmarks::rolls(m.id*2u+1u,m.x,m.y,m.z,0,m.kind==1 ? 15.f : 10.f);
+    for (const auto& m : cyclists::machines())
+        walk_rides.push_back({m.x, m.y, m.z, m.yaw, m.vx, m.vz, m.front, m.rear, m.half, m.kind, m.bell});
+    p.rides = walk_rides.data(); p.nrides = int(walk_rides.size());
+    p.parked = parked_cache.data(); p.nparked = int(parked_cache.size());
+    p.market_ready = market::stats().stalls > 0;
     p.crowd = crowd_strength();
     p.pturned = crowd_pose().shape.turned;
     p.solid = crowd_solid;
+    p.floor = [](float x, float y, float z) {
+        // JOY wheels. Keep the full test on the promenade and beside furniture.
+        if (!(x > 320*1024 && z > 65*1024 && z < 102*1024) && bare_paving(x,y,z)) {
+            const float up = cityphys::ground(x,y+240,z);
+            if (fabsf(up-y) < 270) return up;
+        }
+        // Include the shallow bases of monuments, but not the seats of benches.
+        auto f = cityphys::under(x, y + 80, z, 160, 30);
+        // A high prop in that band is a seat, not a step. Only a PLAT
+        // landing or consecutive risers can carry the walker that high.
+        if (f.kind == cityphys::PROP && f.y > y + 178) f = cityphys::under(x, y + 80, z, 98, 30);
+        if (f.kind == cityphys::BUILDING && f.y > y + 160) return y;
+        // On a stepped plinth the street raster stays at the bottom.
+        // Ascend only consecutive treads belonging to the same object.
+        if (f.kind == cityphys::PROP) {
+            for (int j = 0; j < 3; ++j) {
+                const auto next = cityphys::under(x, f.y + 80, z, 80, 30);
+                if (next.kind != f.kind || next.index != f.index || next.y <= f.y + 1) break;
+                f = next;
+            }
+            return f.y;
+        }
+        if (f.kind == cityphys::GROUND && f.index < 0 && f.y < y-80 && t.net.decks.n) {
+            if (x > 320*1024 && z > 65*1024 && z < 102*1024) return y;
+        }
+        return std::fabs(f.y - y) < 270 || (f.kind == cityphys::GROUND && f.index >= 0 && f.y > y && f.y - y < 550) ? f.y : y;
+    };
+    p.free = [](float x, float y, float z) {
+        // A clear gap outside the pier rail can be open water. The
+        // pavement raster there returns sea level even at low tide.
+        if (x > 320*1024 && z > 65*1024 && z < 102*1024 && t.net.decks.n &&
+            cityphys::under(x, y+80, z, 160, 30).y < y-240) return false;
+        // The traffic has already stepped. Its moving bodies are not
+        // included in the street collision query, even during a warp.
+        for (int i = 0; i < t.cars.size(); ++i) {
+            const auto& v = t.cars[i];
+            if (v.doing == traffic::Nothing || std::fabs(v.now.x-x) > 3600 || std::fabs(v.now.z-z) > 3600 ||
+                std::fabs(v.now.y-y) > 700) continue;
+            const auto& b = traffic::shape(v.kind);
+            const float dx = x-v.now.x, dz = z-v.now.z, sn = std::sin(v.now.yaw), cs = std::cos(v.now.yaw);
+            const float along = dx*sn+dz*cs;
+            if (std::fabs(dx*cs-dz*sn) < b.half+110 && along > -b.base*.5f-b.rear-110 && along < b.base*.5f+b.front+110) return false;
+        }
+        for (const auto& r : walk_rides) {
+            if (std::fabs(r.x-x) > 900 || std::fabs(r.z-z) > 900 || std::fabs(r.y-y) > 700) continue;
+            const float dx = x-r.x, dz = z-r.z, sn = std::sin(r.yaw), cs = std::cos(r.yaw);
+            const float along = dx*sn+dz*cs;
+            if (std::fabs(dx*cs-dz*sn) < r.half+110 && along > -r.rear-110 && along < r.front+110) return false;
+        }
+        for (const auto& pk : parked_cache) {
+            if (std::fabs(pk.x-x) > 3200 || std::fabs(pk.z-z) > 3200 || std::fabs(pk.y-y) > 700) continue;
+            const float dx = x-pk.x, dz = z-pk.z, sn = std::sin(pk.yaw), cs = std::cos(pk.yaw);
+            const float along = dx*sn+dz*cs;
+            if (std::fabs(dx*cs-dz*sn) < pk.half+110 && along > -pk.rear-110 && along < pk.front+110) return false;
+        }
+        return cityphys::space(x, y + 92, z, 570, 83);
+    };
+    p.canopy = [](float x, float y, float z) { return cityphys::space(x, y + 679, z, 385, 267); };
+    p.obstacle = [](float x, float y, float z, float dx, float dy, float dz, float& nx, float& nz) {
+        if (dy == 0 && !(x > 320*1024 && z < 102*1024 && z > 65*1024)) // JOY wheels
+            return body_ahead(x,y-171,z,dx,dz,nx,nz);
+        const float a[3] = {x, y, z}, b[3] = {x + dx, y + dy, z + dz};
+        const auto mask = cityphys::SEE_FIXED & ~(1u << cityphys::GROUND);
+        auto hit = cityphys::ray(a, b, mask);
+        // A rail can be empty below knee height.
+        if (!hit.hit && dy == 0 && x > 320*1024 && z < 102*1024 && z > 65*1024) {
+            const float lo[3] = {x, y+229, z}, hi[3] = {x+dx, y+229, z+dz};
+            hit = cityphys::ray(lo, hi, mask);
+        }
+        nx = hit.normal[0]; nz = hit.normal[2];
+        return hit.hit;
+    };
     p.stepped = [](const walkers::Walker& w, uint8_t act, float in, float& lasts) {
         const unsigned look = look_of(w);
         lasts = (std::max)(.3f, people_lasts(look, Act(act)));
@@ -553,25 +806,65 @@ void life_step(const Watch& w) {
         if (const int slot = t.folk.slot_of(c); slot >= 0) t.folk.take(slot, h);
     }
     for (const Posed& q : put_there) t.folk.hold(q.who, q.x, q.z, 5);         // they stay, whatever is on their mind
+    LIFE_LAP("minds before");
+    folk::gather(p, kY0 - w.y); // JOY folk
+    LIFE_LAP("folk gather");
     t.folk.step(p, t.cars);
+    LIFE_LAP("walkers rest");
     mindplay::after(her_now);
+    LIFE_LAP("minds after");
     rooms_step(t.folk, p, w.y);
+    LIFE_LAP("rooms");
     hear_town(t.cars, t.folk);
 
     // ---- for the renderer
-    made.folk.clear();
+    LIFE_LAP("hear town");
+    made.cycles.clear(); made.folk.clear();
     made.ex = s.ex; made.ez = s.ez;
+    front_made.clear();
     const int parked = show_cars(ticks, wet.rate);
+    LIFE_LAP("show cars");
+#ifdef WITH_RIDES
+    watch_work(her.x,her.z); // JOY wheels
+#endif
     const size_t slots = size_t(t.folk.size());
     if (bent.size() != slots) { gestures.assign(slots, GestureSample{}); gone.assign(slots, 0.f); whose.assign(slots, ~0u); before.assign(slots, 0); act_now.assign(slots, 0); gait_was.assign(slots, 0); gait_now.assign(slots, 0); since.assign(slots, 9.f); slide.assign(slots, Went{0, 0, 0}); bent.assign(slots, {}); }
     int folk = 0;
+    struct Coat { uint32_t id = ~0u, seed = 0, how = 0; int place = -1; uint16_t look = 0, wears = 0; };
+    static std::vector<Coat> coats;
+    if (coats.size() != slots) coats.assign(slots, {});
+    // Choose a row of the same person and of the same clothes donor. In
+    // the shoulder months some bring their coats out sooner than others.
+    const float warmth = year::now().warm - 5.f*p.rain;
+    const bool cold = s.month == 11 || s.month <= 1 || s.snow > .08f;
+    const bool hot = s.month >= 5 && s.month <= 7 && p.rain < .22f;
+    const bool above = !rooms_below();                       // under the town nobody sees who walks over it
     for (size_t i = 0; i < slots; ++i) {
         const auto& w1 = t.folk[int(i)];
         if (w1.doing == walkers::Away) { whose[i] = ~0u; continue; }
         PersonState wants = {};
         mindplay::dress(int(i), w1, act_of(w1), wants);
+        if (w1.doing == walkers::Talk && parlour::record.hears(w1.id)) wants.act = w1.id & 1 ? ActListen : ActHearRelaxed; // VENICE parlour
+        if (!w1.visit && w1.place >= 0 && front::role(t.net.places[w1.place]) >= 0)
+            front::dress(t.net,w1,wants,front_made,p,float(t.steps%2592000u)/30,weather::wind());
+        climb::notice(w1.id, w1.now.x, w1.now.y, w1.now.z, wants);
+        gaps::notice(w1.id, w1.now.x, w1.now.y, w1.now.z, wants); // JOY lines
+#ifdef WITH_RIDES
+        if (!w1.glances && w1.doing == walkers::Walk) lures::glance(w1.id,w1.now.x,w1.now.y,w1.now.z,w1.now.yaw,wants); // JOY lure
+        if (!(wants.flags & PersonLooks) && toys::look(w1.now.x,w1.now.y,w1.now.z,wants.look)) wants.flags |= PersonLooks; // JOY toys
+        answer_work(int(i),w1,wants); // JOY wheels
+#endif
         // Lara, close by: a look at her, a smile when both have stepped the same way, his head and shoulders after her.
         if (w1.glances && !(wants.flags & PersonLooks)) { wants.flags |= PersonLooks; wants.look[0] = her.x; wants.look[1] = kY0 - w.y + 1.5f * 434; wants.look[2] = her.z; }
+        if (w1.kerb_look || (w1.doing == walkers::WaitKerb && !(wants.flags & PersonLooks))) { // JOY q_folk
+            // Look right first, then left. Each takes his own time.
+            const float side = w1.kerb_look ? float(w1.kerb_look) : std::fmod(w1.phase, 3.1f + .12f * (w1.id % 7)) < 1.9f ? 1.f : -1.f;
+            const float yaw = w1.now.yaw + side * 1.18f;
+            wants.flags |= PersonLooks;
+            wants.look[0] = w1.now.x + 3200 * std::sin(yaw);
+            wants.look[1] = w1.now.y + 480;
+            wants.look[2] = w1.now.z + 3200 * std::cos(yaw);
+        }
         if (w1.smiles) {                                    // both to the same side
             wants.mien = MienPolite; wants.felt = 200;
 #ifdef LIFE_TOUCHED
@@ -581,11 +874,45 @@ void life_step(const Watch& w) {
         }
         const auto idle = [](uint8_t a) { return a == ActStand || a == ActWait || a == ActTalk || a == ActListen || a == ActBrowse || a == ActLookUp || (a >= ActTalkAngry && a <= ActHearSure) || a == ActThink || a == ActLookRound; };
         if (w1.react != 0xFF && (wants.act == ActStand || wants.act == ActWait || (w1.react != ActLooksAfterLeft && w1.react != ActLooksAfterRight && idle(wants.act)))) wants.act = w1.react;
+        if (w1.visit == 2 && w1.doing == walkers::Stand && idle(wants.act)) {
+            if (front::role(t.net.places[w1.place]) == front::Dock) {
+                wants.act = w1.id & 1 ? ActDrink : ActGlass;
+                wants.flags |= PersonMug;
+            } else wants.act = w1.id % 3 == 0 ? ActPapers : ActWatch;
+        }
+        if (!wants.chat && w1.speaker >= 0 && w1.facing >= 0 && (w1.doing == walkers::Talk || w1.doing == walkers::Stand) &&
+            !(wants.flags & PersonSpeaks) && w1.act == minds::kActNone) {
+            const auto& partner = t.folk[w1.facing];
+            if (partner.speaker == w1.speaker && (partner.doing == walkers::Talk || partner.doing == walkers::Stand)) {
+                const bool speaking = w1.speaker == int(i);
+                const bool tea = !speaking && (wants.flags & PersonMug);
+                if (!tea) wants.act = speaking ? ActTalkRelaxed : ActHearRelaxed;
+                wants.flags = uint8_t((tea ? wants.flags : wants.flags & ~PersonMug) | PersonLooks | (speaking ? PersonSpeaks : 0));
+                wants.look[0] = partner.now.x;
+                wants.look[1] = partner.now.y + (partner.extra & walkers::Child ? 460.f : 665.f);
+                wants.look[2] = partner.now.z;
+            }
+        }
+        if (w1.doing == walkers::Sit && idle(wants.act)) wants.act = ActSit;
+        // Keep both hands on the shopping across a stop at the lights.
+        const bool bags = (w1.extra & walkers::Bag) && (wants.act == ActShop || idle(wants.act));
+        LIFE_LAP("dress mind");
+        const char* role = t.book.ready() ? t.book.look(w1.id, w1.purpose == walkers::ToWork || w1.purpose == walkers::ToSchool) : "";
+        const bool uniform = !std::strncmp(role, "police", 6) || !std::strncmp(role, "warden", 6) ||
+                             (w1.place >= 0 && front::role(t.net.places[w1.place]) == front::Patrol);
+        const bool lent=will::gifts().loan==5 && will::gifts().lender==w1.id;
+        if (uniform || lent) wants.flags &= ~PersonUmbrella;
+        if (wants.act==ActHandOver && will::ice(w1.id)) wants.beach=BeachIce;
+        const bool up = !uniform && !lent && (w1.extra & walkers::Umbrella) && !bags && !(wants.flags & PersonCovered);
+        if ((bags || up) && (wants.manner == MannerStrolling || wants.manner == MannerNervous))
+            wants.manner = MannerPlain;
+        if (wants.act == ActWave) pause::hailed(w1.now.x, w1.now.y, w1.now.z, w1.now.yaw); // JOY pause: she waves back
         const Act a = Act(wants.act);
         const float step = std::hypot(w1.now.x - w1.was.x, w1.now.z - w1.was.z) / 434.f;
         const bool freshGesture=whose[i]!=w1.id;
         if (freshGesture) { whose[i] = w1.id; gone[i] = float(w1.id % 100) * .13f; act_now[i] = before[i] = uint8_t(a); gait_now[i] = gait_was[i] = wants.manner; since[i] = 9.f; slide[i] = {0, 0, 0}; bent[i] = {}; }
         if (act_now[i] != uint8_t(a) || gait_now[i] != wants.manner) { before[i] = act_now[i]; gait_was[i] = gait_now[i]; act_now[i] = uint8_t(a); gait_now[i] = wants.manner; since[i] = 0.f; }
+        LIFE_LAP("dress act");
         Person q = {};
         const auto put = [&](PersonState& o, const walkers::Pose& at, float walked, float age) {
             o = wants;
@@ -594,7 +921,7 @@ void life_step(const Watch& w) {
             if (a == ActStepBack || a == ActTurned) g = people_went(look_of(w1), a, age); else { g.ahead *= .955f; g.right *= .955f; g.turn *= .9f; }
             o.p[0] = at.x + 434 * (sn * g.ahead + cs * g.right); o.p[1] = at.y; o.p[2] = at.z + 434 * (cs * g.ahead - sn * g.right); o.yaw = at.yaw + g.turn;
             o.walked = walked; o.since = age;
-            o.flags = uint8_t(wants.flags | (w1.extra & walkers::Umbrella ? PersonUmbrella : 0) | (a == ActShop ? PersonBags : 0));
+            o.flags = uint8_t(wants.flags | (up ? PersonUmbrella : 0) | (bags || a == ActShop ? PersonBags : 0));
         };
         put(q.was, w1.was, gone[i], since[i]);
         q.was.turned = bent[i][0]; q.was.sway[0] = bent[i][1]; q.was.sway[1] = bent[i][2];
@@ -602,9 +929,25 @@ void life_step(const Watch& w) {
         gone[i] += step;
         since[i] += 1 / 30.f;
         put(q.now, w1.now, gone[i], since[i]);
+        // The path ends on the paving in front of a bench. The sitting
+        // clips, on the other hand, are centred on the seat. Ease that
+        // difference in and out along with the change of pose.
+        auto& prior=gestures[i];
+        const bool seated = w1.doing == walkers::Sit && unsigned(w1.place) < t.net.places.n &&
+                            t.net.places[w1.place].kind == traffic::Bench;
+        if (seated || prior.seatX || prior.seatZ) {
+            const float yaw = seated ? t.net.places[w1.place].yaw * (2 * kPi / 65536) : 0;
+            const float x = seated ? walkers::kSeatFront * std::sin(yaw) : 0;
+            const float z = seated ? walkers::kSeatFront * std::cos(yaw) : 0;
+            if (freshGesture) { prior.seatX = x; prior.seatZ = z; }
+            q.was.p[0] -= prior.seatX; q.was.p[2] -= prior.seatZ;
+            const float dx = x - prior.seatX, dz = z - prior.seatZ;
+            const float f = (std::min)(1.f, walkers::kSeatFront / (15 * (std::max)(1.f, std::hypot(dx, dz))));
+            prior.seatX += dx * f; prior.seatZ += dz * f;
+            q.now.p[0] -= prior.seatX; q.now.p[2] -= prior.seatZ;
+        }
         // The regular animation channels have the previous tick. Do the same for
         // distance-driven poses so the shoulder and hand do not tick at 30 Hz.
-        auto& prior=gestures[i];
         for(int k=0;k<4;++k){
             if(!freshGesture){
                 q.was.motion[k]=prior.motion[k];
@@ -615,23 +958,58 @@ void life_step(const Watch& w) {
         q.now.turned = w1.turned; q.now.sway[0] = w1.sway[0]; q.now.sway[1] = w1.sway[1];
         q.before = before[i];
         q.before_manner = gait_was[i];
-        q.look = uint16_t(look_of(w1)); q.wears = people_wears(q.look, w1.id);
-        if (made.folk.size() < kPeople) made.folk.push_back(q);
+        const float threshold = (w1.look % 37)*.1f;
+        q.outfit = cold ? 3 : hot ? 2 : warmth < 6+threshold ? 3 : warmth > 15+threshold && p.rain < .2f ? 2 : 1;
+        {   // Who he is and which coat: found by name in the lists of people, so only when something of it has changed.
+            Coat& c = coats[i];
+            const uint32_t how = uint32_t(w1.purpose) | uint32_t(w1.work_clothes) << 8 | uint32_t(w1.extra & ~walkers::Umbrella) << 16 | (t.book.ready() ? 1u << 24 : 0u);
+            if (c.id != w1.id || c.seed != w1.look || c.place != w1.place || c.how != how || !c.look)
+                c = {w1.id, uint32_t(w1.look), how, w1.place, uint16_t(look_of(w1)), 0}, c.wears = people_wears(c.look, w1.id);
+            q.look = c.look; q.wears = c.wears;
+        }
+        // JOY folk. Standing about with empty hands: late and early a yawn now and then, and a few hear a tune in their heads.
+        if (above && !seated && !bags && !up && !q.now.beach && !q.now.chat && w1.speaker < 0 && w1.act == minds::kActNone &&
+            (w1.doing == walkers::Stand || w1.doing == walkers::Queue || w1.doing == walkers::WaitKerb) && !(w1.extra & walkers::Child) &&
+            (a == ActStand || a == ActWait || a == ActLookRound) && !(q.now.flags & (PersonSpeaks | PersonMug | PersonPram | PersonDog | PersonBags))) {
+            const int own = ticks + int(w1.id % 997u) * 131;
+            if (w1.id % 29u == 11u && !(w1.extra & (walkers::Old_ | walkers::Uniform))) {
+                const int beat = own % 1100;
+                if (beat < 456) { q.now.beach = FolkDance; q.now.since = beat / 30.f; }
+            } else if (hour >= 21.4f || hour < 8.1f) {
+                const int breath = own % int(1300u + w1.id % 7u * 190u);
+                if (breath < 118) { q.now.beach = FolkYawn; q.now.since = breath / 30.f; }
+            }
+        }
+        if (above && !seated && made.folk.size()<kPeople) snowball::walker(w1.id,q); // JOY winter
+        q.owner = (1ull << 32) | w1.id; // JOY folk
+        fight::dress(int(i),w1.id,q); // BODY
+        if (above && made.folk.size() < kPeople) made.folk.push_back(q);
         ++folk;
     }
+    LIFE_LAP("dress people");
     mindplay::lay(made.folk);
     if (also) also(made.folk);
     show_puts(s.ex, s.ez, ticks);
     bus_riders(made.folk, s.ex, s.ez);
     show_drivers(s.ex, s.ez);
+    LIFE_LAP("riders drivers");
     rooms_people(made.folk);
-    const bool dark = year::light(ticks).lamps > .3f || wet.rate > .3f || weather::fog() > .3f;
+    const bool dark = twilight::dipped(ticks) || wet.rate > .3f || weather::fog() > .3f;
+    cyclists::show(made.cycles, made.folk, dark);
     sellers_step(p, dark);
+    wonders::join(made.folk); // JOY wonder
+    nights::join(made.folk); // JOY night
+    lures::join(made.folk); // JOY lure
+    folk::join(made.folk); // JOY folk
+    rope::join(made.folk, p.ex, p.ez); // JOY rope
     {
         const std::lock_guard<std::mutex> hold(gate);
+        front_shown.swap(front_made);
         std::swap(made, shown);
     }
     t.last = w;
+    LIFE_LAP("rooms people to end");
+    LIFE_DONE();
     const float ms = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - from).count();
     t.stats = {int(shown.cars.size()) - parked, parked, folk, t.stats.ms + (ms - t.stats.ms) * .05f};
 }
@@ -706,7 +1084,8 @@ void life_nudge(const crowd::Push& p) {
     citysound::jostle(at_, p.hard, into, spilt || (into && (w.extra & walkers::Bag)), w.id);
 #endif
 #ifdef LIFE_TOUCHED                                         // THOUGHT: what he says to it
-    life_touched(w.id, spilt ? Bump::Dropped : into ? Bump::Into : p.thick ? Bump::Thick : p.behind ? Bump::Behind : Bump::By, times);
+    if (into || p.body) // JOY q_folk. A hand held out ahead of a pass is not a collision.
+        life_touched(w.id, spilt ? Bump::Dropped : into ? Bump::Into : p.thick ? Bump::Thick : p.behind ? Bump::Behind : Bump::By, times);
 #else
     (void)spilt;
 #endif
@@ -744,7 +1123,7 @@ int life_round(float x, float y, float z, float reach, CarPose* out, int room) {
 }
 bool life_push(float& x, float y, float& z, float radius, Touch& touch, const int* pass, int passes) {
     if (!t.on) return false;
-    bool any = false;
+    bool any = market::counter_push(x,y,z,radius);
     const float up = kY0 - y;
     for (int i = 0; i < t.cars.size(); ++i) {
         const auto& v = t.cars[i];
@@ -842,7 +1221,7 @@ int hand_over(int slot, float vx, float vz, float spin) {
     const int thing = m.whole < 0 ? -1 : spare(m.whole);
     traffic::Handover h;
     if (thing < 0 || !cityphys::take(thing) || !t.cars.take(slot, h)) return -1;
-    dye(unsigned(thing), (h.tint & 0xFFFFFFu) | (0xF0u | (6u + h.seed % 9u)) << 24, h.seed & 0xFFFFu);
+    dye(unsigned(thing), h.tint >> 24 ? h.tint : ((h.tint & 0xFFFFFFu) | (0xF0u | (6u + h.seed % 9u)) << 24), h.seed & 0xFFFFu);
     const float x = h.pose.x - std::sin(h.pose.yaw) * m.mid, z = h.pose.z - std::cos(h.pose.yaw) * m.mid;
     car_park(thing, x + kX0, kY0 - h.pose.y, z + kZ0, h.pose.yaw, h.pose.pitch, 0.f);
     const float vel[3] = {vx, 0, vz};
@@ -887,28 +1266,38 @@ void life_block(uint32_t id, float x, float z, float half, float seconds, bool p
     if (blocks.size() < 48) blocks.push_back({id, x - kX0, z - kZ0, half, seconds, person});
 }
 int life_make_room(float x, float z, float reach) { return t.on ? t.cars.make_room(x - kX0, z - kZ0, reach * 1024.f) : 0; }
-bool life_shot(const float from[3], const float way[3], float& reach) {
-    if (!t.on) return false;
-    int hit = -1;
-    for (int i = 0; i < t.cars.size(); ++i) {
-        const auto& v = t.cars[i];
-        if (v.doing == traffic::Nothing) continue;
-        const auto& a = traffic::shape(v.kind);
-        const float cs = std::cos(v.now.yaw), sn = std::sin(v.now.yaw), dx = from[0] - v.now.x, dz = from[2] - v.now.z;
-        const float o[3] = {dx * cs - dz * sn, from[1] - v.now.y, dx * sn + dz * cs}, d[3] = {way[0] * cs - way[2] * sn, way[1], way[0] * sn + way[2] * cs};
-        const float low[3] = {-a.half, 60, -a.base * .5f - a.rear}, high[3] = {a.half, v.kind == traffic::BusK || v.kind == traffic::Lorry ? 1200.f : 610.f, a.base * .5f + a.front};
-        float in = 0, out = reach;
-        for (int k = 0; k < 3 && in < out; ++k) {
-            if (std::fabs(d[k]) < 1e-5f) { if (o[k] < low[k] || o[k] > high[k]) in = out; continue; }
-            const float p = (low[k] - o[k]) / d[k], q = (high[k] - o[k]) / d[k];
-            in = (std::max)(in, (std::min)(p, q)); out = (std::min)(out, (std::max)(p, q));
-        }
-        if (in >= out || in <= 0) continue;
-        reach = in;
-        hit = i;
+// GUNS. A sight line has no side effects. Only the winning muzzle ray can frighten the driver.
+int traffic_ray(const float from[3],const float d[3],float& reach) {
+    if(!t.on) return -1;
+    int hit=-1;
+    float end[]={from[0]+reach*d[0],from[1]+reach*d[1],from[2]+reach*d[2]}, nearest=1;
+    for(int i=0;i<t.cars.size();++i) {
+        const auto& v=t.cars[i];
+        if(v.doing==traffic::Nothing) continue;
+        const float f=traffic::before_side(v.kind,v.now,from,end);
+        if(f<nearest) { nearest=f; hit=i; }
     }
-    if (hit >= 0) t.cars.shot(hit);
-    return hit >= 0;
+    reach*=nearest;
+    return hit;
+}
+int puncture(int slot,const float* p,const float* d) {
+    CarPose car;
+    t.cars.shot(slot);
+    if(!life_pose(slot,car)) return cityphys::STEEL;
+    const int key=0x40000000 | (slot<<16) | (t.cars[slot].seed&65535);
+    static int last[512]={};
+    if(slot<512 && last[slot]!=key) {
+        if(last[slot]) hurt_forget(last[slot]);
+        last[slot]=key;
+    }
+    const int matter=car_round(key,p,d,&car);
+    if(matter==cityphys::RUBBER) t.cars.flat(slot);
+    return matter;
+}
+bool life_shot(const float from[3],const float d[3],float& reach) {
+    const int slot=traffic_ray(from,d,reach);
+    if(slot>=0) t.cars.shot(slot);
+    return slot>=0;
 }
 void alarm(float x, float z, float reach) {
     if (!t.on) return;
@@ -1021,24 +1410,29 @@ int life_take(int slot) {
 void life_doors(int slot, uint8_t bits) { if (slot >= 0) doors[size_t(slot) % doors.size()].want = bits & 0x7E; }
 void life_shut() {
     const std::lock_guard<std::mutex> hold(gate);
+    front_shown.clear(); front::diary = {};
     if (t.on) { sellers_shut(); mindplay::close(); fame::close(); t.cars.clear(); t.folk.clear(); }
+    cyclists::clear();
     t.tried = t.on = false;
     stopboard::shut();
     t.called.clear();
     for (auto& m : t.model) m.clear();
-    shown.cars.clear(); shown.folk.clear(); shown.puts.clear();
+    shown.cycles.clear(); shown.cars.clear(); shown.folk.clear(); shown.puts.clear();
     lent.clear();
     blocks.clear();
     t.left.clear();
     t.stats = {};
 }
 
-void life_draw(std::vector<Moving>& out, float f) {
+std::vector<Person>& life_draw(std::vector<Moving>& out, float f) {
     static Shown now;
     {
         const std::lock_guard<std::mutex> hold(gate);
+        now.cycles = shown.cycles;
         now.cars = shown.cars; now.folk = shown.folk; now.puts = shown.puts; now.ex = shown.ex; now.ez = shown.ez;
+        out.insert(out.end(),front_shown.begin(),front_shown.end());
     }
+    cyclists::draw(now.cycles, out, f);
     yearshow::join(now.folk);                               // who is out because of the day (year_things.inl)
     market::join(now.folk);
     for (const auto& c : now.cars) {
@@ -1048,7 +1442,13 @@ void life_draw(std::vector<Moving>& out, float f) {
         const float at[3] = {x - std::sin(yaw) * c.mid, c.was.y + (c.now.y - c.was.y) * f, z - std::cos(yaw) * c.mid};
         const float wheel = c.was.wheel + (c.now.wheel - c.was.wheel) * f;
         const float far_ = std::hypot(at[0] - now.ex, at[2] - now.ez);
-        car_moving(out, c.model, at, yaw, c.was.pitch + (c.now.pitch - c.was.pitch) * f, wheel, c.now.steer, c.tint, c.seed & 0xFFFFu, c.flags, far_ < kNearParts, c.slot, c.doors, c.open * c.open * (3 - 2 * c.open));
+        const size_t parts = out.size(); // JOY wheels
+        car_moving(out, c.model, at, yaw, c.was.pitch + (c.now.pitch - c.was.pitch) * f, wheel, c.was.steer + (c.now.steer - c.was.steer) * f, c.tint, c.seed & 0xFFFFu, c.flags, far_ < kNearParts, c.slot, c.doors, c.open * c.open * (3 - 2 * c.open),
+                   c.was.lean + (c.now.lean - c.was.lean) * f, c.was.dive + (c.now.dive - c.was.dive) * f,
+                   c.was.shutter + (c.now.shutter - c.was.shutter) * f);
+        set_tyres(out,parts); // JOY wheels
+        if (c.rack) lures::rack(out,c.model,at,yaw,c.was.pitch+(c.now.pitch-c.was.pitch)*f+c.was.dive+(c.now.dive-c.was.dive)*f,c.was.lean+(c.now.lean-c.was.lean)*f); // JOY lure
+        seat_belts(out, c, now.folk, f, yaw);
     }
     for (const auto& p : now.puts) {
         CarPose q;
@@ -1063,7 +1463,8 @@ void life_draw(std::vector<Moving>& out, float f) {
     stops.clear();
     for (const auto& p : now.puts) if (p.n) stops.push_back({p.x, p.y, p.z, p.yaw - kPi, p.n, {p.no[0], p.no[1], p.no[2], p.no[3]}});
     stopboard::show(stops);
-    if (people_ready()) people(now.folk.data(), unsigned(now.folk.size()), f);
+    roofs::draw(now.folk,out,f); // DAGGER roofs
+    return now.folk;
 }
 Life life_stats() { return t.stats; }
 
@@ -1078,6 +1479,7 @@ void clock(Chat& out) {
 void about(int slot, Chat& out) {
     const auto& w = t.folk[slot];
     out.citizen = w.id;
+    out.boarding = w.doing == walkers::Board;
     out.x = w.now.x + kX0; out.y = kY0 - w.now.y; out.z = w.now.z + kZ0;
     out.place = w.place;
     clock(out);
@@ -1158,18 +1560,18 @@ bool life_person(float x, float y, float z, float yaw, Chat& out, uint32_t latel
     about(best, out);
     return true;
 }
-bool life_faced(float x, float y, float z, float yaw, Faced& out, uint32_t rather) {       // THOUGHT: city_talk.inl
+bool life_faced(float x, float y, float z, float yaw, Faced& out, uint32_t rather, float reach) {       // THOUGHT: city_talk.inl
     out = Faced();
     if (!life_book()) return false;
-    constexpr float kNear = 2.1f * traffic::kMetre, kWide = .62f;    // 35 degrees to either side
+    const float kNear = reach * traffic::kMetre, kWide = reach > 2.5f ? .85f : .62f;     // 35 degrees to either side, or 49
     float least = 1e9f;
     const auto weigh = [&](const Chat& who, bool walks) {
         if (mindplay::no_conversation(who.citizen)) return;
         const float dx = who.x - x, dz = who.z - z, d = std::hypot(dx, dz);
         const bool his = who.citizen == rather;             // the one who has the key keeps it a little longer
-        if (d > kNear * (his ? 1.2f : 1.f) || std::fabs(who.y - y) > 720.f) return;
+        if (d > kNear * (his ? 1.3f : 1.f) || std::fabs(who.y - y) > 720.f) return;
         const float off = d < 60.f ? 0.f : std::fabs(std::remainder(std::atan2(dx, dz) - yaw, 6.2831853f));
-        if (off > kWide * (his ? 1.3f : 1.f)) return;
+        if (off > kWide * (his ? 1.4f : 1.f)) return;
         const float score = off + .30f * d / kNear - (his ? .12f : 0.f) + (walks ? .10f : 0.f);
         if (score >= least) return;
         least = score;
@@ -1184,6 +1586,7 @@ bool life_faced(float x, float y, float z, float yaw, Faced& out, uint32_t rathe
             who.citizen = in[i];
             if (in[i] < uint32_t(t.book.citizens()) && indoors(who)) weigh(who, false);
         }
+        t.book.prepare(out.who.citizen);
         return out.who.citizen != ~0u;
     }
 #endif
@@ -1205,6 +1608,7 @@ bool life_faced(float x, float y, float z, float yaw, Faced& out, uint32_t rathe
         weigh(who, w.speed > 40.f);
         if (least < was) best = i;
     }
+    t.book.prepare(out.who.citizen);
     if (best < 0) return sells;
     about(best, out.who);
     return true;
@@ -1246,6 +1650,7 @@ bool life_hold(uint32_t citizen, float x, float z, float seconds) {
 #endif
     return t.folk.hold(citizen, x - kX0, z - kZ0, seconds);
 }
+bool life_waits(uint32_t citizen, float x, float z, float seconds) { return t.on && t.folk.slot_of(citizen) >= 0 && t.folk.hold(citizen, x - kX0, z - kZ0, seconds); }
 void life_linger(uint32_t citizen, float seconds) { if (t.on) t.folk.linger(citizen, seconds); }
 namespace {
 // Everything small talk goes by (city_small.h): his day, the weather, how he is, and what he has seen or heard of her.
@@ -1286,7 +1691,10 @@ void small_now(const Chat& who, bool ko, const walkers::Line* doing, bool there,
     const uint32_t saw_it = small::car_teller(t.book, who.citizen, who.days, who.days * 1440. + who.minute);
     if (saw_it != ~0u) { n.carsrc = called(who.citizen, saw_it, ko); n.carfrom = saw_it; }
     if (!minds::ready()) return;
-    state = minds::state(who.citizen, minute); bond = minds::bond(who.citizen);
+    minds::Glance glance{};
+    if(minds::glance(minds::slot_of(who.citizen),glance) && glance.citizen==who.citizen && glance.state && glance.bond){
+        state=*glance.state;bond=*glance.bond;
+    }else{state=minds::state(who.citizen,minute);bond=minds::bond(who.citizen);}
     n.state = &state; n.bond = &bond;
     n.mine = minds::to_her(who.citizen, minute, ko);
     if (!n.mine.empty()) n.met = minds::met_her(who.citizen, minute, ko);
@@ -1339,6 +1747,11 @@ double running() { return std::chrono::duration<double>(std::chrono::steady_cloc
 }
 void life_touched(uint32_t citizen, Bump how, int times) {
     if (citizen == ~0u) { touched.citizen = citizen; return; }          // nobody is to say anything
+    if (how==Bump::Shuffle) return; // JOY q_folk
+    if (hum::answer(citizen,how==Bump::Dropped?hum::Spill:how==Bump::Into?hum::Hard:hum::Bump) || hum::reply_busy()) {
+        touched.citizen=~0u;
+        return;
+    }
     // Of two at once the heavier one: who is run into is heard before who is brushed.
     const double t0 = running();
     const auto weight = [](Bump k) { return k == Bump::Into ? 3 : k == Bump::Dropped ? 2 : k == Bump::Behind ? 1 : 0; };
@@ -1359,8 +1772,10 @@ bool life_touch_word(uint32_t& citizen, std::wstring& text, bool ko) {
     minds::Bond bond{};
     small::Now n;
     small_now(who, ko, now_at(it.citizen, line) >= 0 ? &line : nullptr, false, -1, state, bond, n);
+    if (hum::reply_busy()) return false;
     text = small::touch(t.book, n, kKey[int(it.how)], it.times, t0);
     citizen = it.citizen;
+    if (!text.empty()) hum::reply_busy(true);
     return !text.empty();
 }
 // ---- her open car
@@ -1368,7 +1783,18 @@ void life_her_car(const HerCar& c) {
     const double t0 = running();
     if (tourer.was && c.out && !c.driven) { tourer.parked = t0; tourer.said = 0; }
     tourer.was = c.out && c.driven;
-    if (c.horn && !tourer.at.horn) tourer.horn = t0;
+    if (c.horn && !tourer.at.horn) {
+        tourer.horn=t0;
+        int closest=-1;
+        float gap=8*434.f;
+        for(int i=0;i<t.folk.size() && life_book();++i) {
+            const auto& w=t.folk[i];
+            if(w.doing==walkers::Away || t.book.age(w.id)<18 || std::fabs(kY0-w.now.y-c.y)>900) continue;
+            float d=std::hypot(w.now.x+kX0-c.x,w.now.z+kZ0-c.z);
+            if(d<gap) {closest=i;gap=d;}
+        }
+        if(closest>=0 && hum::answer(t.folk[closest].id,hum::Car)) {tourer.horn=-1e9;tourer.word=t0;}
+    }
     tourer.at = c;
     if (!c.out || t0 - tourer.seen < 1 || !life_book()) return;
     tourer.seen = t0;
@@ -1465,9 +1891,10 @@ unsigned life_car_talk() {
     clock(now);
     return small::car_talk(now.days * 1440. + now.minute);
 }
+#include "city_ground_town.inl"
 const thought::Shown& life_shown() { return small::shown(); }
 std::vector<std::pair<uint32_t, std::wstring>> life_overheard(const Chat& two, bool ko) {
-    if (!life_book()) return {};
+    if (!life_book() || hum::engaged(two.citizen) || hum::engaged(two.partner)) return {};
     small::Now n[2];
     minds::State state[2]{};
     minds::Bond bond[2]{};
@@ -1493,6 +1920,7 @@ std::vector<std::wstring> life_rows(const Chat& who, bool ko, bool& his) {
     minds::Bond bond{};
     small::Now n;
     small_now(who, ko, known ? &line : nullptr, there, here, state, bond, n);
+    n.waiting_together = true; // panel calls only after an exchange at a shared stop, seat or counter
     his = small::waits(who.citizen);
     return small::rows(t.book, n);
 }

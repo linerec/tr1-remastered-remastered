@@ -9,7 +9,7 @@
     {L"The roof itself will be another letter. I should sit down for it.",
      L"\uc9c0\ubd95 \uc218\ub9ac\ube44\ub294 \ub530\ub85c \ubcf4\ub0b4\uaca0\uc2b5\ub2c8\ub2e4. \uc549\uc544\uc11c \uc77d\uc73c\uc2ed\uc2dc\uc624."}},
     {L"I sat down for it, Madam.", L"\uc549\uc544\uc11c \uc77d\uc5c8\uc2b5\ub2c8\ub2e4, \uc544\uac00\uc528."}},          // roof
-{4, -1, 0, 364, 0, {L"The Oddfellows, at the Arms", L"\uc624\ub4dc\ud3a0\ub85c\uc2a4 \ud68c\uad00"}, {{L"The Oddfellows would be honoured if you would give us a talk, on any Thursday, on any subject you like.",
+{4, -1, 0, 364, 0, {L"The Mariners' Guild, at the Arms", L"\uc120\uc6d0 \ud68c\uad00"}, {{L"The Mariners' Guild would be honoured if you would give us a talk, on any Thursday, on any subject you like.",
      L"\ubaa9\uc694\uc77c \uc544\ubb34 \ub54c\ub098, \uc5b4\ub5a4 \uc8fc\uc81c\ub85c\ub4e0 \uac15\uc5f0\uc744 \ud574 \uc8fc\uc2dc\uba74 \uc601\uad11\uc774\uaca0\uc2b5\ub2c8\ub2e4."},
     {L"Only not snakes. Mr Dobbs had a turn last time, and that was only slides.",
      L"\ub2e4\ub9cc \ubc40\uc740 \ube7c\uace0\uc694. \uc9c0\ub09c\ubc88\uc5d0 \ub3c4\ube0c\uc2a4 \uc528\uac00 \uc4f0\ub7ec\uc9c0\uc168\ub294\ub370, \uadf8\ub550 \uc2ac\ub77c\uc774\ub4dc \uc0ac\uc9c4\ubfd0\uc774\uc5c8\uc2b5\ub2c8\ub2e4."},
@@ -24,7 +24,7 @@
     {L"", L""}},
     {L"He was in the east wing, Madam. He has been fed and shown the door. The right one.", L"\ub3d9\ucabd \ubcc4\ucc44\uc5d0 \uc788\ub354\uad70\uc694, \uc544\uac00\uc528. \uc2dd\uc0ac\ub97c \ub300\uc811\ud558\uace0 \ub098\uac00\ub294 \ubb38\uc744 \uc54c\ub824 \ub4dc\ub838\uc2b5\ub2c8\ub2e4. \ub9de\ub294 \ubb38\uc73c\ub85c\uc694."}},          // light
 {5, -1, 0, 364, 0, {L"Kieran Boyle, aged eight", L"\ud0a4\uc5b4\ub7f0 \ubcf4\uc77c, \uc5ec\ub35f \uc0b4"}, {{L"Dear Miss Croft, do you get homesick in tombs? I got homesick at my nan's and she has a telly.",
-     L"\ud06c\ub85c\ud504\ud2b8 \ub204\ub098\uaed8. \ubb34\ub364 \uc18d\uc5d0 \uc788\uc73c\uba74 \uc9d1\uc5d0 \uac00\uace0 \uc2f6\uc5b4\uc694? \uc800\ub294 \ud560\uba38\ub2c8 \uc9d1\uc5d0\uc11c\ub3c4 \uc9d1\uc5d0 \uac00\uace0 \uc2f6\uc5c8\uc5b4\uc694. \uac70\uae34 \ud154\ub808\ube44\uc804\ub3c4 \uc788\ub294\ub370\uc694."},
+     L"\ub77c\ub77c \ub204\ub098\uaed8. \ubb34\ub364 \uc18d\uc5d0 \uc788\uc73c\uba74 \uc9d1\uc5d0 \uac00\uace0 \uc2f6\uc5b4\uc694? \uc800\ub294 \ud560\uba38\ub2c8 \uc9d1\uc5d0\uc11c\ub3c4 \uc9d1\uc5d0 \uac00\uace0 \uc2f6\uc5c8\uc5b4\uc694. \uac70\uae34 \ud154\ub808\ube44\uc804\ub3c4 \uc788\ub294\ub370\uc694."},
     {L"My hamster is called Lara but he is a boy.",
      L"\uc81c \ud584\uc2a4\ud130 \uc774\ub984\uc740 \ub77c\ub77c\uc608\uc694. \uadfc\ub370 \uc218\ucef7\uc774\uc5d0\uc694."},
     {L"You don't have to write back if you are in one.",
@@ -121,8 +121,8 @@
     {L"", L""},
     {L"", L""}},
     {L"", L""}},          // sales
-{2, -1, 43, 50, 0, {L"No name", L"\uc774\ub984 \uc5c6\uc74c"}, {{L"Roses are red, violets are blue, I was behind you in the Co-op queue.",
-     L"\uc7a5\ubbf8\ub294 \ube68\uac1b\uace0 \uc81c\ube44\uaf43\uc740 \ud30c\ub798\uc694. \uc0dd\ud611\uc5d0\uc11c \ub2f9\uc2e0 \ub4a4\uc5d0 \uc904 \uc120 \uac8c \uc800\uc608\uc694."},
+{2, -1, 43, 50, 0, {L"No name", L"\uc774\ub984 \uc5c6\uc74c"}, {{L"Roses are red, violets are blue, I was behind you in the Northfield Stores queue.",
+     L"\uc7a5\ubbf8\ub294 \ube68\uac1b\uace0 \uc81c\ube44\uaf43\uc740 \ud30c\ub798\uc694. \ub178\uc2a4\ud544\ub4dc \uc0c1\uc810\uc5d0\uc11c \ub2f9\uc2e0 \ub4a4\uc5d0 \uc904 \uc120 \uac8c \uc800\uc608\uc694."},
     {L"", L""},
     {L"", L""},
     {L"", L""}},
@@ -151,7 +151,7 @@
 {5, -1, 250, 268, 0, {L"Class Four, Provost Street School", L"\ud504\ub85c\ubcf4\uc2a4\ud2b8 \uc2a4\ud2b8\ub9ac\ud2b8 \ucd08\ub4f1\ud559\uad50 4\ubc18"}, {{L"Dear Miss Croft, please will you come and show us something old. Not a wolf.",
      L"\ud06c\ub85c\ud504\ud2b8 \uc120\uc0dd\ub2d8\uaed8. \uc800\ud76c \ubc18\uc5d0 \uc624\uc154\uc11c \uc624\ub798\ub41c \uac78 \ubcf4\uc5ec \uc8fc\uc138\uc694. \ub291\ub300\ub294 \ub9d0\uace0\uc694."},
     {L"Miss Adeyemi says you can be the something old if you are busy. We told her that was rude.",
-     L"\ub2f4\uc784 \uc120\uc0dd\ub2d8\uc774 \ubc14\uc058\uc2dc\uba74 \uadf8\ub0e5 \uc120\uc0dd\ub2d8\uc774 \uc624\uc154\ub3c4 \ub41c\ub300\uc694. \uc800\ud76c\uac00 \uadf8\uac74 \uc2e4\ub840\ub77c\uace0 \ud588\uc5b4\uc694."},
+     L"\ub2f4\uc784 \uc120\uc0dd\ub2d8\uc774 \ubc14\uc058\uc2dc\uba74 \uadf8\ub0e5 \uc120\uc0dd\ub2d8 \ubcf8\uc778\uc774 '\uc624\ub798\ub41c \ubb3c\uac74' \ub300\uc2e0 \uc624\uc154\ub3c4 \ub41c\ub300\uc694. \uc800\ud76c\uac00 \uadf8\uac74 \uc2e4\ub840\ub77c\uace0 \ud588\uc5b4\uc694."},
     {L"", L""},
     {L"", L""}},
     {L"", L""}},          // class

@@ -8,10 +8,12 @@ struct Fight {
     spar::Style style=spar::Original;
     bool answering=false;
     int notice=0;
+    int flinch=-1; // BRAWL
     bool aim = false, press = false, held = false, busy = false, camera = false;
     int alarm = 0, grace = 0;
     int hint = -1, finish = 0, recoil = -1, age = 0;
 } fight;
+auto& bout=fight;       // for the code outside this namespace, where "fight" is also the street fight
 
 void spar_reset() { fight = {}; street::state().partner=-1; }
 
@@ -58,8 +60,9 @@ bool spar_clear(uint8_t* from, uint8_t* to, bool dialogue) {
     return room == at<int16_t>(to, tr1::ITEM_ROOM);
 }
 
+#include "city_brawl_spar.inl" // BRAWL
 spar::Target spar_find(uint8_t* lara) {
-    spar::Target best;
+    spar::Target best=city_opponent(lara);
     const auto here = street_pose(lara);
     for (const auto& npc : g_npc) {
         if (npc.walking || npc.turning || !spar_person(npc.item)) continue;
@@ -118,6 +121,12 @@ int walk_candidate(uint8_t* lara,bool contact) {
     const auto p=street_pose(lara);
     int best=-1;
     float score=1e6f;
+    const auto t=city_opponent(lara); // BRAWL
+    if(t.item>=brawl::first){
+        const street::Local v{std::sin(t.bearing)*t.distance,std::cos(t.bearing)*t.distance};
+        const float rank=contact?fight.swing.score(v,0):v.v+.75f*std::fabs(v.u);
+        if(encounter::Swing::inLane(v,0) && rank>=0){score=rank;best=t.item;}
+    }
     for(const auto& npc:g_npc){
         if(npc.walking || npc.turning || !spar_person(npc.item))continue;
         auto other=item_at(npc.item);
@@ -161,10 +170,10 @@ void spar_pre() {
         int i=walk_candidate(lara,false);
         if(i<0)i=spar_find(lara).item;
         if(i>=0){
-            const auto p=street_pose(lara),b=street_pose(item_at(i));
-            auto side=street::relative(p,b.x,b.z).u;
+            const auto p=street_pose(lara);
+            auto side=i>=brawl::first?city_opponent(lara).bearing:street::relative(p,street_pose(item_at(i)).x,street_pose(item_at(i)).z).u; // BRAWL
             fight.swing={side<0?spar::Left:spar::Right,0,i};
-            street::state().partner=i;
+            street::state().partner=i>=brawl::first?-1:i; // BRAWL
             fight.consumed=true;
             at<uint32_t>(g_base,tr1::RVA_INPUT_FLAGS)&=~action;
             if(cfg_testing())log("street: moving attack near %d speed %d",i,int(at<int16_t>(lara,tr1::ITEM_SPEED)));
@@ -189,6 +198,7 @@ void spar_pre() {
 }
 
 bool spar_approach(uint8_t* lara, int item, const spar::Sequence& seq) {
+    if (item>=brawl::first) return city_approach(lara,item,seq); // BRAWL
     if (!spar_person(item)) return false;
     auto target = item_at(item);
     auto a = street_pose(lara), b = street_pose(target);
@@ -292,6 +302,7 @@ void spar_alert(uint8_t* lara, int victim, bool alarm) {
 
 bool spar_hit(uint8_t* lara, const spar::Sequence& seq) {
     int i = seq.locked;
+    if (i>=brawl::first) return city_contact(seq); // BRAWL
     if (!spar_person(i)) return false;
     auto it = item_at(i);
     auto a = street_pose(lara), b = street_pose(it);
@@ -415,7 +426,7 @@ void walking_strike(uint8_t* lara) {
     fight.style=spar::Original;
     const bool hit=q.locked>=0 && spar_hit(lara,q);
     if(cfg_testing())log("street: walking contact intended %d actual %d",swing.intended,hit?q.locked:-1);
-    if(hit){street::state().partner=q.locked;return;}
+    if(hit){street::state().partner=q.locked>=brawl::first?-1:q.locked;return;} // BRAWL
     const int i=swing.intended;
     if(!spar_person(i) || !spar_clear(lara,item_at(i)))return;
     auto& s=bodies[i];
@@ -434,10 +445,11 @@ void walking_strike(uint8_t* lara) {
 }
 void spar_tick(uint8_t* lara) {
     if (!spar_ready()) return;
-    if (fight.grace) --fight.grace;
+    if (fight.grace && !--fight.grace) fight.flinch=-1; // BRAWL
     if (fight.notice) --fight.notice;
     fight.defence.step(fight.busy && fight.aim && fight.seq.move==spar::Guard && !fight.seq.hits,
                        (raw_input_flags() & tr1::IN_SLOW)!=0);
+    city_incoming(lara); // BRAWL
     if (fight.alarm) --fight.alarm;
     if (!g_scene.on && !g_run.on && !fight.alarm && at<int16_t>(tr1::lara_info(),tr1::INFO_RIGHT_FLASH) > 0) {
         spar_alert(lara,-1,true);
@@ -471,7 +483,8 @@ void spar_tick(uint8_t* lara) {
         q.locked = -1;
     }
     // During a paired move, the approach sweep and npcs_push own the spacing.
-    street::state().partner=q.weaving() || q.striking() ? q.locked : t.item;
+    const int partner=q.weaving() || q.striking() ? q.locked : t.item;
+    street::state().partner=partner>=brawl::first?-1:partner; // BRAWL
     int a = spar::first + q.move;
     if(q.striking() && fight.style!=spar::Original && street::state().cabinBytes)
         a=spar::firstStyle+int(fight.style)-1;
@@ -488,6 +501,7 @@ void spar_tick(uint8_t* lara) {
         at<int16_t>(lara,tr1::ITEM_ANIM)=int16_t(spar::first+side);
         at<int16_t>(lara,tr1::ITEM_FRAME)=int16_t(7-fight.defence.active);
     }
+    spar::follow(spar::shown(), q.move, q.tick); spar::shown().told = true;       // (facing.cpp lays the stance over it)
     if (!q.tick && q.move != spar::Guard) log("spar: %s item %d", spar::names[q.move], q.locked);
     if (q.weaving() && q.tick == 0) sound::play("spar_step");
     if (q.striking() && q.tick == spar::contact[q.move]-3) sound::play("spar_swish");
@@ -497,7 +511,7 @@ void spar_tick(uint8_t* lara) {
         if (!hit) log("spar: miss");
     }
     if (q.move != spar::Kick) fight.finish = 0;
-    if (!fight.finish) spar_view(lara,(q.weaving() || q.striking()) ? q.locked : t.item);
+    if (!fight.finish && partner<brawl::first) spar_view(lara,partner); // BRAWL
 }
 
 // Map the same watch, run and counter gestures to the model's own joint layout.

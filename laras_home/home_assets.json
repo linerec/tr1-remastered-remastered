@@ -1,15 +1,15 @@
 {
  "authoredParts": [
-  "215224b13f38ec088f2a3b31f8c7bfb4c6286678714a2d19f94e3cf9d3a4059e",
+  "07fc940307b0a3a97dcbcd0fc0f17f8fccfadd7274f5cbbd13e65f6a53db2d4f",
   "247e75b0a77095feb56a4d925140662cec13700bcdde9085b13b3984adf3caf4",
   "2a53809e3b03641559ee21cabb98c7cc820670c50ac72c0e02ed6d484ae50619",
   "3f5a5b8b3b57bbdc5f5bb747c6ba5288fd592af55d53190cb4d222a23446f156",
   "3f8a5bfb0a89cd69a885b0b40c0237cf8ceb9a889f6bf792835dfc3967f7bf0b",
   "464b04614657008a2d632d7093e7ed238ce31c0db7d3eaf9b2fddb86bacfa60e",
   "4ab47d341b24aab237a9099cd86222e4787286a83a5041eb6f3b90c2244625cd",
+  "5cc5c1e55b1bd74492b73de88155554da176db9cd3f48eb4099ff81d32129d8b",
   "64e323e51666f341e6df009dd6b2e8ed1bb63a9c66698ffabd38462d2b276a5c",
   "7008584590568d15dd06f0f99afcd73745733e5122899a8bc7ed918fef530134",
-  "70846880c52a6f4490f624932266064f283efc29b0cf14dee632ae988f1e9305",
   "82f9bdd9603c76121cf18d88c4bdcda3267cf7034e44da08a660da85782750b6",
   "8ed0ba94850428ee687eef39dbfa208b3692068a506eb7e505e10f9bdbd1f94c",
   "9c03b254a8d17e797a9a5974b66f33bc63fc7be5af40b7e4dce4c38c81381c17",
@@ -19,10 +19,10 @@
   "b45be507d90669d5a37b0a458af0136267ebf768fb50f5b13c5eab719e16b627",
   "ba4bce1be65d12ea731b988a6eeaa1ac8676a16a8bb7e22f7dce81a813cc1c7f",
   "c9f46e95e0911d102b20c3aca704179385485e7119e876563a50936ff5a1f63c",
+  "ce099d2516906c565bc138fe7d5ec2c0b77926c1b3f1c674c3cbeafb0584c63f",
   "dedf0754f33e9dd30282a7cdf2efe9cec8cb5899846f8bad7384237a1924507f",
   "ed54bf5baeddad563b7172b5dcb9c4704496d9dd29783ff7788f64c3e4ea97c2",
   "eef9551a51e84778b89a90cf6700ff717e21c916299bba341faceb26794a1a6e",
-  "f2a153c519f23e9a62a217339351aeb3a0c6c74673016c14ed9d7a74b8531d33",
   "fc97513aa405b4d4db0188a69d19ef9cb457ce33bab37a54c6bb0a7cdc7dea5e"
  ],
  "dependencies": {
@@ -69,7 +69,7 @@
   "DATA/GYM.DRV": [
    "derived",
    "",
-   "63b4479be0ee971cab062b487aa6e39b083435bd8ac1245047c857b71a771f4b"
+   "c3135cd5b0d8cfbe103ec47076fd9c6c67c177b3b6d299b433a9781a19ff6b27"
   ],
   "DATA/GYM.GRP": [
    "derived",
@@ -84,7 +84,7 @@
   "DATA/GYM.LND": [
    "sidecar",
    "",
-   "4ea0e69b71257322d5c41aa2f18f9a276573d3eebd66b1d127336b185ab92c7a"
+   "5b1aa8401e413dd581871290c6a7df9f773bae78430d36db7ae0e937fd7ba561"
   ],
   "DATA/GYM.MAP": [
    "mix",
@@ -104,7 +104,7 @@
   "DATA/GYM.PHD": [
    "mix",
    "1/DATA/GYM.PHD",
-   "acf3fce7f92fd5947a537315e78c00aeb1541c335a6b46c6576ce0fe10470c9d"
+   "86784cc6c1a5c8ddd93b2af11c3fb72f71ce9aa6534ffa81421546ccaef86784"
   ],
   "DATA/GYM.RWT": [
    "sidecar",
@@ -129,12 +129,12 @@
   "DATA/GYM.TRG": [
    "mix",
    "1/DATA/GYM.TRG",
-   "b7d82bbae2c6f9877dd367e6a8f781af2d1ec303ca29b485df0cbce5b72f74c2"
+   "09843619ea65c3c2c04ec21950315469a19a23799de928d8a8955c40c59a6273"
   ],
   "DATA/GYM.WCL": [
    "sidecar",
    "",
-   "bf424b809a78ba9b12dc39224ffa8d9fc89395921af739e99c1f87bf3552e43b"
+   "b326126b2b0e0023ac5b9c999fc97260d4af615ffb24295e9901ce0d1b90a807"
   ],
   "DATA/GYM.motions.json": [
    "sidecar",
@@ -2916,25 +2916,95 @@
    "",
    "219f41c65e76d87a6ce47cbfe7f9da60ee5fcd52ac9b632da60fb59c48c2f862"
   ],
+  "trr_quests/beacon.ko.quest": [
+   "authored",
+   "",
+   "407a4b4b135810f7d8784623d03d575006fdf010ca4a5aa8037a7737e21a981f"
+  ],
+  "trr_quests/beacon.quest": [
+   "authored",
+   "",
+   "85f3b7823ceed846fdff165f7aabe5a0eb085a3831f90602b28fab35bd03976f"
+  ],
+  "trr_quests/dagger_door.ko.quest": [
+   "authored",
+   "",
+   "35fbb49cc2b1a9a96891bfd36ed897e60a50cc0ecfa98786c0d2cbcbd98c9502"
+  ],
+  "trr_quests/dagger_door.quest": [
+   "authored",
+   "",
+   "816bcbb02d6402999fc46cd999126f1cc91dada40198e29a489945f1c607c862"
+  ],
+  "trr_quests/dagger_play.ko.quest": [
+   "authored",
+   "",
+   "3970e88dd117d29e8f1261e5c90fd38103ab82c74462188e051163ebb9b59764"
+  ],
+  "trr_quests/dagger_play.quest": [
+   "authored",
+   "",
+   "a9fcda631723f8e6064a5bd25ece67989da88687e1779d75ce34d9e38b389634"
+  ],
+  "trr_quests/dagger_roofs.ko.quest": [
+   "authored",
+   "",
+   "8495164274ae5246d0a6c1ed4557733cda926a6bf14cabda3eb8fc3e6d72dfd7"
+  ],
+  "trr_quests/dagger_roofs.quest": [
+   "authored",
+   "",
+   "cb73898d163f1f8bd9abf40646d125d6adc6f9710a05c607ffce0936b6ddff4f"
+  ],
+  "trr_quests/dagger_shen.ko.quest": [
+   "authored",
+   "",
+   "099db6fcca0a82cc13e0099c12adcaf4693da7fadba69e12319717698bc5e200"
+  ],
+  "trr_quests/dagger_shen.quest": [
+   "authored",
+   "",
+   "f5a01eb7b7047bd7d909d69511fc62ec70bcaad28db2c52b92d4ba6c3fa88b31"
+  ],
   "trr_quests/errands.ko.quest": [
    "authored",
    "",
-   "4094ee2025b1432d8fba4f17749a9a6bf13414ee09d3518344c4a031e0493551"
+   "611cd7bae96b733f02d6749ab988f5506748d0db5b06b6febae7660c041598e7"
   ],
   "trr_quests/errands.quest": [
    "authored",
    "",
-   "1a49c6488e84092d031aaabeeb8a90af84b3beef7a74077069a6df8b507a40ae"
+   "a84e6e57ea2008b5f5d97a72f13f2b932e02f04d577a1a1f7a504d90f9183e51"
+  ],
+  "trr_quests/highstreet.ko.quest": [
+   "authored",
+   "",
+   "52516fb2bb3bc455686c648838f7a2cb755cb3958359b6a626d8d6584e08fea5"
+  ],
+  "trr_quests/highstreet.quest": [
+   "authored",
+   "",
+   "cff9978c9395feba7990384ce80f355e245a29173f898ec5822b58501b81ff80"
   ],
   "trr_quests/home.ko.quest": [
    "authored",
    "",
-   "8e7507123849fa47d5db1bd2823328aaebe2e6eafebee53c32e36f8d740f7479"
+   "dba4159f45ef34e0a6a879bd3465cd1588c7c0b4a43e3538edae042d3f729479"
   ],
   "trr_quests/home.quest": [
    "authored",
    "",
-   "f5cfca16de653a505f6b9037c29f2c63ec44d465b1a08f527d5756d1c6c6208b"
+   "d83a17c91a387c6c4e129fb0326f3b146ae27e0ffc95f2ba6f6d55443eb84cc5"
+  ],
+  "trr_quests/hook.ko.quest": [
+   "authored",
+   "",
+   "312d62c832f63af1651e0a1153f75dbbf973110c53776dc3b423344ef6cf530e"
+  ],
+  "trr_quests/hook.quest": [
+   "authored",
+   "",
+   "3803cdc604d062369f28baf4ad1d517d373c9740c516f9eda3507b66d303e3a6"
   ],
   "trr_quests/kingsmere.ko.quest": [
    "authored",
@@ -2944,7 +3014,77 @@
   "trr_quests/kingsmere.quest": [
    "authored",
    "",
-   "de9c391e91edf3d3206224f6f49e327c6030727a0756990bcd47585479b84c6e"
+   "276bb744d773f8e0fd79e7df1eabfb92af02caf1410ac1a12bc24b24e4712235"
+  ],
+  "trr_quests/lamp.ko.quest": [
+   "authored",
+   "",
+   "acc384228896098c4053cf1f60dc1f535b1b61679aa2d121d5702014293b0627"
+  ],
+  "trr_quests/lamp.quest": [
+   "authored",
+   "",
+   "812c72ad685061fb56ca99f7e4f8604881ce123a85f31c9464be7970dfcf125a"
+  ],
+  "trr_quests/museum.ko.quest": [
+   "authored",
+   "",
+   "80d72189686b54814ba8b8d0c80f1ccce21b8d5a000b9480f29414985ef2adae"
+  ],
+  "trr_quests/museum.quest": [
+   "authored",
+   "",
+   "de7c952e7f2ab3c0b040f91e7bb80745a79d66a16edfabbfd439a5250babb61c"
+  ],
+  "trr_quests/playground.ko.quest": [
+   "authored",
+   "",
+   "b1054bed670aa828c62b4311d48c2c4ea6926d99a6c877e57d6695e0c0deb280"
+  ],
+  "trr_quests/playground.quest": [
+   "authored",
+   "",
+   "23e14b0f8813c0606d59c51b31e9ce43664ed4307cba7b478575ccc890f17029"
+  ],
+  "trr_quests/rig.ko.quest": [
+   "authored",
+   "",
+   "c29e2fcd8e7d4730a072d3dc5f73a88aed4d38ac2d9f4042767dbdb015578712"
+  ],
+  "trr_quests/rig.quest": [
+   "authored",
+   "",
+   "0acf929c805a4be2c1b98da04cbd825917009733ffa890f61c801f1bba703a99"
+  ],
+  "trr_quests/ropeway.ko.quest": [
+   "authored",
+   "",
+   "6366b7c78191d7a5992f36ca2ad04e1c62e0e1de9110592ae3919230480044fe"
+  ],
+  "trr_quests/ropeway.quest": [
+   "authored",
+   "",
+   "dac79844753835b7d69139a05a6393a4c4484cafe76aeada4bda9a5e79aaa003"
+  ],
+  "trr_quests/shop.ko.quest": [
+   "authored",
+   "",
+   "83a2d6e3a0f753cae1c3760330eda430058057405b6bf6bd26f6977febd47c9e"
+  ],
+  "trr_quests/shop.quest": [
+   "authored",
+   "",
+   "ffcd15ca9b0307a865b6d90232187b9abfa88781329c1b17f8a241d00e229d50"
+  ],
+  "trr_quests/venice.ko.quest": [
+   "authored",
+   "",
+   "dafce7eb46974e859539cf9408f90ccc66c3dfa0a0d8030ca81061dbe95d536f"
+  ],
+  "trr_quests/venice.quest": [
+   "authored",
+   "",
+   "228b735e104dd9dd554ff6f191aa134bf057dbf49cba8d4ef322b21f063c8bbe"
   ],
   "trr_sounds/babble_a.wav": [
    "audio",
@@ -3075,6 +3215,71 @@
    "authored",
    "",
    "946ceab0d6b0e24792bda4f2bc01884dca4abd30d5d34e94f43ddbbeb96aba65"
+  ],
+  "trr_sounds/fiddle_broom_a.wav": [
+   "audio",
+   "",
+   "8be8d3e38ef9f168151d7a339c857896fd5800ce78daac19b55ef20fa74b68e9"
+  ],
+  "trr_sounds/fiddle_broom_b.wav": [
+   "audio",
+   "",
+   "50752589a0f117cfb815d2c47bd5a7bf9a1d20576d78b50a20b634f7891a98de"
+  ],
+  "trr_sounds/fiddle_end_a.wav": [
+   "audio",
+   "",
+   "26fdaaa2bcdfa0babc918e40d96133c3561f58d67918c8a481356284a64f775d"
+  ],
+  "trr_sounds/fiddle_end_b.wav": [
+   "audio",
+   "",
+   "f9ba44e8ba919ec13a08f7a527f5f252484f96ed87234cb2c932664836596e80"
+  ],
+  "trr_sounds/fiddle_fire_a.wav": [
+   "audio",
+   "",
+   "81ef421823d45c7890f3a8844c175f391a9e0517d2569093800b688e1a4c3d43"
+  ],
+  "trr_sounds/fiddle_fire_b.wav": [
+   "audio",
+   "",
+   "1e0a45ea0d72b531faeb42c4971c38bae27a342a9edf5bd99057dbfdd2c0aeda"
+  ],
+  "trr_sounds/fiddle_fire_c.wav": [
+   "audio",
+   "",
+   "a57928c5012fe3e95cf2b20a5378617902d684bbe2f8f0fe2ea06aa74ae9aff2"
+  ],
+  "trr_sounds/fiddle_rise_a.wav": [
+   "audio",
+   "",
+   "fbef487a9df392c7b1547b33fe40519139896c2ece71248b7470eccd64853d52"
+  ],
+  "trr_sounds/fiddle_rise_b.wav": [
+   "audio",
+   "",
+   "25c93a11dd30683303eaabbafa09017f1c7deb69c22eab8d72fb2cd42f96138f"
+  ],
+  "trr_sounds/fiddle_rise_c.wav": [
+   "audio",
+   "",
+   "bc75137082742090cd90ae549272433f1d81e05000f73bff8a21f5e6521f5c5d"
+  ],
+  "trr_sounds/fiddle_thin_a.wav": [
+   "audio",
+   "",
+   "de71a7c80dccbcbd097d8d7afb621699cae858e4c0c44e0f12c978c5def95a39"
+  ],
+  "trr_sounds/fiddle_thin_b.wav": [
+   "audio",
+   "",
+   "01f4a8e43032a1117e741d044c28ca63e50f5e1d36bfdcd40856aa0e1e26a3cd"
+  ],
+  "trr_sounds/fiddle_thin_c.wav": [
+   "audio",
+   "",
+   "b3332929b9defc286d96d03ec67efba222e9e7240dc1ea0ddfd18b020d886706"
   ],
   "trr_sounds/film_00ca9b0d0e318aed.wav": [
    "audio",
@@ -4064,7 +4269,7 @@
   "trr_sounds/home.sound": [
    "authored",
    "",
-   "515e60823d414673b9474645ab1b2478c39fb932a32b282f87bc2242ee3fae82"
+   "30bd5d0e679e49bb0ca02f18314d2cb287d488e2ce644b1d3646e78e47c3a69f"
   ],
   "trr_sounds/house.sound": [
    "authored",
@@ -4090,6 +4295,91 @@
    "sidecar",
    "",
    "cc6f10dd6854c596fa16c507e880264d54e2b58ad4e705536a5b213e8cd3d2a8"
+  ],
+  "trr_sounds/museum_amber_tick_a.wav": [
+   "audio",
+   "",
+   "164d37812fed30ece93153932d5aff029bae1b1216d765ffb711504b997e286e"
+  ],
+  "trr_sounds/museum_amber_tick_b.wav": [
+   "audio",
+   "",
+   "c672e28f33572441c038cdb80e51da60fa9fe59a668a03435115722bb07b8d20"
+  ],
+  "trr_sounds/museum_amber_tick_c.wav": [
+   "audio",
+   "",
+   "ca7443b5746102d9c4a3046e509e0e412e1b4fc88cdaaa8ce0d2817d0b5fef55"
+  ],
+  "trr_sounds/museum_brass_step_a.wav": [
+   "audio",
+   "",
+   "61606e27df9eb3c3ff66c4d8f3a2df582d9f2a2272330b4e7bb855ebbb8af58a"
+  ],
+  "trr_sounds/museum_brass_step_b.wav": [
+   "audio",
+   "",
+   "d1b3ddd6c5c5402e19d21a802c845a1553bb7d229c383d2daa174fc1eced9d2c"
+  ],
+  "trr_sounds/museum_brass_step_c.wav": [
+   "audio",
+   "",
+   "d642b902f91e4e0186c7d8209df1817154f8f771eefa4b2062a7d1b34011a9ca"
+  ],
+  "trr_sounds/museum_crate_knock_a.wav": [
+   "audio",
+   "",
+   "d3dabded23f24ccbe4fb5087d76bee91e0a73e36d13d4bbce5b98b85ab4f1467"
+  ],
+  "trr_sounds/museum_crate_knock_b.wav": [
+   "audio",
+   "",
+   "ef7743251c2d110e7c3e74eb2e320ef99c05ddfd4ee6862cec996170c3f37e8c"
+  ],
+  "trr_sounds/museum_crate_knock_c.wav": [
+   "audio",
+   "",
+   "4648c4a0df32bb6dfa3b0c46bf53be3aaff4886e1a8a03850eb1b3a439fa19e7"
+  ],
+  "trr_sounds/museum_lay_a.wav": [
+   "audio",
+   "",
+   "759c444da32b92c86106ff7aa9cf5cf7a1c9e0d179340b9e84ea450d576a951e"
+  ],
+  "trr_sounds/museum_lay_b.wav": [
+   "audio",
+   "",
+   "a2682f926e42e5931957b98cd7d6d56e0c45614972679b007063cca04ecc3122"
+  ],
+  "trr_sounds/museum_pivot_a.wav": [
+   "audio",
+   "",
+   "b736158fffd4dd320aa123ea7fb27dea558ac6dfe5af8a8b87f18f4e2d22d136"
+  ],
+  "trr_sounds/museum_pivot_b.wav": [
+   "audio",
+   "",
+   "11d986d1a8cfb740afdfd710183261b233a7b24f2bdf8772b70720aa07205ef1"
+  ],
+  "trr_sounds/museum_pivot_c.wav": [
+   "audio",
+   "",
+   "678d1abf59ec9b7cb216f22b9867c83c0c61316e2030a7eedf080d3a3cc388aa"
+  ],
+  "trr_sounds/museum_port_air_a.wav": [
+   "audio",
+   "",
+   "67aca5cbdd413e727cf8cf7f5cef35562e2bb2d5773718db15a8986e6776c5c2"
+  ],
+  "trr_sounds/museum_port_air_b.wav": [
+   "audio",
+   "",
+   "69f671ad48ae02fb64d1d78b22648b947c3bd5e7f02c1950ab0b971933269b43"
+  ],
+  "trr_sounds/museum_port_air_c.wav": [
+   "audio",
+   "",
+   "0e7541c689c41533634301b6c502cf447d39bc5ebb221f35a68cf46d92692eca"
   ],
   "trr_sounds/organ.wav": [
    "audio",
@@ -4416,6 +4706,218 @@
   "trr_sounds/reel15_sfx.wav",
   "trr_sounds/reel33_sfx.wav"
  ],
+ "inventory": {
+  "companions": {
+   "trr_city/air.map": "City/air.map",
+   "trr_city/beach.cloth": "City/beach.cloth",
+   "trr_city/beasts.trp": "City/beasts.trp",
+   "trr_city/blood.dds": "City/blood.dds",
+   "trr_city/citizens.dat": "City/citizens.dat",
+   "trr_city/city.snd": "City/city.snd",
+   "trr_city/city.tex": "City/city.tex",
+   "trr_city/city.trc": "City/city.trc",
+   "trr_city/country.look": "City/country.look",
+   "trr_city/cry.snd": "City/cry.snd",
+   "trr_city/deep.snd": "City/deep.snd",
+   "trr_city/deep.trr": "City/deep.trr",
+   "trr_city/far": "City/far",
+   "trr_city/fight.snd": "City/fight.snd",
+   "trr_city/footsteps.snd": "City/footsteps.snd",
+   "trr_city/gunfx.dds": "City/gunfx.dds",
+   "trr_city/hill.look": "City/hill.look",
+   "trr_city/joy.snd": "City/joy.snd",
+   "trr_city/kingsmere.folk": "City/kingsmere.folk",
+   "trr_city/kingsmere.map": "City/kingsmere.map",
+   "trr_city/lara_moves.bin": "City/lara_moves.bin",
+   "trr_city/leaves.art": "City/leaves.art",
+   "trr_city/litter.map": "City/litter.map",
+   "trr_city/minds.dat": "City/minds.dat",
+   "trr_city/mist.map": "City/mist.map",
+   "trr_city/museum.mus": "City/museum.mus",
+   "trr_city/people.tex": "City/people.tex",
+   "trr_city/people.trp": "City/people.trp",
+   "trr_city/print1908.dds": "City/print1908.dds",
+   "trr_city/rewind.snd": "City/rewind.snd",
+   "trr_city/rooms.trr": "City/rooms.trr",
+   "trr_city/ropeway.snd": "City/ropeway.snd",
+   "trr_city/sea/answer.ogg": "City/sea/answer.ogg",
+   "trr_city/sea/call.ogg": "City/sea/call.ogg",
+   "trr_city/sea/coin.ogg": "City/sea/coin.ogg",
+   "trr_city/sea/knock.ogg": "City/sea/knock.ogg",
+   "trr_city/sea/visit.ogg": "City/sea/visit.ogg",
+   "trr_city/sea/whale.ogg": "City/sea/whale.ogg",
+   "trr_city/shore.bin": "City/shore.bin",
+   "trr_city/street.snd": "City/street.snd",
+   "trr_city/street.tex": "City/street.tex",
+   "trr_city/venice.snd": "City/venice.snd",
+   "trr_city/voices.trv": "City/voices.trv",
+   "trr_city/whale.bin": "City/whale.bin",
+   "trr_films/models/peak_doors.fmd": "Gate/models/peak_doors.fmd",
+   "trr_films/models/towerdoor.fmd": "Gate/models/towerdoor.fmd",
+   "trr_films/sets/home_gate/city.tex": "Gate/sets/home_gate/city.tex",
+   "trr_films/sets/home_gate/city.trc": "Gate/sets/home_gate/city.trc",
+   "trr_films/sets/nothing/city.tex": "Gate/sets/nothing/city.tex",
+   "trr_films/sets/nothing/city.trc": "Gate/sets/nothing/city.trc"
+  },
+  "sources": {
+   "trr_quests/beacon.ko.quest": [
+    "quests/beacon.ko.quest",
+    "407a4b4b135810f7d8784623d03d575006fdf010ca4a5aa8037a7737e21a981f"
+   ],
+   "trr_quests/beacon.quest": [
+    "quests/beacon.quest",
+    "85f3b7823ceed846fdff165f7aabe5a0eb085a3831f90602b28fab35bd03976f"
+   ],
+   "trr_quests/dagger_door.ko.quest": [
+    "quests/dagger_door.ko.quest",
+    "35fbb49cc2b1a9a96891bfd36ed897e60a50cc0ecfa98786c0d2cbcbd98c9502"
+   ],
+   "trr_quests/dagger_door.quest": [
+    "quests/dagger_door.quest",
+    "816bcbb02d6402999fc46cd999126f1cc91dada40198e29a489945f1c607c862"
+   ],
+   "trr_quests/dagger_play.ko.quest": [
+    "quests/dagger_play.ko.quest",
+    "3970e88dd117d29e8f1261e5c90fd38103ab82c74462188e051163ebb9b59764"
+   ],
+   "trr_quests/dagger_play.quest": [
+    "quests/dagger_play.quest",
+    "a9fcda631723f8e6064a5bd25ece67989da88687e1779d75ce34d9e38b389634"
+   ],
+   "trr_quests/dagger_roofs.ko.quest": [
+    "quests/dagger_roofs.ko.quest",
+    "8495164274ae5246d0a6c1ed4557733cda926a6bf14cabda3eb8fc3e6d72dfd7"
+   ],
+   "trr_quests/dagger_roofs.quest": [
+    "quests/dagger_roofs.quest",
+    "cb73898d163f1f8bd9abf40646d125d6adc6f9710a05c607ffce0936b6ddff4f"
+   ],
+   "trr_quests/dagger_shen.ko.quest": [
+    "quests/dagger_shen.ko.quest",
+    "099db6fcca0a82cc13e0099c12adcaf4693da7fadba69e12319717698bc5e200"
+   ],
+   "trr_quests/dagger_shen.quest": [
+    "quests/dagger_shen.quest",
+    "f5a01eb7b7047bd7d909d69511fc62ec70bcaad28db2c52b92d4ba6c3fa88b31"
+   ],
+   "trr_quests/errands.ko.quest": [
+    "quests/errands.ko.quest",
+    "611cd7bae96b733f02d6749ab988f5506748d0db5b06b6febae7660c041598e7"
+   ],
+   "trr_quests/errands.quest": [
+    "quests/errands.quest",
+    "a84e6e57ea2008b5f5d97a72f13f2b932e02f04d577a1a1f7a504d90f9183e51"
+   ],
+   "trr_quests/highstreet.ko.quest": [
+    "quests/highstreet.ko.quest",
+    "52516fb2bb3bc455686c648838f7a2cb755cb3958359b6a626d8d6584e08fea5"
+   ],
+   "trr_quests/highstreet.quest": [
+    "quests/highstreet.quest",
+    "cff9978c9395feba7990384ce80f355e245a29173f898ec5822b58501b81ff80"
+   ],
+   "trr_quests/home.ko.quest": [
+    "quests/home.ko.quest",
+    "dba4159f45ef34e0a6a879bd3465cd1588c7c0b4a43e3538edae042d3f729479"
+   ],
+   "trr_quests/home.quest": [
+    "quests/home.quest",
+    "d83a17c91a387c6c4e129fb0326f3b146ae27e0ffc95f2ba6f6d55443eb84cc5"
+   ],
+   "trr_quests/hook.ko.quest": [
+    "quests/hook.ko.quest",
+    "312d62c832f63af1651e0a1153f75dbbf973110c53776dc3b423344ef6cf530e"
+   ],
+   "trr_quests/hook.quest": [
+    "quests/hook.quest",
+    "3803cdc604d062369f28baf4ad1d517d373c9740c516f9eda3507b66d303e3a6"
+   ],
+   "trr_quests/kingsmere.ko.quest": [
+    "quests/kingsmere.ko.quest",
+    "044ba112e0b2b9130d27d4f5e07c875f48380919ff6ac1ddd0e8184bc823fe11"
+   ],
+   "trr_quests/kingsmere.quest": [
+    "quests/kingsmere.quest",
+    "276bb744d773f8e0fd79e7df1eabfb92af02caf1410ac1a12bc24b24e4712235"
+   ],
+   "trr_quests/lamp.ko.quest": [
+    "quests/lamp.ko.quest",
+    "acc384228896098c4053cf1f60dc1f535b1b61679aa2d121d5702014293b0627"
+   ],
+   "trr_quests/lamp.quest": [
+    "quests/lamp.quest",
+    "812c72ad685061fb56ca99f7e4f8604881ce123a85f31c9464be7970dfcf125a"
+   ],
+   "trr_quests/museum.ko.quest": [
+    "quests/museum.ko.quest",
+    "80d72189686b54814ba8b8d0c80f1ccce21b8d5a000b9480f29414985ef2adae"
+   ],
+   "trr_quests/museum.quest": [
+    "quests/museum.quest",
+    "de7c952e7f2ab3c0b040f91e7bb80745a79d66a16edfabbfd439a5250babb61c"
+   ],
+   "trr_quests/playground.ko.quest": [
+    "quests/playground.ko.quest",
+    "b1054bed670aa828c62b4311d48c2c4ea6926d99a6c877e57d6695e0c0deb280"
+   ],
+   "trr_quests/playground.quest": [
+    "quests/playground.quest",
+    "23e14b0f8813c0606d59c51b31e9ce43664ed4307cba7b478575ccc890f17029"
+   ],
+   "trr_quests/rig.ko.quest": [
+    "quests/rig.ko.quest",
+    "c29e2fcd8e7d4730a072d3dc5f73a88aed4d38ac2d9f4042767dbdb015578712"
+   ],
+   "trr_quests/rig.quest": [
+    "quests/rig.quest",
+    "0acf929c805a4be2c1b98da04cbd825917009733ffa890f61c801f1bba703a99"
+   ],
+   "trr_quests/ropeway.ko.quest": [
+    "quests/ropeway.ko.quest",
+    "6366b7c78191d7a5992f36ca2ad04e1c62e0e1de9110592ae3919230480044fe"
+   ],
+   "trr_quests/ropeway.quest": [
+    "quests/ropeway.quest",
+    "dac79844753835b7d69139a05a6393a4c4484cafe76aeada4bda9a5e79aaa003"
+   ],
+   "trr_quests/shop.ko.quest": [
+    "quests/shop.ko.quest",
+    "83a2d6e3a0f753cae1c3760330eda430058057405b6bf6bd26f6977febd47c9e"
+   ],
+   "trr_quests/shop.quest": [
+    "quests/shop.quest",
+    "ffcd15ca9b0307a865b6d90232187b9abfa88781329c1b17f8a241d00e229d50"
+   ],
+   "trr_quests/venice.ko.quest": [
+    "quests/venice.ko.quest",
+    "dafce7eb46974e859539cf9408f90ccc66c3dfa0a0d8030ca81061dbe95d536f"
+   ],
+   "trr_quests/venice.quest": [
+    "quests/venice.quest",
+    "228b735e104dd9dd554ff6f191aa134bf057dbf49cba8d4ef322b21f063c8bbe"
+   ],
+   "trr_sounds/home.sound": [
+    "sounds/home.sound",
+    "30bd5d0e679e49bb0ca02f18314d2cb287d488e2ce644b1d3646e78e47c3a69f"
+   ],
+   "trr_vehicles/aldwych_gt.vehicle": [
+    "vehicles_def/aldwych_gt.vehicle",
+    "b189895a9918768b66b31bc46c52ab2e2e3452f842eb79facc331ac9458a7a93"
+   ],
+   "trr_vehicles/legacy.vehicle": [
+    "vehicles_def/legacy.vehicle",
+    "2b8be27cae361f695f0ee247c125366cb5c2dc19d1412604798f4e4900379d28"
+   ],
+   "trr_vehicles/moorland90.vehicle": [
+    "vehicles_def/moorland90.vehicle",
+    "8036b59125bfd39dba8efc566a66f69e80fdc43ea24dab449fa975725d041193"
+   ],
+   "trr_vehicles/westborough.vehicle": [
+    "vehicles_def/westborough.vehicle",
+    "1094cc7cfaa7fcf615e72235d14d32ec0061963d9b0b6636477723a3c5237888"
+   ]
+  }
+ },
  "native": {
   "TEX/1188.DDS": "fa8e843032d41f9ac8b874699f366ea8097409f36402458a47cbb282657f1bbd",
   "TEX/1204.DDS": "6c36a733366287631a923374c6b8e4f74878ac7baa8d6bb5a5cc5e258e28407a",
@@ -4423,19 +4925,50 @@
   "TEX/1206.DDS": "e2e48621f8f1d444825965db8a19b8d850adc62500c906b1d57643bc3d14edd1"
  },
  "needs": {
-  "trr_city/citizens.dat": "a3bad4686f6de2507716ca793d8db954375863082289b06f2805f8e43638db93",
-  "trr_city/city.snd": "5fbfd049da9325df3be24cc3ca3d5896760d59a0f2cb6f10ad0c8361b510284f",
-  "trr_city/city.tex": "09817d65a52a7ef62d5cddd3a4abbce9288ee1a06b6dce95ec483178131e13cf",
-  "trr_city/city.trc": "e839744d57fdeeea9406ed2a4a5eb103b0aa521182ae0b555d573fd174b7a018",
+  "trr_city/air.map": "fc68e36b8d64863c01c994fa035870283d914a83e05642a6e4f251bc07a42d32",
+  "trr_city/beach.cloth": "2bed33c8c921f07441580b3e22e0fccb6f498c423fa586018173b7d1c9df6de5",
+  "trr_city/beasts.trp": "bc717b533a0928f758a6e98099db7838d683baacaafe96bb5a13d4f7e53f2ae3",
+  "trr_city/blood.dds": "cca778b54f7bc47e348ed035bc0cc8f0909b4a70b165dee48f3a24a3bddb4914",
+  "trr_city/citizens.dat": "5ca71ff7922adf1274758eaa7e80bcf71a419f1e58b5465e0cbde73fefb82926",
+  "trr_city/city.snd": "94f48ef9fb9c54ab352f479d114df57b41a3aaf6c6740983c77d573cfbdea092",
+  "trr_city/city.tex": "1025b2b8042401daf7f1db7568808a67f5c76604be09e11d857775fa0c52afe2",
+  "trr_city/city.trc": "c2df29bad594819eacab313ca7ffd73846eb9f8ff8dd452ba6e9a5d352977e4a",
+  "trr_city/country.look": "708fd47bdab2198a663db34ee668501f81477832ced4ff243eaaa131ea14a5e9",
+  "trr_city/cry.snd": "645fb390f96243d9709c1147767b98556170e1a732f3c4158196f75174b3f3e0",
+  "trr_city/deep.snd": "330cb0050957f8f8ed71879f8a85082c4a8de13789409001a8ac7055bb444b40",
+  "trr_city/deep.trr": "5ba53eaeb21ef4d6b402e05c67707504c86264c0333815933fe5e7674f7fb9f9",
+  "trr_city/far": "b4f229b2e76e211beaa1d69f6b82fe863e7a2aea922667309309bbc78cabc5ba",
+  "trr_city/fight.snd": "45edea18d174ecf4371660aab9aa2fffa021a0a53d3ad5ff3d037f40a5d7fec7",
   "trr_city/footsteps.snd": "b1c3b04a5642bbcf2802e52a183e68029cd3ac47a3ab598bca580cbb068492c5",
-  "trr_city/kingsmere.folk": "ac59476feab4e90b662a52367e18385b9d9f34e198f3f8eb41aa9ea10ea86482",
+  "trr_city/gunfx.dds": "068d22b492fff18a0cc2de59b06155a07abbb609b0ca13a715706935c412fa66",
+  "trr_city/hill.look": "cdb8b228363de19f0fac3ea9ffd861bf5763b962691d7503c3feb5f80418b929",
+  "trr_city/joy.snd": "7fa8775f5647e608f51dcbd00cafd1ec063056f0e345023668ff995f504456cc",
+  "trr_city/kingsmere.folk": "fb04e47fcdd246af952f4cf8c9a1f7a7fe7c3080015378ed043009b16c3f66e8",
   "trr_city/kingsmere.map": "45a692d4b93f7eb9e3b93724b5f1869c0252cce1deda4dc23eb334c3dfe13630",
-  "trr_city/minds.dat": "e3b778e61183240fb94368c3d17e0ea6d207279ddb1c293354f8a741348b1a41",
-  "trr_city/people.tex": "b8869f516f75c18aae5405ed1eccd0d220c6a0e61353886c6a57bdce59e78caf",
-  "trr_city/people.trp": "4a208bc356befc2b7de5b3b69dc3401cf1368461db2c59958fe7a57c687f3c80",
+  "trr_city/lara_moves.bin": "0bf5fee3006c2797f7a1ae9ee112ab0905ebd0f5a92fa7b2dccc8e270f8ba9e6",
+  "trr_city/leaves.art": "dbac59bb031ff11cf86f427ec3cc7d1485e634f3c08c93675baf97f258924cf8",
+  "trr_city/litter.map": "2b374f6e30c8f0d7f0e3e71c2acc03969c3c05b732d271cd7b6258fb23b66cda",
+  "trr_city/minds.dat": "4c3414d1183ecefdfdf378f5d1cb580c62d3b3589e52d56f533ffe2782381861",
+  "trr_city/mist.map": "843a51a2d0727636ab1db12e875f33f8fb606cb5eb0d191556ca93fed3906b09",
+  "trr_city/museum.mus": "bbb29fffa6c77ed6cf8259d28dfdec73fb6e06e4f594a974f72c1ccec8931161",
+  "trr_city/people.tex": "99e8c246cf217b229dd19408591a9c91e69aa340cfa9454737a9d3ce3b1e8481",
+  "trr_city/people.trp": "d0ce00baf14fdae2e21de28cafbfa4dd2bf01c898298da4fb8d4300ff848839e",
+  "trr_city/print1908.dds": "9dca467954289b5d8799f1ff27e8d3b347c853a56f4fb9a221c972b822aa214d",
   "trr_city/rewind.snd": "a4707d4351d090f86ed643d9c976629ce7c80cbf19134a1865c78eb525922bd0",
-  "trr_city/rooms.trr": "6c5c7f288dc73f98f18a5b67fb47232ef19cc691a6440182c497571c08cbeb15",
-  "trr_city/voices.trv": "9406a819eb4a1a7ca2a976ec90eb821bece350b888bb0624bb8ad8ed860859c7",
+  "trr_city/rooms.trr": "47c489cc0e212aac30f1b8341b08583c0e96522840fcc951891757c3fd4aac8b",
+  "trr_city/ropeway.snd": "99b7b7c868b467eb448c1bb78d9351264931182f6d125a3485d5e01308d87b85",
+  "trr_city/sea/answer.ogg": "9c699aaacb66929b4eedd0540ff7cc19d2aa2e0aef348e30d2d34b451a0ca33d",
+  "trr_city/sea/call.ogg": "05a95f0571518c285c44a45a719f2444cac33a2d573aae89439379d54ff7d17d",
+  "trr_city/sea/coin.ogg": "7ecf9a6b7a64960fffc550add81bf627f3f4953b7c733bfcfe5afddea1e423ce",
+  "trr_city/sea/knock.ogg": "df17f6113bc109adc3f1638e8655f698098e8585f9a2f23676472a9b6dec1ed0",
+  "trr_city/sea/visit.ogg": "56c63a77d9521ea01a2770cf768f604784ed7b46c5e7f34cd84089a656b6d74b",
+  "trr_city/sea/whale.ogg": "9360f60d97318263f54943e081ddf14d28218eb4873f8a86b2021a7fda767e87",
+  "trr_city/shore.bin": "300e8c3ea617745ce3b38c106bcf63b817ad7c94f2bcccf7c0312c88ba8d30b2",
+  "trr_city/street.snd": "c862723d7a24364c6e0537125fc857b5b143c0e774c478bf8482a34c8980ef41",
+  "trr_city/street.tex": "d56b28dda15b61456e5164baed11c312ae088a190009064f75dcb14f93f2eb53",
+  "trr_city/venice.snd": "e27e0319c61588ffdf58c9ab7c7b17583d44b56e3571367743d97891ae59c1f9",
+  "trr_city/voices.trv": "7e33bd1f1eb24c726ab1cf9c72f6f2e3adfc4734b142e5be787d173942ca9237",
+  "trr_city/whale.bin": "c198dc653eba39a3261ee9a0c5d712054fc0f1eeac65cd47e108062028473911",
   "trr_films/models/peak_doors.fmd": "c62ba66b52df4783e404d353a3a9cd1ebb5f19b1aa0bd329ec52a1a92ac53523",
   "trr_films/models/towerdoor.fmd": "c24db9b2cfa2b5335a6abaa3ea7f82039ff49e0e23c8ab66d12acaf88f3733f5",
   "trr_films/sets/home_gate/city.tex": "7673313af3c4c7a2aa20bf85d73980084ab0650ea0bd0d9a4d576e92821c1234",
@@ -4448,10 +4981,14 @@
    "0d216290c02a6fd769a48e6d1ae46f2833bbc960290e9398b5ab44303d019aa9"
   ],
   "DATA/GYM.DRV": [
+   "63b4479be0ee971cab062b487aa6e39b083435bd8ac1245047c857b71a771f4b",
    "73aa017ed7b76a60f53a09219025a0439d0541af7b137b082337446671068b50",
    "a63dc4cf0cb7ecea0889c6dedb09192fb12b0d26bc7d62b93ac7ac11a3492c83",
    "f75696308ad9db6b031f559eca0f86bcc96d0fe582734eaba7e9320e5b86e520",
    "f91fdf97cf4baa568d06919137e724a7522866c5fe8631f8b2cda21998b4cc2d"
+  ],
+  "DATA/GYM.LND": [
+   "4ea0e69b71257322d5c41aa2f18f9a276573d3eebd66b1d127336b185ab92c7a"
   ],
   "DATA/GYM.MAP": [
    "178d7e1979e03c93339fdc1e92331448531a6ca4c04990b332d0ef64e7bc5420",
@@ -4478,6 +5015,7 @@
    "682f93ebc7ec52b29afc0f0dcc4b91ae96f16ce8c4503b16c375a4172bfd5ae5",
    "8752f7d73c6fc8fd41bf16d94a76a9b21b13b970cb6ef66151fa5e2dfffc9a91",
    "981d5a7b20c985b6ea63a56b5a057ab784dd03d9ace8496c9f012792432f1a31",
+   "acf3fce7f92fd5947a537315e78c00aeb1541c335a6b46c6576ce0fe10470c9d",
    "d33c7ebda73d609aa0ab5f989e0def28dd93dcab2baa2ee1f935e9e01769ac15",
    "d5c6d961bb2dbeb52546dc54a56e3aadc009d2c54b4707b42c9e4e40bb7a0680"
   ],
@@ -4495,8 +5033,12 @@
    "696dddf17bfa8c854a45c22e42a16c84aed232d2bee6f2d755117ba4b6c79917",
    "6c1cb3d5fa0fd39c0d287b073b7bba357f59ae7a4a7c49bdb5b418ded93a12ea",
    "969940a6104ed5b4788fb74c223c326c394cba8555d65ed09a52edba660abfc5",
+   "b7d82bbae2c6f9877dd367e6a8f781af2d1ec303ca29b485df0cbce5b72f74c2",
    "d05ac3d998e5adf097dbd2c3fbb8783fd37e5181dd619fe19b099d8d319584d6",
    "f6af0f3192f241825d206a9a096a55bad229ea49cb29bb28b402fa1f4a7f69a0"
+  ],
+  "DATA/GYM.WCL": [
+   "bf424b809a78ba9b12dc39224ffa8d9fc89395921af739e99c1f87bf3552e43b"
   ],
   "ITEM/ALDWYCHGT.TRM": [
    "76613fe9f0ebca053c2d50d3563ec85b5cef170c4dc0f88781a6321fb210fe37"
@@ -4643,14 +5185,17 @@
    "f41e1e858658c64291008176ee0b69baf0d7cb547cd0870c4a503565e318ac16"
   ],
   "trr_quests/errands.ko.quest": [
+   "4094ee2025b1432d8fba4f17749a9a6bf13414ee09d3518344c4a031e0493551",
    "94d06ac3eff820fd9c63bcc24a40c4f502734a5180b6751fb0e05217546e7eef"
   ],
   "trr_quests/errands.quest": [
+   "1a49c6488e84092d031aaabeeb8a90af84b3beef7a74077069a6df8b507a40ae",
    "e71b6c8544052a07489fd8963d7f4f4d0827006f55e909f38c7cb257b4d2e628"
   ],
   "trr_quests/home.ko.quest": [
    "4da55af45eb2e4fc95d1c0082813e8a435b03d32131ce76116da0193a568b162",
    "6c3ffd5fa5ad169955f462d21e82460d41861e20e95228411b2752028c9a72e3",
+   "8e7507123849fa47d5db1bd2823328aaebe2e6eafebee53c32e36f8d740f7479",
    "99e296cf76f4dc084c1341299fea7c6b23a6292696bf1a8154d6b38c6c277407",
    "bd8ee5c57637e0e2d3378cf61497e630ac5d3096a5f578e75a0a88e2a1c555b5",
    "d23cb69ceff9d2b30d6c5ed469b130187f65f3bb5be89e1c3914cdcf0b31bc2d"
@@ -4661,7 +5206,11 @@
    "9b102d9609496826d36d064f627b1d6dd22f7ea33d8c51c002237f5cbb70a5ca",
    "ab651e7e6406ef611910cce33626518a51b69579b0ffdc0d28b1ea799e8d8cf5",
    "d48d02ebf5272d4415a49ee06618157396d68c0acfdb9d79d6c65993ab1e7ddb",
-   "da357714eee9e3a99cf3339c73c3c149650be665c434c08d5443faa71c2bb0b4"
+   "da357714eee9e3a99cf3339c73c3c149650be665c434c08d5443faa71c2bb0b4",
+   "f5cfca16de653a505f6b9037c29f2c63ec44d465b1a08f527d5756d1c6c6208b"
+  ],
+  "trr_quests/kingsmere.quest": [
+   "de9c391e91edf3d3206224f6f49e327c6030727a0756990bcd47585479b84c6e"
   ],
   "trr_quests/scenery_npcs.quest": [
    "3fcecbd60723a81eeb40ba8c6e3f605ba32e4ef1294b67ecb95ade847183a85d"
@@ -5207,6 +5756,7 @@
    "e02a778a07ab69ec6d628c39fe580d0306f5077fe7fe9d8a127a64d2d6938503"
   ],
   "trr_sounds/home.sound": [
+   "515e60823d414673b9474645ab1b2478c39fb932a32b282f87bc2242ee3fae82",
    "934fba533af4e857f7629484eaa17170215844edbaaa778520309846dd7f6220",
    "99f846f97b940dffa486f5320b64a30ea9e86d179de670824cbdc916a8e0e5be"
   ],
@@ -5327,7 +5877,7 @@
    "cc265e7f687ce8872643bbaf817af7fb2e13afe37f8defcba1c4572553232417"
   ]
  },
- "reviewedRecipe": "a471a49a4d27aa38c94c1fa4af305b21c69bff53ef4b4f706c2bd9a7b290f70c",
+ "reviewedRecipe": "51512781dbd67991df9ad466e5a2a572ea2995865e9636663456f967db7caa85",
  "sources": {
   "1/DATA/GYM.MAP": "07c0dc28d20d94af60b954bebc910c86d1436d15a627ba00d7873888190c99c1",
   "1/DATA/GYM.PDP": "a58cf987854af10b26fee53c2da0ea80aa9e12d66decd8c3169338896e947557",

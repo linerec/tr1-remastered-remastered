@@ -509,7 +509,7 @@ def _(p):
     d.rectangle([0, 0, w, 44], fill=(204, 74, 44))
     p.words('KINGSMERE REGATTA', (10, 6, 246, 38), 'gill', (250, 240, 214))
     d.rectangle([0, 312, w, h], fill=(16, 44, 52))
-    p.words('AUGUST 23rd 1997', (12, 316, 244, 338), 'gill', (250, 240, 214))
+    p.words('JULY 19th 1997', (12, 316, 244, 338), 'gill', (250, 240, 214))
     p.words('teas on the slipway by Hobday', (12, 338, 244, 356), 'italic', (232, 180, 84))
     p.fade(.06, .08, 6)
 

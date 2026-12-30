@@ -22,8 +22,8 @@ inline Light sample(int ticks) {
     // between 08:00 and 17:00, then pass through golden hour and blue hour.
     const float hour = (town::minutes(ticks) % 1440 + (ticks % 90) / 90.f) / 60.f;
     const float t = hour < 12 ? (8.f - hour) / 3.5f : (hour - 17.f) / 4.f;
-    return {ease(t), ease(t / .51f) * (1.f - ease((t - .51f) / .4f)),
-            ease((t - .39f) / .29f), hour};
+    const float lamps = hour < 12 ? ease((t - .54f) / .22f) : ease((t - .42f) / .26f);
+    return {ease(t), ease(t / .51f) * (1.f - ease((t - .51f) / .4f)), lamps, hour};
 }
 // Test sessions can jump forwards to a time of day. Never rewind memories.
 inline int advance(int ticks, const char* hhmm) {

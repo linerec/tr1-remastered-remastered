@@ -158,7 +158,7 @@ a>17 hasmate | I'm married to somebody who says that twice a year. || 그 말은
 a>17 pri+ | I'm told so. Not often. || 가끔 듣는 말이에요. 아주 가끔요.
 a>65 | I'll have that framed. || 그 말은 액자에 넣어 둬야겠네요.
 a<18 | Eh? || 네? 뭐라고요?
-a<14 | You're funny. || 이상한 말 하지 마세요.
+a<14 | You're funny. || 재밌으시네요.
 
 == lend_money | dry shrug
 en lend me, give me money, borrow, some money, spare change, any change, give me a pound
@@ -280,7 +280,7 @@ tired hum+ | This is me refreshed. || 이게 푹 쉰 얼굴이에요.
 tired a<14 | I'm not. A bit. || 아뇨. …조금요.
 !tired | No, it's just my face. || 아뇨, 원래 얼굴이 이래요.
 !tired | Me? I'm fine. || 저요? 멀쩡한데요.
-!tired hum+ | I was going to say that to you. || 저보다 그쪽이 더 피곤해 보이시는데요.
+!tired hum+ | I was going to say that to you. || 저보다 더 피곤해 보이시는데요.
 !tired war+ | It's kind of you to ask. I'm all right. || 신경 써 주셔서 고마워요. 괜찮아요.
 !tired a<14 | I'm not tired! || 하나도 안 피곤해요!
 a>65 | I wake at four. Nobody asked me to. || 새벽 네 시면 눈이 떠져요. 누가 깨우는 것도 아닌데.
@@ -378,7 +378,7 @@ a<14 !did_school | I played. || 놀았어요!
 a>13 a<18 !did_school | Not much. || 별거 안 했어요.
  | I've had worse. || 뭐, 그럭저럭요.
  | Same as ever. It suits me. || 맨날 똑같죠. 저는 그게 편해요.
-war+ | It's been all right. How was yours? || 괜찮았어요. 그쪽은 어떠셨어요?
+war+ | It's been all right. How was yours? || 괜찮았어요. 오늘 하루는 어떠셨어요?
 holiday a<14 !did_school | Nothing! It's the holidays! || 아무것도 안 했어요. 방학이거든요!
 rain !did_work !now_work | Dodged the rain, mostly. || 비 피해 다녔어요.
 retired | This and that. It takes all day. || 별거 안 했는데 하루가 다 갔어요.
@@ -482,7 +482,7 @@ ko 밥먹었, 밥은먹, 밥드셨, 식사하셨, 식사는하, 식사는, 점�
 ate | I have, thanks. Cheese and pickle. || 네, 먹었어요. 치즈 샌드위치요.
 ate | Egg and chips. || 네. 달걀이랑 감자튀김이요.
 ate tal- | Yes, thanks. || 네, 먹었어요.
-ate war+ | I have. Have you? || 네. 그쪽은요, 드셨어요?
+ate war+ | I have. Have you? || 네. 식사는 하셨어요?
 ate hum+ | I have. You can see it on my sleeve. || 네. 소매에 묻은 게 그거예요.
 !ate | Not yet. || 아직이요.
 !ate hungry | Don't. My stomach heard you. || 아직이요. 지금 배에서 소리 난 거 들으셨죠?

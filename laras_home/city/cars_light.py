@@ -3,7 +3,7 @@ from shapely.geometry import box
 
 from bodywork import (AMBER, BLACK, BLUE, CHROME, CLEAR, GREY, INSIDE, PAINT, RED, RUBBER, SILVER, WHITE, Line, Shell, bar, circle, cube, dye,
                       prism, put, rect, shape)
-from carbody import BAND, HOLE, POLICE, TAXI, Car, mirror, seat, words
+from carbody import BAND, HOLE, POLICE, TAXI, Car, mirror, seat, tailpipe, words
 from mesh import Mesh
 
 TAN, BLUECLOTH, REDCLOTH = dye(96, 84, 66, .95, False, True), dye(44, 52, 78, .95, False, True), dye(84, 40, 40, .95, False, True)
@@ -60,7 +60,7 @@ def hatch80(lod=0):
     c.wipers(((-60, 946), (-470, 968)), ((420, 946), (-20, 966)))
     if c.fine:
         mirror(c.fit(500, 700), 768, 985, 500)
-        bar(c.one, GREY, [(-430, 225, -1500), (-430, 240, -1880)], 21, 7)
+        tailpipe(c.one, GREY, [(-430, 225, -1500), (-430, 240, -1880)], 21, 7)
         bar(c.one, RUBBER, [(560, 1330, 60), (590, 1700, -230)], [4, 2], 3)
     c.sockets['exhaust'] = (-430, 240, -1880)
     return c
@@ -90,7 +90,9 @@ def hatch90(lod=0):
     c.front(shape((-10, 700), (330, 700), (350, 728), (330, 756), (-10, 760)), HOLE, -5.)
     c.front(shape((-10, 286), (470, 286), (500, 330), (460, 392), (-10, 392)), HOLE, -6.)
     if c.fine:
-        c.front(box(-10, 722, 336, 734), CHROME, -2.)
+        c.front(box(-10, 718, 336, 730), GREY, 2.)
+        c.draw(c.round(0, 1635, 537, 551), BLACK, 4.)
+        c.draw(c.round(0, -1635, 537, 551, False), BLACK, 4.)
         for y in (314, 344, 370):
             c.front(box(-10, y, 480, y+8), BLACK, -3.)
         c.lamp(c.on_front(circle(610, 336, 48, 10)), CLEAR)
@@ -113,7 +115,7 @@ def hatch90(lod=0):
     c.wipers(((-90, 968), (-520, 996)), ((400, 968), (-40, 992)))
     if c.fine:
         mirror(c.fit(560, 700), 772, 1032, 560, PAINT, 172, 118)
-        bar(c.one, GREY, [(-480, 225, -1500), (-480, 236, -1950)], 23, 7)
+        tailpipe(c.one, GREY, [(-480, 225, -1500), (-480, 236, -1950)], 23, 7)
         prism(c.one, PAINT, [(-1290, 1362), (-1400, 1362), (-1470, 1338), (-1430, 1310)], -470, 470)
         bar(c.one, RUBBER, [(0, 1400, -1180), (0, 1640, -1420)], [5, 2], 3)
     c.sockets['exhaust'] = (-480, 236, -1950)
@@ -162,7 +164,7 @@ def city(lod=0):
     c.wipers(((-40, 944), (-430, 962)), ((380, 944), (0, 960)))
     if c.fine:
         mirror(c.fit(460, 700), 712, 980, 460, BLACK, 128, 92)
-        bar(c.one, GREY, [(-400, 215, -1300), (-400, 225, -1670)], 19, 6)
+        tailpipe(c.one, GREY, [(-400, 215, -1300), (-400, 225, -1670)], 19, 6)
         bar(c.one, RUBBER, [(-540, 1330, 130), (-570, 1690, -130)], [4, 2], 3)
     c.sockets['exhaust'] = (-400, 225, -1670)
     return c
@@ -179,7 +181,7 @@ def saloon(lod=0, police=False):
                   Line((960, -1640), (1180, -1400, 180), (1370, -1085)), -930, 110,
                   Line((-1190, 1336), (-930, 1370, 160), (-400, 1398, 300), (60, 1392, 200), (340, 1350)),
                   nf=7.5, nr=7.5, crown=44, rho=56, bowf=76, bowr=60, at=940)
-    c = Car(lod, body, cabin, 2590, 298, 175, 832, low=196, gap=(40, 36), wheels='steel' if police else 'trim')
+    c = Car(lod, body, cabin, 2590, 298, 175, 832, low=196, gap=(40, 36), wheels='steel' if police or lod == 0 else 'trim')
     ws, belt = pillar(cabin, 72), 985
     rear = lambda y, on=0.: float(cabin.rear(y))+72+on
     c.side(box(-BIG, 0, BIG, 252), BLACK)
@@ -225,7 +227,7 @@ def saloon(lod=0, police=False):
     if c.fine:
         mirror(c.fit(545, 700), 782, 1012, 545, BLACK, 160, 108)
         put(c.one, INSIDE, [(-690, 960, -1100), (690, 960, -1100), (690, 985, -1640), (-690, 985, -1640)], .8)      # the shelf
-        bar(c.one, GREY, [(-500, 225, -1800), (-500, 236, -2290)], 22, 7)
+        tailpipe(c.one, GREY, [(-500, 225, -1800), (-500, 236, -2290)], 22, 7)
     c.sockets['exhaust'] = (-500, 236, -2290)
     if police:
         if lod < 2:
@@ -307,7 +309,7 @@ def executive(lod=0):
         mirror(c.fit(590, 700), 812, 1032, 590, PAINT, 166, 112)
         put(c.one, INSIDE, [(-710, 975, -1160), (710, 975, -1160), (710, 1000, -1690), (-710, 1000, -1690)], .8)
         for x in (-520, -590):
-            bar(c.one, CHROME, [(x, 232, -2000), (x, 240, -2410)], 20, 6)
+            tailpipe(c.one, CHROME, [(x, 232, -2000), (x, 240, -2410)], 20, 6)
     c.sockets['exhaust'] = (-555, 240, -2410)
     return c
 
@@ -322,7 +324,7 @@ def estate(lod=0):
                   Line((940, -2146), (1160, -2070, 140), (1385, -1880)), -1700, 100,
                   Line((-1980, 1366), (-1700, 1394, 160), (-500, 1420, 500), (60, 1410, 200), (330, 1370)),
                   nf=8.5, nr=11., crown=38, rho=46, bowf=62, bowr=16, at=940)
-    c = Car(lod, body, cabin, 2600, 296, 175, 822, low=196, wheels='steel')
+    c = Car(lod, body, cabin, 2600, 296, 175, 822, low=196, wheels='steel' if lod else 'alloy')
     ws, belt = pillar(cabin, 62), 976
     c.side(box(-BIG, 0, BIG, 250), BLACK)
     c.gap([(590, 200), (590, 920), (ws(920, 50), 920), (ws(1362, 54), 1362), (-280, 1362), (-280, 200)])
@@ -363,7 +365,7 @@ def estate(lod=0):
         bar(c.half, BLACK, [(560, 1396, -40), (566, 1446, -120), (566, 1458, -900), (560, 1440, -1720), (552, 1390, -1800)], 13, 5)
         for z in (-420, -1000, -1500):
             bar(c.half, BLACK, [(566, 1450, z), (572, 1390, z)], 13, 4, False)
-        bar(c.one, GREY, [(-470, 225, -1800), (-470, 236, -2240)], 21, 7)
+        tailpipe(c.one, GREY, [(-470, 225, -1800), (-470, 236, -2240)], 21, 7)
         bar(c.one, RUBBER, [(-560, 1370, 90), (-590, 1750, -200)], [4, 2], 3)
     c.sockets['exhaust'] = (-470, 236, -2240)
     return c
@@ -420,7 +422,7 @@ def people(lod=0):
             seat(c.one, s*380, -1400, 430, 480, 620, BLUECLOTH)
         mirror(c.half, 838, 1110, 760, PAINT, 190, 150)
         bar(c.half, BLACK, [(604, 1660, 160), (612, 1712, 60), (612, 1718, -1500), (600, 1650, -1660)], 14, 5)
-        bar(c.one, GREY, [(-560, 235, -1800), (-560, 246, -2180)], 24, 7)
+        tailpipe(c.one, GREY, [(-560, 235, -1800), (-560, 246, -2180)], 24, 7)
     c.sockets['exhaust'] = (-560, 246, -2180)
     return c
 
@@ -474,7 +476,7 @@ def coupe(lod=0):
         prism(c.half, PAINT, [(-1890, 1038), (-1906, 1056), (-2010, 1062), (-2076, 1074), (-2060, 1050), (-1960, 1032)], 0, 690)
         prism(c.half, PAINT, [(-1930, 930), (-1920, 1046), (-2020, 1050), (-2040, 930)], 600, 636)
         for x in (-470, -560):
-            bar(c.one, CHROME, [(x, 210, -1800), (x, 224, -2180)], 27, 7)
+            tailpipe(c.one, CHROME, [(x, 210, -1800), (x, 224, -2180)], 27, 7)
     elif lod == 1:
         prism(c.half, PAINT, [(-1890, 1040), (-2076, 1074), (-2060, 1046)], 0, 690)
     c.sockets['exhaust'] = (-515, 224, -2180)
@@ -528,7 +530,7 @@ def van_small(lod=0):
     if c.fine:
         put(c.one, dye(60, 60, 62, .7), [(-740, 280, -330), (740, 280, -330), (700, 1440, -330), (-700, 1440, -330)], .8)      # bulkhead
         mirror(c.half, 790, 1020, 600, BLACK, 176, 140)
-        bar(c.one, GREY, [(-430, 235, -1500), (-430, 245, -2030)], 21, 7)
+        tailpipe(c.one, GREY, [(-430, 235, -1500), (-430, 245, -2030)], 21, 7)
     c.sockets['exhaust'] = (-430, 245, -2030)
     return c
 
@@ -543,7 +545,7 @@ def taxi(lod=0):
                   Line((1080, -1690), (1380, -1540, 220), (1700, -1200)), -1000, 380,
                   Line((-1330, 1652), (-1000, 1706, 250), (-200, 1748, 400), (350, 1734, 200), (640, 1660)),
                   nf=7., nr=6., crown=58, rho=80, bowf=56, bowr=60, at=1060)
-    c = Car(lod, body, cabin, 2810, 326, 175, 838, low=240, gap=(40, 38), wheels='steel')
+    c = Car(lod, body, cabin, 2810, 326, 175, 838, low=240, gap=(40, 38), wheels='steel' if lod else 'cab')
     ws, belt = pillar(cabin, 66), 1118
     c.side(box(-BIG, 0, BIG, 300), BLACK)
     c.gap([(730, 240), (730, 1060), (ws(1060, 60), 1060), (ws(1660, 64), 1660), (-120, 1660), (-120, 240)])
@@ -581,7 +583,7 @@ def taxi(lod=0):
     if c.fine:
         put(c.one, INSIDE, [(-690, 360, -110), (-690, 1080, -110), (690, 1080, -110), (690, 360, -110)], .8)
         mirror(c.half, 804, 1150, 690, BLACK, 176, 130)
-        bar(c.one, GREY, [(-480, 265, -1800), (-480, 275, -2130)], 23, 7)
+        tailpipe(c.one, GREY, [(-480, 265, -1800), (-480, 275, -2130)], 23, 7)
     if lod < 2:
         cube(c.one, dye(200, 120, 20, .3), -190, 1722, 268, 190, 1836, 330, 'd', 14 if c.fine else 0)
         for s in (1, -1):

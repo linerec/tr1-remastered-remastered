@@ -1,0 +1,173 @@
+do_kc_slip|Read the duty slip|당직표 읽기
+do_kc_key|Take the inspector's key|검표원 열쇠 집기
+do_kc_unlock|Unlock the inspection door|점검문 열기
+do_kc_back|Back to High Street|하이 스트리트로
+do_kc_roster|Read the roster|근무 명부 읽기
+do_kc_lever|Pull the points lever|선로 전환기 당기기
+do_kc_gate|Try the gate|철문 밀기
+do_kc_book|Open the notebook|수첩 펼치기
+do_kc_phone|Lift the receiver|수화기 들기
+do_kc_returncar|Ride to the house|저택행 전차 타기
+do_kc_table|Push the turntable|전차대 밀기
+do_kc_crane|Run the crane across|기중기 옮기기
+do_kc_trolley|Draw in the trolley|도르래 당기기
+do_kc_chain|Pull the chain|사슬 당기기
+do_kc_sluice|Raise to the middle notch|수문을 가운데 눈금까지 올리기
+do_kc_high|Raise to the top notch|수문을 끝까지 올리기
+do_kc_low|Drain the reservoir|저수장 물 빼기
+do_kc_tally|Read the chalk marks|분필 자국 읽기
+do_kc_radio|Turn the dial|주파수 맞추기
+do_kc_tags|Count the umbrella tickets|우산 보관표 세기
+do_kc_ticket|Take the ticket|승차권 받기
+do_kc_lamp|Take the lamp|등 들기
+do_kc_raise|Hold to raise the lamp|길게 눌러 등 올리기
+do_kc_signal|Pull the signal lever|신호 레버 내리기
+do_kc_pick|Reach for the guard's lamp|차장의 등에 손 뻗기
+do_kc_wheel|Put your weight on the wheel|바퀴에 체중 싣기
+do_kc_fan|Apply the brake|제동기 당기기
+do_kc_park|Lift the grille|덮개 열기
+do_kc_nest|Look in the nest|둥지 들여다보기
+do_kc_paint|Rub the paint|페인트 문지르기
+do_kc_names|Read the names|이름 읽기
+do_kc_pump|Start the pump|펌프 돌리기
+do_kc_valve_0|Shut the first valve|첫째 밸브 잠그기
+do_kc_valve_1|Shut the second valve|둘째 밸브 잠그기
+do_kc_valve_2|Shut the third valve|셋째 밸브 잠그기
+do_kc_sleep|Sleep until six|여섯 시까지 자기
+do_kc_record|Lower the needle|축음기 바늘 내리기
+do_kc_drive|Run to Beacon Halt|비컨 간이역으로
+do_kc_museum|Up to the gallery|전시실로 올라가기
+kc_slip|Friday duty. Spare key under the clip.|금요일 당직. 여벌 열쇠는 집게 밑에.
+kc_hours|Inspection hours 06.00–22.00|점검 시간 06.00–22.00
+kc_brass_key|Still fits.|아직 맞네.
+kc_duty|Friday, 19 January 1962. One name inked out. The nib went through the paper.|1962년 1월 19일 금요일. 이름 하나를 먹으로 지웠다. 펜촉이 종이를 뚫었다.
+kc_note|23.47 from Station Square. High Street reports all doors shut. No one in the cars.|역 광장발 23시 47분 열차. 하이 스트리트 보고에 따르면 문은 모두 닫혀 있었다. 객차는 비어 있었다.
+kc_wire|A long distance away, a spoon taps a cup. Then someone puts the spoon down.|아주 멀리서 찻숟가락이 잔에 부딪힌다. 이윽고 누군가 숟가락을 내려놓는다.
+kc_stubs|Sixty-one umbrellas. All the other halves are still here.|우산 예순한 개. 찾아갈 때 내는 반쪽도 전부 여기 있다.
+kc_set|The dial is set to the shipping forecast. Salt has grown round the knob.|눈금은 해상 예보에 맞춰져 있다. 손잡이에 소금꽃이 피었다.
+kc_chalk|Three lines in chalk. A little boat on the top one.|분필로 그은 금 세 개. 맨 위에 작은 배 한 척.
+kc_disc|The label says ‘For dancing’. A pair of heels has worn a ring in the floor.|딱지에는 ‘무도용’이라고 적혀 있다. 구두 굽 자국이 바닥에 원을 그렸다.
+kc_cut|Names cut into the iron, a year beside each. The last two share a heart.|쇠에 새긴 이름마다 연도가 붙어 있다. 마지막 두 이름은 하트 하나를 나눠 쓴다.
+kc_single|{t}   L. CROFT   SINGLE|{t}   L. 크로프트   편도
+kc_grille|The hatch is open.|창구가 열려 있다.
+kc_waiting|A finger rests on the brass handle.|손가락 하나가 놋쇠 손잡이에 얹혀 있다.
+kc_setfast|Hard against the stop.|끝까지 닿았어.
+kc_open|Clear.|열렸다.
+kc_hole|L. CROFT   SINGLE   ○ × {t}|L. 크로프트   편도   ○ × {t}
+kc_no_exit|The catch won't give.|걸쇠가 꼼짝도 안 해.
+kc_wire_up|The wire goes up.|철사가 위로 이어지네.
+kc_chain_stop|Two handles on the gallery.|회랑에 손잡이가 둘이네.
+kc_spurs|The rails end at the rim.|레일이 테두리에서 끊겨.
+kc_tide|One tide mark above this one.|이 위에도 물자국이 있네.
+kc_pressure|Still under pressure.|아직 압력이 있어.
+kc_straw|A nest of ticket stubs.|표 조각으로 지은 둥지.
+kc_colour|Green underneath.|밑은 초록색이네.
+kc_hint_key|An inspector with a spare.|여벌까지 챙긴 검표원이네.
+kc_help_key|Under the clip on the door.|문에 달린 집게 밑이야.
+kc_hint_gate|Quite a view from that cabin.|저 신호실은 전망이 좋겠어.
+kc_help_gate|Up the ladder. Across to the lever.|사다리를 타고 건너가면 레버가 있어.
+kc_hint_table|A quarter turn, I think.|사분의 일 바퀴쯤.
+kc_help_table|Push here. The roof will bridge the gap.|여길 밀면 지붕이 다리가 되겠어.
+kc_hint_crane|Two handles. Two directions.|손잡이 둘에 방향도 둘.
+kc_help_crane|Both handles upstairs. Then the chain.|위층 손잡이 둘부터. 그다음은 사슬이야.
+kc_hint_water|That deck floats.|저 발판은 뜨네.
+kc_help_water|Top notch on the sluice.|수문을 맨 위 눈금까지.
+kc_hint_desk|No queue.|줄은 없네.
+kc_help_desk|Ticket first. Then the lamp.|표부터. 그다음은 등.
+kc_hint_edge|Room by the edge.|가장자리가 비어 있어.
+kc_help_edge|Stay by the rails. Raise the lamp in the dark.|선로를 따라가자. 어두워지면 등을 들고.
+kc_hint_light|A glint on the lens.|렌즈에 빛이 비쳐.
+kc_help_light|Hold the lamp up at the lever.|레버 앞에서 등을 높이 들어.
+kc_hint_wheel|A convenient foothold.|발 디디기 딱 좋네.
+kc_help_wheel|My weight on the brass bar.|놋쇠 봉에 체중을 실으면 돼.
+kc_hint_fan|It coasts for a while.|한참 더 도네.
+kc_help_fan|Brake first. Wait for the gap.|제동기를 당기고 틈이 올 때까지 기다려.
+kc_hint_taps|Three little wheels. One large one.|작은 바퀴 셋에 큰 바퀴 하나.
+kc_help_taps|Shut all three. Run the pump.|셋 다 잠그고 펌프를 돌려.
+
+# The 23:47
+do_sw|Use the switch|스위치 조작하기
+do_sw_turn|Turn the wheel|바퀴 돌리기
+do_sw_key|Turn the key|열쇠 돌리기
+do_sw_put|Fit the piece|끼우기
+do_sg|Turn the section token|통표 돌리기
+do_ss|Take the umbrella|우산 집기
+do_sp_small|Take small medipack|소형 구급약 집기
+do_sp_large|Take large medipack|대형 구급약 집기
+do_sp_shells|Take shotgun shells|산탄총 탄약 집기
+do_sp_magnum|Take magnum rounds|매그넘 탄약 집기
+do_sp_uzi|Take Uzi rounds|기관단총 탄약 집기
+st_locked|It won’t turn.|돌아가지 않아.
+st_full|No room on the belt.|벨트에 자리가 없어.
+name_fuse|Cartridge fuse|통형 퓨즈
+line_fuse|Thin silver wire.|가는 은선이 든다.
+do_st_fuse|Take cartridge fuse|통형 퓨즈 집기
+name_kioskkey|Kiosk key|매점 열쇠
+line_kioskkey|Tea stains on the tag.|꼬리표에 남은 찻물 자국.
+do_st_kioskkey|Take kiosk key|매점 열쇠 집기
+name_crank|Crank handle|크랭크 손잡이
+line_crank|The grip still turns.|손잡이는 아직 돌아간다.
+do_st_crank|Take crank handle|크랭크 손잡이 집기
+name_accu|Accumulator|축전지
+line_accu|A faint blue spark.|희미한 푸른 불꽃.
+do_st_accu|Take accumulator|축전지 집기
+name_sluice|Sluice wheel|수문 바퀴
+line_sluice|Three notches.|눈금이 셋이다.
+do_st_sluice|Take sluice wheel|수문 바퀴 집기
+name_boxkey|Strongbox key|금고 열쇠
+line_boxkey|Worn teeth.|이가 닳았다.
+do_st_boxkey|Take strongbox key|금고 열쇠 집기
+name_seal1|Bronze seal I|청동 인장 I
+line_seal1|A hollow palm.|오목한 손바닥.
+do_st_seal1|Take bronze seal I|청동 인장 I 집기
+name_seal2|Bronze seal II|청동 인장 II
+line_seal2|A drop of water.|물방울 하나.
+do_st_seal2|Take bronze seal II|청동 인장 II 집기
+name_seal3|Bronze seal III|청동 인장 III
+line_seal3|A bath of steam.|김이 서린 욕탕.
+do_st_seal3|Take bronze seal III|청동 인장 III 집기
+name_seal4|Bronze seal IV|청동 인장 IV
+line_seal4|A little flame.|작은 불꽃.
+do_st_seal4|Take bronze seal IV|청동 인장 IV 집기
+name_valvekey|Valve key|밸브 열쇠
+line_valvekey|Salt on the shaft.|축에 맺힌 소금.
+do_st_valvekey|Take valve key|밸브 열쇠 집기
+name_shelterkey|Shelter key|대피소 열쇠
+line_shelterkey|Still on its string.|아직 끈에 매여 있다.
+do_st_shelterkey|Take shelter key|대피소 열쇠 집기
+name_token1|Token I|통표 I
+line_token1|Beacon Halt|비컨 간이역
+do_st_token1|Take token I|통표 I 집기
+name_token2|Token II|통표 II
+line_token2|Engine shed|기관차 차고
+do_st_token2|Take token II|통표 II 집기
+name_token3|Token III|통표 III
+line_token3|Storm reservoir|빗물 저수장
+do_st_token3|Take token III|통표 III 집기
+name_token4|Token IV|통표 IV
+line_token4|Old baths|옛 목욕탕
+do_st_token4|Take token IV|통표 IV 집기
+name_token5|Token V|통표 V
+line_token5|River tunnel|강 밑 터널
+do_st_token5|Take token V|통표 V 집기
+name_leaf1|Log I|운행일지 I
+line_leaf1|19 Jan. River rising.|1월 19일. 강물이 불어난다.
+do_st_leaf1|Take log I|운행일지 I 집기
+name_leaf2|Log II|운행일지 II
+line_leaf2|Sent home ill.|병으로 조기 퇴근.
+do_st_leaf2|Take log II|운행일지 II 집기
+name_leaf3|Log III|운행일지 III
+line_leaf3|No relief man.|교대 근무자 없음.
+do_st_leaf3|Take log III|운행일지 III 집기
+name_leaf4|Log IV|운행일지 IV
+line_leaf4|Hold at red.|정지 신호 유지.
+do_st_leaf4|Take log IV|운행일지 IV 집기
+name_leaf5|Log V|운행일지 V
+line_leaf5|Shares sold Monday.|월요일 주식 매각.
+do_st_leaf5|Take log V|운행일지 V 집기
+name_lamp|Guard’s lamp|차장의 등
+line_lamp|Still warm.|아직 따뜻하다.
+do_st_lamp|Take guard’s lamp|차장의 등 집기
+name_ticket|Single|편도 승차권
+line_ticket|L. CROFT   23:47|L. 크로프트   23:47
+do_st_ticket|Take single|편도 승차권 집기

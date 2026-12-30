@@ -20,7 +20,7 @@ dry !night now_work | I've seen it through the window. || 창문으로만 봤어
 dry !night tal- | It is. || 그러네요.
 dry !night wor+ | We'll pay for it. || 이러다 또 비 오겠죠.
 dry !night war+ | It does you good to see it. || 이런 날은 괜히 기분이 좋아요.
-dry !night a<14 | Can I take my coat off? || 네! 밖에서 놀 수 있어요!
+dry !night a<14 | Can I take my coat off? || 외투 벗어도 돼요?
 dry !night a>65 | I bring a chair out on a day like this. || 이런 날은 의자 하나 내놓고 앉아 있어요.
 dry !night visitor | They told us to bring a mackintosh. || 비 온다고 해서 우산 가져왔는데, 짐만 됐어요.
 
@@ -610,7 +610,7 @@ en people say about me, say about me, talk about me, heard about me, what do peo
 ko 사람들이저, 저에대해, 저에대해서뭐, 제얘기해, 제얘기하, 저를뭐라, 제소문, 절뭐라
  | {tale} || {tale}
 told_of | That {told_}. || {told_}다고요. 저도 들은 얘기지만.
-saw_good | That {saw}. But I saw that myself. || {when_} {saw}잖아요. 그 얘기죠, 뭐.
+saw_good | That {saw}. But I saw that myself. || {when_} {saw}잖아요. 그건 제가 직접 봤어요.
 knowsher | That you're never in. || 집에 있는 걸 본 사람이 없대요.
 knowsher war+ | Nothing you'd mind. || 나쁜 얘기는 없어요. 걱정 마세요.
 knowsher hum+ | How long have you got? || 시간 많으세요?

@@ -172,7 +172,14 @@ int main() {
     put(one/"trr_films/models/dragon.fmd","anything");
     runTest(Result::installed);
     runTest(Result::current);
-    for (const char* invalidName : {"trr_films/before_caves.film","trr_films/sets/city.trc","trr_films/sets/../home_gate/a","trr_films/sets/a/b/c","trr_quests/sets/a/b","trr_films/sounds/a.ogg"}) {
+    // JOY lists: allow only named sea clips beside the town.
+    const string sea="need trr_city/sea/coin.ogg 4 "+hash("coin")+"\nneed trr_city/sea/whale.ogg 5 "+hash("sound")+"\nneed trr_city/whale.bin 4 "+hash("body")+"\n";
+    put(one/"trr_city/sea/whale.ogg","sound"); put(one/"trr_city/whale.bin","body"); // JOY voice
+    put(one/"trr_city/sea/coin.ogg","coin");
+    put(plan,quiet.substr(0,quiet.find(town))+town+sea+quiet.substr(quiet.find(town)+town.size()));
+    runTest(Result::installed);
+    for (const char* invalidName : {"trr_city/sea/other.ogg","trr_city/x/coin.ogg","trr_city/sea/../coin.ogg",
+            "trr_films/before_caves.film","trr_films/sets/city.trc","trr_films/sets/../home_gate/a","trr_films/sets/a/b/c","trr_quests/sets/a/b","trr_films/sounds/a.ogg"}) {
         put(plan,quiet.substr(0,quiet.find(town))+"need "+invalidName+" 4 "+hash("gate")+"\n"+quiet.substr(quiet.find(town)+town.size()));
         runTest(Result::failed);
         assert(why.find("bad need name")!=string::npos);

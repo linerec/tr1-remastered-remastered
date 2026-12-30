@@ -1,0 +1,409 @@
+; "The other half". Two polite strangers lived a week in Kingsmere under Lara's own name. What they left behind leads by way of an
+; ice-cream counter, a fast boat and a dark field to an opera house. The boat, the lock, the strip, the aeroplane and the little
+; theatre are the engine's (src/venice.h); this file tells why.
+[quest]
+level = 0
+
+; ------------------------------------------------------------------------------------------------ the bill
+[npc venice_desk]
+looks = hotel.f 4
+name = Mrs Thrupp, housekeeper
+bears = brisk
+look = 3
+
+[zone venice_by_desk]
+area = 153.55 600.85 154.95 602.25
+height = 1700 2560
+pin = 2474
+
+[occasion venice_hotel_place]
+title = A bill for Miss Croft
+cast = venice_desk 153.698 601.457 57 papers 2474
+when = venice_call, !venice_suit
+
+[talk venice_ring]
+on = call home
+when = wall_home, !venice_call
+camera = none
+where = door_phone
+captions = yes
+at_once = yes
+prompt = The Grand Hotel
+say = venice_desk: Grand Hotel, Miss Croft. It's about your bill. Seven nights, twin beds, and a hip bath.
+say = lara: I've never stayed with you.
+say = venice_desk: No, ma'am. The chambermaid did think you'd grown a moustache. Both of you.
+say = lara: Keep the register open. I'm coming down.
+do = set venice_call
+do = note The Grand Hotel, on the front · Mrs Thrupp has the register
+
+[talk venice_register]
+on = talk venice_desk
+when = venice_call, !venice_hotel
+camera = none
+where = venice_by_desk
+captions = yes
+at_once = yes
+prompt = Read the register
+say = venice_desk (papers): Lara Croft. Lara Croft. One hand wrote both, and he ran out of line for the second.
+say = lara: One tall, one short?
+say = venice_desk: Lovely manners. They tipped the boy with a casino chip.
+say = venice_desk: Out at eight every morning to be shaved. Ballantyne's. They came home with more on their lips than they'd left with.
+do = set venice_hotel
+do = note Ballantyne the barber · He smokes on his step
+
+[talk venice_desk_again]
+on = talk venice_desk
+when = venice_hotel
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Mrs Thrupp
+say = venice_desk: I've kept the hip bath as they left it, ma'am. You could plant in it.
+
+; ------------------------------------------------------------------------------------------------ the shave
+[npc venice_alec]
+citizen = Alec Ballantyne
+name = Alec Ballantyne
+bears = old
+look = 3
+
+[zone venice_by_barber]
+area = -84.75 865.40 -83.25 866.90
+height = 200 1050
+pin = 951
+
+[occasion venice_barber_place]
+title = A smoke on the step
+cast = venice_alec -84.003 866.141 42 smoke 951
+when = venice_hotel, !venice_suit
+
+[talk venice_shave]
+on = talk venice_alec
+when = venice_hotel, !venice_barber
+camera = none
+where = venice_by_barber
+captions = yes
+at_once = yes
+prompt = Ask about two shaves at eight
+say = venice_alec (smoke): I glued on two moustaches a morning for a week. I never asked. You don't, in this trade.
+say = venice_alec: The short one's came off in the towel. He laughed so hard this fell out of his sock.
+say = lara: A key. Fourteen.
+say = venice_alec: Left luggage, up at Central. I've had it in with the combs.
+do = set venice_barber
+do = note Kingsmere Central, booking hall · Locker 14
+
+[talk venice_shave_again]
+on = talk venice_alec
+when = venice_barber
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Alec Ballantyne
+say = venice_alec: The tall one asked for his ends just tidied. He's bald.
+
+; ------------------------------------------------------------------------------------------------ locker fourteen
+[zone venice_locker]
+area = 68.62 898.93 69.42 899.52
+height = 1700 2500
+pin = 1990
+
+[talk venice_open]
+on = use venice_locker
+when = venice_barber, !venice_suit
+camera = none
+where = venice_locker
+captions = yes
+at_once = yes
+prompt = Open locker 14
+say = lara: A dress suit. Hired in Venice, due back in October. He's had the soup.
+say = lara: And a stage, drawn to scale. One red line, straight down through the boards. Under it somebody's written: water.
+say = lara: All wrapped in a paper napkin. Bassi Ices, the Promenade.
+do = set venice_suit
+do = note Bassi Ices, on the Promenade · Show her the plan
+
+[talk venice_open_early]
+on = use venice_locker
+when = venice_hotel, !venice_barber
+camera = none
+captions = yes
+at_once = yes
+prompt = Try locker 14
+say = lara: Fourteen. Like the box on the ticket. They do get used to a number.
+
+; ------------------------------------------------------------------------------------------------ the counter
+[npc bassi]
+citizen = yes
+name = Signora Bassi
+
+[zone bassi_counter]
+area = 133.18 574.75 133.63 575.21
+height = 1900 2500
+pin = 2312
+
+[zone bassi_phone]
+area = 133.69 574.10 134.19 574.60
+height = 1900 2500
+pin = 2312
+
+[talk venice_plan]
+on = use bassi_counter
+when = venice_suit, !venice_parlour
+camera = none
+where = bassi_counter
+captions = yes
+at_once = yes
+prompt = Show her the plan
+say = bassi: Who drew this? He has put the star's trap where we kept the cat.
+say = lara: You know the house.
+say = bassi: I dressed it. Nineteen thirty-one to thirty-eight. Every pin in it has been in my mouth.
+say = lara: Two gentlemen asked you about it.
+say = bassi: I sold them each a tutti frutti. You, I show. Give me the tray. The cones are the towers. No, don't eat it.
+do = set venice_parlour
+do = note On her marble counter · Work the stage
+
+[talk venice_wish]
+on = auto
+when = venice_stage, !venice_ask
+camera = none
+where = bassi_counter
+captions = yes
+at_once = yes
+say = bassi: So. First the sand, then the moon, then you swim. They never let me go on, you know. I only ever did up the back.
+say = bassi: On the last night she sang into a machine. For me. One record. I put it in the prompter's box, and then the men came, and I ran.
+say = lara: Fifty-nine years. If the water's left it.
+say = bassi: If the water has left it. You have nine days. There is a telephone behind the wafers. Not long, please, it's abroad.
+do = set venice_ask
+do = note The telephone behind her counter
+
+[npc venice_peg]
+citizen = yes
+name = Peg Carrow
+
+[talk venice_pilot]
+on = use bassi_phone
+when = venice_ask, !venice_lamps
+camera = none
+where = bassi_phone
+captions = yes
+at_once = yes
+prompt = Ring Peg Carrow
+say = venice_peg: Carrow. If it's about the post, it's late.
+say = lara: Peg. The old strip behind the house. Tonight, if you can find it.
+say = venice_peg: That's a field, darling. Has it still got sheep on?
+say = lara: Several.
+say = venice_peg: Then I'll want lights. Amber down both sides, green at the near end, red at the far one. Sixteen. Your harbour keeps a set for fog.
+say = bassi: The harbour? Ask for Danny Pascoe. He owes me for eleven sundaes.
+do = set venice_lamps
+do = note Danny Pascoe · The pontoon in the harbour
+
+; ------------------------------------------------------------------------------------------------ the boat and the bet
+[npc venice_danny]
+looks = docker 9
+name = Danny Pascoe
+bears = merry
+look = 4
+
+[zone venice_by_danny]
+area = 158.0 739.0 162.0 742.6
+pin = 4925
+
+[occasion venice_quay_place]
+title = The first half sank
+cast = venice_danny 160.183 740.887 -2.5 stand 4925
+when = venice_lamps
+
+[talk venice_borrow]
+on = talk venice_danny
+when = venice_lamps, !venice_boat
+camera = none
+where = venice_by_danny
+captions = yes
+at_once = yes
+prompt = Ask about sixteen lamps
+say = venice_danny: They're in the lockhouse. Amos won't lend. He's never lent anybody the time.
+say = lara: What does he do?
+say = venice_danny: Bets. Nobody gets through his gate once it's moving, he says. He's got my bike.
+say = venice_danny: Take her. She's called the Other Half. The first half sank.
+say = lara: What do I owe you?
+say = venice_danny: The bike.
+do = set venice_boat
+do = note The Other Half is yours to drive · The lock, past Ocean Quay
+
+[talk venice_danny_again]
+on = talk venice_danny
+when = venice_boat, !venice_lock
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Danny
+say = venice_danny: Lean her before you need to. She thinks about it first.
+
+[talk venice_danny_bike]
+on = talk venice_danny
+when = venice_lock
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Danny
+say = venice_danny: He's oiled the chain. Don't tell him I noticed.
+
+[npc venice_amos]
+looks = docker 31
+name = Amos Tull, lock-keeper
+bears = old
+look = 6
+
+[occasion venice_lock_place]
+title = Nineteen seconds
+cast = venice_amos 298.771 816.415 43 stand 2521
+when = venice_boat
+
+[zone venice_by_amos]
+area = 296.5 814.5 301 818.5
+pin = 2521
+
+[talk venice_offer]
+on = auto
+when = venice_boat, !venice_bet, is near venice_amos 130
+camera = none
+where = venice_by_amos
+captions = yes
+at_once = yes
+say = venice_amos: That's a lock, miss, not a finishing line!
+say = lara: I'd like to borrow sixteen lamps!
+say = venice_amos: And I'd like my knees back! Nineteen seconds, that gate takes. From the yellow buoys.
+say = venice_amos: Get through while she's closing and they're yours. Don't, and you go round and try again, like everybody.
+do = set venice_bet
+do = note Fast past the yellow buoys, then through the closing gate
+
+[talk venice_late_one]
+on = auto
+when = venice_late_1, !venice_lock
+camera = none
+captions = yes
+at_once = yes
+say = venice_amos: Shut! She does that.
+
+[talk venice_late_two]
+on = auto
+when = venice_late_2, !venice_lock
+camera = none
+captions = yes
+at_once = yes
+say = venice_amos: Nineteen. You could set the church by her.
+
+[talk venice_late_three]
+on = auto
+when = venice_late_3, !venice_lock
+camera = none
+captions = yes
+at_once = yes
+say = venice_amos: The lad got nearer than that, and he was rowing!
+
+[talk venice_won]
+on = auto
+when = venice_lock, !venice_night
+camera = none
+where = venice_by_amos
+captions = yes
+at_once = yes
+say = venice_amos: Daylight! There was daylight both sides! I've had that gate twenty-two years!
+say = lara: Sixteen lamps, Mr Tull.
+say = venice_amos: They're charged. And take the bike, it's only in my way. The lad can run the lot up to your house.
+do = set venice_night
+do = note After dark · The old strip behind the house at Home
+
+[talk venice_amos_after]
+on = talk venice_amos
+when = venice_lock
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Amos Tull
+say = venice_amos: Eighteen, I've told them. It does no harm if they think she's getting quicker.
+
+[talk venice_amos_early]
+on = talk venice_amos
+when = venice_boat, !venice_lock
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Amos Tull
+say = venice_amos: On foot? You'd want to come by water, miss. It's what she's for.
+
+; ------------------------------------------------------------------------------------------------ the strip
+[zone venice_strip]
+area = 3 70 18 92
+height = 550 2300
+
+[zone venice_by_door]
+area = -3.4 55.4 2.4 60.4
+height = 550 2300
+
+[talk venice_field]
+on = enter venice_strip
+when = venice_night, !venice_strip
+camera = none
+once = yes
+where = venice_strip
+captions = yes
+at_once = yes
+say = lara: Sixteen boxes, one generator, and a note. Sheep not included. D.
+do = note Set the lamps on the old cable boxes, then light the strip
+
+[talk venice_door]
+on = auto
+when = venice_landed, !venice_go
+camera = none
+where = venice_by_door
+captions = yes
+at_once = yes
+say = venice_peg: You said a strip, darling. You didn't say a lawn.
+say = lara: You said sixteen.
+say = venice_peg: I counted. I always count. Get in, she doesn't like standing about.
+do = set venice_go
+do = note Go aboard
+
+; ------------------------------------------------------------------------------------------------ home again
+[errand venice]
+npc = venice_desk
+secret = yes
+title = The other half
+steps = venice_ring venice_register venice_shave venice_open venice_plan venice_wish venice_pilot venice_borrow venice_offer venice_won venice_field venice_door venice_record venice_deposit
+
+[talk venice_back]
+on = auto
+when = venice_done, !venice_home
+camera = none
+captions = yes
+at_once = yes
+say = lara: One record. Dry. I've carried worse out of better places.
+do = note Signora Bassi · The Promenade
+
+[talk venice_record]
+on = use bassi_counter
+when = venice_done, !venice_home
+camera = none
+where = bassi_counter
+captions = yes
+at_once = yes
+prompt = Give her the record
+say = bassi: You have kept it flat. Good girl.
+say = bassi: Danny. The door. Leave it open.
+do = set venice_home
+do = record venice
+
+[talk venice_deposit]
+on = call home
+when = venice_home, !venice_paid
+camera = none
+where = door_phone
+captions = yes
+at_once = yes
+prompt = The Grand Hotel
+say = venice_desk: Miss Croft, it's about your deposit. Six hundred pounds, in your own name.
+say = lara: That was theirs.
+say = venice_desk: Yes, ma'am. But it's you who's on the receipt. Twice.
+do = pay 600
+do = set venice_paid
+do = note The Grand Hotel has settled · £600

@@ -1,0 +1,206 @@
+[npc shen_book]
+name = 브렌다 코일
+
+[occasion shen_book_place]
+title = 어시장 경매
+
+[talk shen_book_story]
+prompt = 탁본을 판 사람 묻기
+say = shen_book: 마흔여섯 장. 지붕 수리비. 여기 아가씨가 부른 값.
+say = lara: 이름을 먹으로 지웠군요.
+say = shen_book: 돈을 받았거든요.
+say = lara: 감자튀김으로요?
+say = shen_book: 두 번이나요. 한 번 칠해선 S 자가 비쳐서.
+
+[npc shen_crew]
+name = 나오미 페얼리
+
+[occasion shen_crew_place]
+title = 항만장의 명부
+
+[talk shen_crew_story]
+prompt = 선원 명부 보기
+say = shen_crew: 항만장 보관본. 1938년 4월. 출항. 조리사, 부재.
+say = shen_crew: 선장이 선 씨한테 수프를 끼얹었죠. 그래서 배에서 걸어 내려왔어요.
+say = shen_crew: 다음 물때엔 당직조가 전부 저녁 먹으러 내렸고요.
+
+[npc shen_tea]
+name = 앨프리드 프리머
+
+[occasion shen_tea_place]
+title = 시플리 부두의 이웃들
+
+[talk shen_tea_story]
+prompt = 조리사 얘기 듣기
+say = shen_tea: 46년이지. 내가 선 씨 옆집 살았어. 둘이 그 집 계단에 앉아 찻잔 받침에 차를 따라 마셨지.
+say = lara: 왜 받침에요?
+say = shen_tea: 잔은 달그락거리잖아. 문간에서 명단을 읽고 있었어. 쫓아낼 중국인 선원들 명단.
+say = shen_tea: 밑에선 부둣가 사람 절반이 그랬지. “우리 삼촌인데요.”
+
+[npc shen_beat]
+name = 퇴직 순경
+
+[occasion shen_beat_place]
+title = 옛 순찰길
+
+[talk shen_beat_story]
+prompt = 문 앞에 누가 있었는지 묻기
+say = shen_beat: 선 씨? 명단은 내 손에 있었소. 1946년. 다른 항구에선 아내들한테 말 한마디 없이 남편들을 데려갔지.
+say = shen_beat: 계단에서 인기척이 났소. 난 적었지. ‘그런 사람 없음.’
+say = lara: 그분한테 말씀하셨어요?
+say = shen_beat: 해마다 성탄 카드가 와요. ‘경찰에 있는 내 조카에게.’
+
+[talk shen_book_crew]
+do = note 선 선생님 · 어시장 맞은편 찻집
+
+[talk shen_book_tea]
+do = note 선 선생님 · 어시장 맞은편 찻집
+
+[talk shen_crew_tea]
+do = note 선 선생님 · 어시장 맞은편 찻집
+
+[talk shen_beat_book]
+do = note 선 선생님 · 어시장 맞은편 찻집
+
+[talk shen_beat_crew]
+do = note 선 선생님 · 어시장 맞은편 찻집
+
+[talk shen_beat_tea]
+do = note 선 선생님 · 어시장 맞은편 찻집
+
+[talk shen_from_book]
+do = note 항만장의 명부 · 부둣가
+
+[talk shen_from_crew]
+do = note 브렌다 코일 · 어시장 경매
+
+[talk shen_from_tea]
+do = note 브렌다 코일 · 어시장 경매
+
+[talk shen_from_beat]
+do = note 브렌다 코일 · 어시장 경매
+
+[npc shen_host]
+name = 선 선생님
+
+[occasion shen_shop]
+title = 한 사람 몫의 차
+
+[occasion shen_back]
+title = 머리 수선
+
+[occasion shen_packed]
+title = 보온병
+
+[occasion shen_open]
+title = 이 집의 차
+
+[occasion shen_matinee]
+title = 공연 전
+
+[talk shen_first]
+prompt = 선 선생님 · 찻집
+say = shen_host: 열세 걸음. 바깥쪽은.
+say = lara: 올라가 보셨어요?
+say = shen_host: 벽돌공들이 여기 와요. 안쪽은 열한 걸음.
+say = lara: 탁본은 누가 뜨셨죠?
+say = shen_host: 우리 할아버지요. 마흔일곱 장. 아가씨한테 마흔여섯 장을 팔았죠. 그 돈으로 저 지붕을 새로 얹었어요.
+say = lara: 마지막 한 장은 얼마죠?
+say = shen_host: 이렇게 할 수 있어요?
+say = shen_host: 엄지는 여기. 두 손가락을 벌려요. 내 손은 자꾸 붙어 버려요.
+say = lara: 얼마나 버티면 되죠?
+say = shen_host: 용이 죽을 때까지.
+say = shen_host: 토요일 저녁에 손이 한 쌍 필요해요. 잔교 파빌리온에서 그림자극을 하거든요.
+do = note 파빌리온 · 양쪽 무대 계단 중 한 곳으로 올라가 등불 찾기
+
+[talk shen_request]
+say = shen_host: 됐어요. 요청 특별 공연, 오늘 밤.
+say = lara: 누가 요청했는데요?
+say = shen_host: 내가요.
+do = note 오늘 밤 · 어느 쪽 계단으로든 비단막 뒤로
+
+[talk shen_saturday]
+say = shen_host: 양쪽 다 올라가도 돼요. 비단막 뒤, 등불 옆으로 와요.
+do = note 파빌리온 · 비단막 뒤 등불
+
+[talk shen_soon]
+say = shen_host: 다들 내 감자튀김을 먹겠다고 시내를 가로질러 와요.
+say = shen_host: ‘차’라고 글자를 이만하게 써 붙였는데.
+
+[talk shen_counter]
+say = shen_host: 항구로 가 봐요. 좋은 코트는 지붕 위에서 눈에 잘 띄니까.
+
+[talk shen_paper]
+say = shen_host: 두 장을 겹쳐서 들어 봐요. 막대를 잡았을 때처럼.
+do = note 박물관 · 등불 탁자
+
+[talk shen_after]
+say = shen_host: 먼저 아가씨네 벽에서 해 봐요. 어두워지면.
+
+[talk shen_flask]
+say = shen_host: 보온병은 윈스턴한테 맡겼어요. 마개 잃어버리지 말아요.
+
+[talk shen_regular]
+say = shen_host: 아가씨 잔은 다시 창가에 놨어요.
+
+[npc shen_case]
+name = 선 선생님
+
+[occasion shen_lock]
+title = 객석이 빈 뒤
+
+[occasion shen_last]
+title = 관객 한 명
+
+[chat shen_case]
+hello = 닫혀 있나요?
+hello = 걸쇠 조심해요.
+hello = 이 뚜껑 좀 잡아 줘요.
+scene = 문을 열어 봤어요.
+scene = 제가 갈게요.
+ask = 그 약속은 못 하겠어요. | 걸쇠는 열어 둘게요.
+scene = 닫혀 있어요. 바로 앞까지 가 봤어요.
+bye = 계단 조심해요.
+
+[talk shen_ask]
+prompt = 선 선생님 · 파빌리온 무대
+say = shen_case: 발부터 넣어야 해요. 안 그러면 황제 코가 뚜껑에 끼거든.
+say = lara: 그 솔은 어디 쓰시는 거예요?
+say = shen_case: 계단 쓸 때요. 아가씨가 본떠 만든 그 문 앞. 우리 할아버지도, 그 아버지도 쓸었어요.
+say = shen_case: 열한 대를 쓸었죠. 쓰레받기가 필요해진 건 나부터예요.
+say = shen_case: 바다에선 쓸어 버릴 산비탈이 없잖아요.
+say = lara: 단검을 가져다 드릴까요?
+say = shen_case: 그건 필요 없어요. 그 문이 아직 닫혀 있는지 알고 싶어요.
+do = note 빗자루 솔 · 선 선생님께 대답하기
+
+[talk shen_yes]
+prompt = 빗자루 솔 받기
+say = shen_case: 솔만 가져가요. 자루야 거기서 구하면 되지.
+say = lara: 제 보수는요?
+say = shen_case: 마지막 막.
+do = note 집 뒤 언덕 입구 · 윈스턴
+
+[talk shen_pack]
+prompt = 윈스턴 · 방한복
+say = winston: 안에는 모직을 입으십시오, 아가씨. 선 선생님이 보온병을 보내셨습니다.
+say = lara: 차야?
+say = winston: 수프입니다. 보온병은 직접 돌려 달라고 하십니다.
+do = note 절벽 망루 · 열린 뒷벽 너머로
+
+[talk shen_welcome]
+say = lara: 파빌리온 한 자리. 값은 치렀지.
+do = note 선 선생님 · 파빌리온 무대 위 궤짝 옆
+
+[talk shen_answer]
+prompt = 선 선생님께 전하기 · 파빌리온 무대
+say = shen_case: 계단은요?
+say = lara: 맨 윗칸은 쓸었어요. 빗자루를 새로 장만하셔야겠어요.
+say = shen_case: 신사 숙녀 여러분.
+say = shen_case: 숙녀분.
+say = shen_case: 용은 지금 수리…
+say = shen_case: 칼을 장성 밑에 봉인했습니다. 아침이 오자 돌계단을 쓸었지요. 딱 한 단만 빼고요.
+say = lara: 한 번 더요.
+
+[talk shen_to_play]
+prompt = 파빌리온 · 비단막 뒤
+do = note 파빌리온 · 양쪽 계단을 따라 등불로

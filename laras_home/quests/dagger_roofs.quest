@@ -1,0 +1,315 @@
+[quest]
+level = 0
+title = Over the roofs
+
+[npc roofs_tall]
+citizen = yes
+name = The taller man
+
+[npc roofs_short]
+citizen = yes
+name = The man with the camera
+
+[npc roofs_rock]
+citizen = yes
+name = Rock seller
+
+[npc roofs_woman]
+citizen = yes
+name = A woman at the arcade
+
+[npc roofs_cake]
+citizen = yes
+name = Baker
+
+[npc roofs_hand]
+citizen = yes
+name = Net mender
+
+[npc roofs_light]
+citizen = yes
+name = Lighthouse keeper
+
+[zone roofs_trail]
+area = 237.400 569.200 238.600 570.400
+height = -3517 7683
+pin = 2083
+
+[zone roofs_boards]
+area = 226.000 567.000 232.000 573.000
+height = -3040 8160
+pin = 2560
+
+[zone roofs_hide]
+area = 223.880 671.040 225.240 672.400
+height = 2044 3076
+pin = 2560
+
+[zone roofs_coat]
+area = 225.060 671.230 226.300 672.470
+height = 2090 3030
+pin = 2560
+
+[zone roofs_kiosk]
+area = 212.000 567.000 222.000 577.000
+height = -3040 8160
+pin = 2560
+
+[zone roofs_arcade]
+area = 148.500 573.000 156.500 581.000
+height = -3040 8160
+pin = 2560
+
+[zone roofs_stall]
+area = 153.000 583.000 163.000 593.000
+height = -3040 8160
+pin = 2560
+
+[zone roofs_net]
+area = 162.000 622.000 172.000 632.000
+height = -3040 8160
+pin = 2560
+
+[zone roofs_mole]
+area = 168.000 636.550 176.000 644.550
+height = -3040 8160
+pin = 2560
+
+[zone roofs_lamp]
+area = 220.450 666.650 228.450 674.650
+height = -3040 8160
+pin = 2560
+
+[zone roofs_quay]
+area = 217.000 661.000 225.000 669.000
+height = -3040 8160
+pin = 2560
+
+[errand roofs_run]
+npc = roofs_light
+secret = yes
+steps = roofs_out roofs_take roofs_ticket
+title = Over the roofs
+
+[talk roofs_out]
+on = auto
+when = roofs_live, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+where = roofs_trail
+say = lara: Mind his head! It took him thirty years to mend it.
+do = note Through the ticket doors. Follow the dragon.
+
+[talk roofs_surrender]
+on = auto
+when = roofs_gun, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_tall: Put that away! We're not killers. Here, have the blessed thing!
+do = note They dropped the dragon. The launch is at the lighthouse.
+
+[talk roofs_below]
+on = enter roofs_boards
+when = roofs_pier, !roofs_gun, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_tall: You said we'd keep to the boards!
+say = roofs_short: What do you think they make roofs of?
+
+[talk roofs_pose]
+on = auto
+when = roofs_pose, !roofs_gun, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_short: Hold the corner. No, your thumb.
+
+[talk roofs_photo]
+on = auto
+when = roofs_flash, !roofs_gun, !roofs_taken, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = lara: He's got a photograph.
+do = note Pick up the dragon by the lighthouse.
+
+[talk roofs_take]
+on = use roofs_hide
+when = roofs_down, !roofs_taken, !dagger_dragon
+camera = none
+once = yes
+where = roofs_trail
+prompt = Pick up the dragon
+do = set roofs_taken
+do = note Sheet 47. His coat is on a post by the lighthouse.
+
+[talk roofs_paper]
+on = auto
+when = roofs_taken, roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = lara: Forty-seven. Sewn into his spine. Now, what's in that coat?
+do = note Search the coat on the mooring post.
+
+[talk roofs_ticket]
+on = use roofs_coat
+when = roofs_gone, roofs_taken, !dagger_dragon
+camera = none
+once = yes
+where = roofs_coat
+prompt = Search the coat
+do = set dagger_dragon
+do = note Venice opera ticket. Take sheet 47 to the museum lamp.
+
+[talk roofs_venice]
+on = auto
+when = dagger_dragon, seen roofs_ticket
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = lara: Half a ticket. An opera house in Venice. Three weeks tonight.
+say = lara: They've a copy. I've got the original. Let's put a light behind it.
+do = note Museum lamp table. Lay 47 over 46.
+
+[talk roofs_heard_kiosk]
+on = enter roofs_kiosk
+when = roofs_pier, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_rock: Two gentlemen. On the ROOF.
+
+[talk roofs_heard_arcade]
+on = enter roofs_arcade
+when = roofs_wheel, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_woman: Past the wheel, love! Take the flags up by the sea wall!
+
+[talk roofs_heard_stall]
+on = enter roofs_stall
+when = roofs_front, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_cake: He trod on my wedding cake. Both tiers!
+
+[talk roofs_heard_net]
+on = enter roofs_net
+when = roofs_lofts, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_hand: Straight for the mole! The one in front went down the coal chute!
+
+[talk roofs_heard_mole]
+on = enter roofs_mole
+when = roofs_mole, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_hand: There's a launch under the light. She's still in gear!
+
+[talk roofs_nerve]
+on = enter roofs_quay
+when = roofs_mole, !roofs_gun, !roofs_flash, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_tall: No. That's my last jump.
+say = roofs_short: Then don't look down.
+
+[talk roofs_lost_pier]
+on = auto
+when = roofs_lost, roofs_pier, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+where = roofs_trail
+do = note Along the pier. Look for the wheel.
+
+[talk roofs_lost_wheel]
+on = auto
+when = roofs_lost, roofs_wheel, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+where = roofs_trail
+do = note Past the arcades, north along the promenade.
+
+[talk roofs_lost_front]
+on = auto
+when = roofs_lost, roofs_front, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+where = roofs_trail
+do = note The flags lead to the lifeboat house.
+
+[talk roofs_lost_lofts]
+on = auto
+when = roofs_lost, roofs_lofts, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+where = roofs_trail
+do = note Past the net lofts to the foot of the mole.
+
+[talk roofs_lost_mole]
+on = auto
+when = roofs_lost, roofs_mole, !roofs_gone, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+where = roofs_trail
+do = note Out along the mole to the lighthouse.
+
+[talk roofs_early]
+on = enter roofs_lamp
+when = !roofs_live, !dagger_play, !dagger_dragon
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_light: If you hear a bell out there, that's the tide pulling at it.
+
+[talk roofs_fine]
+on = enter roofs_lamp
+when = dagger_dragon, seen roofs_venice, roofs_fine
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_light: I'd have sworn you flew. So would he.
+
+[talk roofs_back]
+on = enter roofs_lamp
+when = dagger_dragon, seen roofs_venice, !roofs_fine
+camera = none
+once = yes
+captions = yes
+at_once = yes
+say = roofs_light: I saw you come off the pier. He was flying then, too.

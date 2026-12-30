@@ -1,0 +1,22 @@
+// Where to begin in Lara's Home: room, blocks from the level's corner, the way one looks (0 north, 90 east); y only for a view from the air.
+export const HOME = [
+  ['저택을 위에서', {x: 84, y: -9800, z: 22, yaw: 306, pitch: -20, mode: 'fly'}],
+  ['앞마당', {room: 60, x: 69, z: 39.5, yaw: 270}],
+  ['현관 홀', {room: 9, x: 53, z: 40, yaw: 270}],
+  ['서재', {room: 7, x: 46.3, z: 50, yaw: 262}],
+  ['드레스룸', {room: 100, x: 45.4, z: 47.4, yaw: 45}],
+  ['2층 박물관', {room: 97, x: 43.5, z: 46.4, yaw: 215}],
+  ['수영장', {room: 13, x: 39.5, z: 52, yaw: 0}],
+  ['뒤뜰 정원', {room: 24, x: 34, z: 49.5, yaw: 215}],
+  ['시골길', {room: 81, x: 79, z: 40, yaw: 80}],
+  ['교회 마당', {room: 86, x: 108, z: 78, yaw: 50}],
+  ['교회 안', {room: 98, x: 116, z: 82.5, yaw: 90}],
+  ['종탑', {room: 99, x: 113, z: 82.5, yaw: 270}],
+  ['절벽 위', {room: 89, x: 168.5, z: 73, yaw: 80}],
+  ['바닷가', {room: 89, x: 158, z: 86, yaw: 85}],
+  ['눈 덮인 산의 성문', {room: 91, x: 157.5, z: 37.6, yaw: 180}],
+  ['산속 통로', {room: 105, x: 157.5, z: 20.6, yaw: 180}],
+  ['만리장성 골짜기', {room: 111, x: 164, z: 1.5, yaw: 200}],
+  ['공사 현장', {room: 111, x: 166.5, z: -3.2, yaw: 48}],
+  ['킹스미어로 가는 길', {room: 238, x: 117, z: 400, yaw: 0}],
+];

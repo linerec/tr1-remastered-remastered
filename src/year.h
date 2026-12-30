@@ -28,6 +28,7 @@ int next_marked(int day);                                  // the first row that
 
 // ---- the panel and the page (any thread)
 void go(int day);                                          // to the next time that date comes round, at this hour
+void go_at(int day,float hour);                            // Places and the test clock
 void sleep_until(float hour);                              // time goes by
 void pass(int minutes);                                    // so much of it
 constexpr int kPaces = 4;                                  // a day in 24 minutes, 72, three hours, a day

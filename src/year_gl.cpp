@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "year_gl.h"
+#include "swash_contacts.h" // JOY swash
 #include "made.h"
 
 #include <windows.h>
@@ -48,7 +49,7 @@ constexpr GLuint kUnit = 57, kBind = 29;
 constexpr int kSide = 512, kLevels = 8;
 
 const char* const kItems = R"GLSL(
-struct Item { vec4 m[3]; vec4 tint; vec4 more; vec4 pic; };     // more: glow, move, loose, seed; pic: layer or -1, how much of it is used, reach
+struct Item { vec4 m[3]; vec4 tint; vec4 more; vec4 pic; uvec4 sole; };     // more: glow, move, loose, seed; pic: layer or -1, how much of it is used, reach
 layout(std430, binding=29) readonly buffer Items { Item item[]; };
 layout(location=0) uniform vec4 uWhich;          // first item, blended pass
 layout(location=1) uniform vec4 uCast;           // the shadow view: centre, radius
@@ -75,6 +76,52 @@ void main() {
     float gust = .62+.38*sin(time*1.1+s*3.+dot(o.xz,vec2(.0007,.0005)))+.2*sin(time*2.7+s*7.);
     vec3 to = vec3(F.breeze.x,0.,F.breeze.z);
     float size = length(t.m[0].xyz);
+    if (how == 6) {
+        // World foot offsets are shared by the visible and shadow passes.
+        // Bend the fore knee forward and the hock back under a lifted foot.
+        bool fore=aPos.z>0.;
+        int leg=(fore ? 0 : 2)+(aPos.x>0. ? 1 : 0);
+        int packedFoot=int(t.sole[leg]);
+        vec3 foot=vec3(bitfieldExtract(packedFoot,0,10),bitfieldExtract(packedFoot,10,10),bitfieldExtract(packedFoot,20,10));
+        float y=aPos.y;
+        float anchor=1.-smoothstep(56.,320.,y);
+        float limb=smoothstep(35.,103.,abs(aPos.z))*(1.-smoothstep(203.,258.,y));
+        float ankle=1.-smoothstep(34.,93.,y);
+        float knee=sin(3.141593*clamp((y-38.)/260.,0.,1.));
+        vec3 forward=normalize(vec3(t.m[0].z,t.m[1].z,t.m[2].z));
+        float lift=max(0.,foot.y*.62);
+        vec3 legMove=foot*mix(1.,anchor,1.-ankle)+forward*(fore ? 1. : -1.)*knee*lift;
+        // The tail is part of the tack. It must not follow a hind leg.
+        bool tack=t.more.z<0.;
+        if (!tack) w+=legMove*limb;
+        float phase=abs(t.more.z)-1.;
+        float idle=sin(1.9*s);
+        float sway=phase<0. ? 5.*idle : 7.*sin(phase);
+        float nod=phase<0. ? .026*idle : .073*sin(phase*2.+.83);
+        float neck=smoothstep(90.,284.,aPos.z)*smoothstep(375.,493.,y);
+        vec3 shift=vec3(sway,phase<0. ? idle*1.7 : -5.*cos(2.*phase),0.)*smoothstep(53.,330.,y);
+        float a=nod*neck;
+        vec2 d=aPos.yz-vec2(443.,132.);
+        shift.yz+=mat2(cos(a)-1.,sin(a),-sin(a),cos(a)-1.)*d;
+        float flick=pow(max(0.,sin(s*3.9+sign(aPos.x)*1.7)),14.);
+        shift.x+=sign(aPos.x)*flick*max(0.,y-634.)*.32;
+        if (tack && aPos.z< -266.) shift.x+=smoothstep(266.,344.,-aPos.z)*(41.*sin(s*2.7)+22.*idle);
+        w+=vec3(dot(t.m[0].xyz,shift),dot(t.m[1].xyz,shift),dot(t.m[2].xyz,shift));
+        if(!tack) n=normalize(n+vec3(0.,dot(foot,n)*.0035*knee*limb,0.));
+    }
+    if (how == 5) {
+        // Seconds since the pulley started. The shoulder follows first, the hem last.
+        float h = max(0.,-aPos.y), depth = min(h/400.,1.);
+        float phase = max(0.,s-.31*depth);
+        float pull = 1.08*sin(5.2*phase)*exp(-1.48*phase);
+        vec3 along = normalize(vec3(t.m[0].x,t.m[1].x,t.m[2].x));
+        float angle = pull*(.62+.38*depth);
+        w += size*h*(along*sin(angle)+vec3(0.,1.-cos(angle),0.));
+        n += along*(n.y*sin(angle));
+        // same breeze as the awning fringe
+        s = dot(o.xz,vec2(.003,.002));
+        gust = .62+.38*sin(time*1.1+s*3.+dot(o.xz,vec2(.0007,.0005)))+.2*sin(time*2.7+s*7.);
+    }
     if (how == 1) {                                              // a flag: x along the cloth, y down the pole
         float l = aPos.x*size, up = aPos.y*length(t.m[1].xyz), k = clamp(wind*2.4*t.more.z*(.7+.5*gust),0.,1.), a = (1.-k)*1.32;
         float beat = 5.+14.*wind, wave = sin(aUV.x*7.5-time*beat+s*5.+up*.004)*l*.12*(.25+k)+sin(aUV.x*13.-time*beat*1.6)*l*.035*k;
@@ -83,12 +130,14 @@ void main() {
         w = o+vec3(0.,up,0.)+to*l*cos(a)*mix(.55,1.,k)-vec3(0.,1.,0.)*l*sin(a)*.92+side*(wave+(1.-k)*sin(aUV.x*9.+s)*l*.10);
         float slope = cos(aUV.x*7.5-time*beat+s*5.+up*.004)*.75*(.25+k);
         n = normalize(side-to*slope)*(aNor.z >= 0. ? 1. : -1.);
-    } else if (how == 2) {                                       // washing, a pennant, a paper: it hangs by its upper edge
-        float k = aUV.y*aUV.y*t.more.z*wind*gust, hang = aPos.y*length(t.m[1].xyz);
+    } else if (how == 2 || how == 5) {                                       // washing, a pennant, a paper: it hangs by its upper edge
+        float depth = how==5 ? clamp(-aPos.y/350.,0.,1.) : aUV.y;
+        float k = depth*depth*t.more.z*wind*gust, hang = aPos.y*length(t.m[1].xyz);
         float out_ = clamp(k*1.5,0.,1.25);
-        w += to*sin(out_)*abs(hang)*1.0+vec3(0.,(1.-cos(out_))*abs(hang),0.);
-        w += to*sin(time*(4.+9.*wind)+aUV.y*4.+aUV.x*5.+s*9.)*aUV.y*abs(hang)*.07*(.3+2.*wind)*t.more.z;
-        n = normalize(n+to*sin(time*(4.+9.*wind)+aUV.y*4.+aUV.x*5.+s*9.)*.5*wind);
+        float wave = sin(time*(4.+9.*wind)+depth*4.+(how==5 ? aPos.x*.014 : aUV.x*5.)+s*9.);
+        w += to*sin(out_)*abs(hang)+vec3(0.,(1.-cos(out_))*abs(hang),0.);
+        w += to*wave*depth*abs(hang)*.07*(.3+2.*wind)*t.more.z;
+        n = normalize(n+to*wave*.5*wind*(how==5 ? depth : 1.));
     } else if (how == 3) {                                       // on hooks: the whole of it swings about its own middle line
         float a = (wind*wind*.9*gust+.05*wind*sin(time*2.3+s*6.))*t.more.z, hang = w.y-o.y;
         w += to*-hang*sin(a)+vec3(0.,-hang*(1.-cos(a)),0.)*-1.;
@@ -116,11 +165,33 @@ layout(binding=57) uniform sampler2DArray tPicture;
 layout(location=11) in vec4 v_col;
 layout(location=12) in vec4 v_prop;
 layout(location=13) flat in int v_item;
+layout(binding=67) uniform sampler2DArray hallPrint;
+layout(binding=68) uniform sampler2DArray hallTile;
 vec3 plain(vec3 c) { return c*(c*(c*.305306011+.682171111)+.012522878); }
 void main() {
     Item t = item[v_item];
+    if (t.more.y > 5.5) {
+        // An animal that walks into the lens makes way as people do (city_people.cpp, make_way): in grains, from 1.3 m off its body.
+        vec3 there = vec3(t.m[0].w,t.m[1].w+430.,t.m[2].w)-F.cam.xyz, back = normalize(vec3(t.m[0].z,t.m[1].z,t.m[2].z));
+        float off = length(there-back*clamp(dot(there,back),-230.,330.));
+        if (1.-smoothstep(330.,564.,off) > .02+.96*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
+    }
     vec3 rel = v_rel, n = normalize(v_n);
     if (dot(n,rel) > 0.) n = -n;
+    if (t.more.z == -2. && looseWater(t.tint.rgb,n,rel,oColour)) return;
+    if (t.more.z == -2.) { oColour = vec4(t.tint.rgb*(t.more.x+(.12+.47*(1.-F.hour.x))*(.61+.28*n.y+.32*max(0.,dot(n,F.sun.xyz)))),1.); return; } // small solids
+    if (t.more.z == -1.) { oColour = vec4(t.tint.rgb*(.29+t.more.x)*(.5+.5*abs(dot(n,normalize(rel))))*vec3(1.,.84,.69),1.); return; } // miniature interiors
+    if (t.more.z == -3.) {                                                                          // volumetric lighthouse beam
+        float u = v_uv.x, r = abs(v_uv.y*2.-1.);
+        float cone_r = mix(.065,1.,pow(u,.82));
+        float prof = exp(-pow(r/max(cone_r,.02),2.)*3.0)*smoothstep(cone_r,cone_r*.35,r);
+        float axial = smoothstep(0.,.025,u)*pow(max(0.,1.-u),1.6);
+        float d = length(rel), att = mix(exp(-d/max(F.air.x,1.)),1.,.25*F.year.y);
+        vec3 beam = t.tint.rgb*t.more.x*prof*axial*att*t.tint.a;
+        if (max(beam.r,max(beam.g,beam.b)) < .001) discard;
+        oColour = vec4(beam/(1.+dot(beam,vec3(.25))),0.);
+        return;
+    }
     int kind = int(v_prop.z*255.+.5);
     vec4 p = vec4(1.);
     bool pic = t.pic.x > -.5;
@@ -130,14 +201,88 @@ void main() {
     float a = t.tint.a, day = 1.-F.hour.x;
     if (kind == 1) { if (p.a < .4) discard; s.c = tc*own; }                                          // paper: the picture is all of it
     if (kind == 9) { s.c = mix(own,tc,p.a); s.metal *= 1.-p.a; s.rough = mix(s.rough,.55,p.a); }     // printed on
-    if (kind == 13) {                                                                                // cloth: the sun comes through
+    if (kind==23) {
+        s.c*=.45+texture(tColour,vec3(v_tex.xy/87.+v_tex.zz*.003,material[46].a.x)).rgb*2.;
+    }
+    if (kind >= 20 && kind!=23) {
+        // Rooms' sheets and repeating tiles remain bound after the street.
+        vec3 base=own;
+        if (kind>=32 && textureSize(hallTile,0).z==98)
+            base*=texture(hallTile,vec3(v_uv,float(kind-32))).rgb;
+        if (kind==21 && textureSize(hallPrint,0).z==42)
+            base*=texture(hallPrint,vec3(v_uv,27.)).rgb;
+        vec3 at=v_tex, ray=vec3(t.more.w>0. ? 76. : -76.,21.,51.)-at;
+        float bulb=1./(1.+dot(ray,ray)*.00048);
+        float floorShade=.56+.44*smoothstep(-39.,-26.,at.y);
+        float occlusion=.74+.26*smoothstep(22.,39.,at.z);
+        float edge=smoothstep(.0,12.,128.-abs(at.x));
+        vec3 lit=base*(vec3(.26,.23,.19)+vec3(1.,.67,.39)*bulb*(.82+1.47*max(dot(n,normalize(ray)),0.)));
+        lit*=occlusion*(.62+.38*edge)*floorShade;
+        if (kind==22) lit=base*vec3(1.12,.94,.70);
+        if (length(t.m[1].xyz)>2.) lit*=.31+.57*t.more.x;
+        oColour=vec4(lit,1.); return;
+    }
+    if (kind==16 && F.count.w!=0u) {
+        vec3 uv=vec3(v_tex.xz/206.,material[21].a.x);
+        vec4 shape=texture(tShape,uv);
+        s.c*=.54+texture(tColour,uv).rgb*1.35;
+        s.n=normalize(n+vec3(shape.x-.5,0.,shape.y-.5)*.85);
+        s.rough=clamp(s.rough*(.6+shape.z),.24,.81);
+        s.ao*=shape.w;
+    }
+    if (kind==17) {
+        vec2 xy=v_tex.xz;
+        vec3 pos=F.cam.xyz+rel;
+        float roughEdge=noise(pos.xz*.016)*.21+noise(pos.xz*.044)*.054;
+        float edge=1.-length(xy)-roughEdge;
+        if (edge<0.) discard;
+        vec2 d=xy*vec2(length(vec3(t.m[0].x,0.,t.m[2].x)),length(vec3(t.m[0].z,0.,t.m[2].z)))-t.tint.xy;
+        float ring=length(d)-t.more.w*276.;
+        float pulse=sin(.156*ring)*exp(-abs(ring)*.033)*(1.-smoothstep(.18,1.4,t.more.w));
+        vec2 wave=normalize(d+.001)*pulse*.15+.014*sin(pos.zx*.06+F.cam.w*3.);
+        wave+=rainRings(pos.xz/434.,F.cam.w,F.wet.x);
+        s.n=normalize(vec3(wave.x,1.,wave.y));
+        s.rough=.035; s.c=vec3(.058,.047,.037)*(.56+noise(pos.xz*.021));
+        s.mirror=-1.; s.metal=.09;
+        s.emit=street(reflect(normalize(rel),s.n),openness(pos+vec3(0.,900.,0.)))*(.07+.12*abs(pulse));
+        s.emit+=vec3(.035,.043,.05)*max(pulse,0.)*(1.-F.hour.x*.85);
+        s.c*=.62+.38*smoothstep(.0,.07,edge);
+    }
+    if (kind==18 || kind==19) {
+        vec4 leaf=texture(tColour,vec3(v_uv,material[kind==18 ? 38 : 51].a.x));
+        if (leaf.a<.44) discard;
+        s.c*=leaf.rgb*(kind==18 ? 1.55 : 1.22);
+        // A spray consists of many overlapping cutouts. One shadow and
+        // translucent foliage light, without tracing glossy reflections.
+        vec3 sky=mix(vec3(.31,.39,.46),vec3(.033,.041,.072),F.hour.x);
+        float sun=F.sun.w*(1.-grey())*(.25+.73*abs(dot(n,F.sun.xyz)));
+        vec3 shine;
+        vec3 fill=lamps_at(F.cam.xyz+rel,n,normalize(-rel),.93,shine);
+        oColour=finish(s.c*(sky+fill+sun*sunlight_(rel,n)*vec3(1.24,1.09,.93)),rel);
+        return;
+    }
+    if (kind == 15 && F.count.w!=0u && material[40].a.x>=0.) {
+        vec2 uv = vec2(v_tex.x+.37*v_tex.z,-v_tex.y+.21*v_tex.z)/175.;
+        s.c *= texture(tColour,vec3(uv,material[40].a.x)).rgb*1.29;
+        float rib = 1.-smoothstep(1.,4.,fwidth(v_tex.x));
+        s.c *= 1.+rib*.085*cos(v_tex.x*1.2+abs(fract(v_tex.y*.16)-.5)*3.);
+    }
+    if (kind == 13 || kind == 15) {                                                                                // cloth: the sun comes through
         if (pic) { if (p.a < .4) discard; s.c = tc*own; }
         float back = max(0.,-dot(n,F.sun.xyz));
         s.emit = s.c*back*.55*F.sun.w*(1.-grey())+s.c*t.more.x;
     }
     if (kind == 4) { s.c = vec3(.016); s.rough = .07; s.emit = tc*t.more.x*1.35; }                   // a screen
     if (kind == 5) { s.emit = (pic ? tc : own)*t.more.x; s.c *= .5; }                                // letters with light behind
-    if (kind == 6) { s.emit = own*t.more.x; s.c = own*.55+.05; s.rough = .15; }                      // a bulb
+    if (kind == 6) {                                                                                 // a bulb: small hot filament core inside stained coloured glass (or dead dark glass)
+        if (t.more.x < .05) { s.c = own * .12 + .02; s.rough = .12; s.emit = vec3(0.); }
+        else {
+            float core = pow(max(0., abs(dot(n, normalize(-rel)))), 3.4);
+            vec3 glass_c = own * 1.15, fil = mix(own, vec3(1., .95, .80), .82) * 3.4;
+            s.emit = mix(glass_c * 1.35, fil, core) * (t.more.x * .30);
+            s.c = own * .42 + .04; s.rough = .12;
+        }
+    }
     if (kind == 11) { float d = length(v_uv*2.-1.); oColour = vec4(vec3(0.),a*(1.-smoothstep(.35,1.,d))*(.35+.65*day)); return; }
     if (kind == 2) {                                                                                 // glass
         vec3 v = normalize(rel), r = reflect(v,n);
@@ -172,12 +317,16 @@ void main() {
 }
 )GLSL";
 const char* const kCastFs = R"GLSL(
+layout(binding=48) uniform sampler2DArray tColour;
+layout(std140, binding=10) uniform Mats { Mat material[256]; };
 layout(binding=57) uniform sampler2DArray tPicture;
 layout(location=11) in vec4 v_col;
 layout(location=12) in vec4 v_prop;
 layout(location=13) flat in int v_item;
 void main() {
     int kind = int(v_prop.z*255.+.5);
+    if (kind==17 || (kind>=20 && kind!=23)) discard;
+    if ((kind==18 || kind==19) && texture(tColour,vec3(v_uv,material[kind==18 ? 38 : 51].a.x)).a<.44) discard;
     if (kind == 2 || kind == 11 || kind == 8 || kind == 14) discard;
     Item t = item[v_item];
     if ((kind == 1 || kind == 13) && t.pic.x > -.5 && texture(tPicture,vec3(clamp(v_uv,vec2(.002),vec2(.998))*t.pic.yz,t.pic.x)).a < .4) discard;
@@ -200,7 +349,7 @@ void main() {
     v_c *= mix(exp(-d/max(F.air.x,1.)),1.,.25*F.year.y);
     vec3 l = vec3(r.x,-r.y,r.z), v = vec3(dot(F.row[0].xyz,l),dot(F.row[1].xyz,l),dot(F.row[2].xyz,l));
     v.xy += v_q*s;
-    v.z += min(g.p.w*.5,d*.3);
+    v.z += min(g.p.w*.25,d*.18);
     gl_Position = F.proj*vec4(v,1.);
     if (d > g.c.w) gl_Position = vec4(2.,2.,2.,1.);
 }
@@ -217,8 +366,8 @@ void main() {
 }
 )GLSL";
 
-struct Row { float m[3][4], tint[4], more[4], pic[4]; };
-static_assert(sizeof(Row) == 96, "Item in kItems");
+struct Row { float m[3][4], tint[4], more[4], pic[4]; uint32_t sole[4]; };
+static_assert(sizeof(Row) == 112, "Item in kItems");
 struct Shape { GLuint vb = 0, ib = 0, vao = 0; GLsizei n = 0; bool soft = false; };
 struct Run { int mesh; unsigned first, count; bool blend; };
 struct Batch { GLuint rows = 0; std::vector<Run> run; unsigned items = 0; };
@@ -262,7 +411,7 @@ void pack(Batch& b, const std::vector<Item>& list) {
         const bool blend = q.tint[3] < .999f || st.shape[size_t(q.mesh)].soft;
         order.push_back({uint32_t(q.mesh) | (blend ? 1u << 20 : 0u), uint32_t(i)});
     }
-    std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& c) { return a.first < c.first; });
+    std::sort(order.begin(), order.end());                 // original index breaks ties, no sort scratch allocation
     for (const auto& o : order) {
         const Item& q = list[o.second];
         Row r;
@@ -273,6 +422,8 @@ void pack(Batch& b, const std::vector<Item>& list) {
         r.pic[0] = pic ? float(q.picture) : -1.f;
         r.pic[1] = pic ? float(st.size[size_t(q.picture)].first) / kSide : 1; r.pic[2] = pic ? float(st.size[size_t(q.picture)].second) / kSide : 1;
         r.pic[3] = q.reach;
+        memcpy(r.sole,q.sole,sizeof r.sole);
+        if (q.move==HOOF && q.loose>=1) swash::hoof(q.m,q.sole,q.loose); // JOY swash
         if (b.run.empty() || b.run.back().mesh != int(o.first & 0xFFFFF) || b.run.back().blend != (o.first >> 20 != 0))
             b.run.push_back({int(o.first & 0xFFFFF), unsigned(rows.size()), 0, o.first >> 20 != 0});
         ++b.run.back().count;

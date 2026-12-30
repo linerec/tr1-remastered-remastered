@@ -1,0 +1,244 @@
+[npc line_verger]
+name = 성당지기
+
+[talk line_thirteen]
+say = lara: 열한 번, 열두 번… 열세 번? 성 브라이드 성당이네. 누가 종탑에 있어.
+say = winston: 아가씨, 박물관 열쇠를 거기 줄에 매달아 뒀지요. 누가 줄을 잘못 잡아당겼나 봅니다.
+
+[talk line_thirteen_again]
+say = lara: 또 열세 번. 성 브라이드네.
+say = winston: 먼지를 터느라 전시실을 닫아 두었습니다, 아가씨. 유감스럽지만 들어가는 길은 여전히 종탑의 레버뿐입니다.
+
+[talk line_door]
+prompt = 황동 문패 읽기
+say = -: 박물관. 입장하시려면 성 브라이드 성당 종탑 꼭대기의 레버를 당기세요. 불편 사항은 성당지기에게 말씀해 주세요.
+say = lara: 줄은 기억나는데. 그렇게 길었던가?
+
+[talk line_getkey]
+prompt = 윈스턴에게 작은 열쇠 물어보기
+say = lara: 윈스턴, 회중시계 줄에 달고 다니시던 열쇠, 아직 있어요?
+say = winston: 구명정 진열장 열쇠 말씀이시죠? 잠깐 이것 좀 들어 주시겠습니까?
+say = -: 윈스턴은 시계를 떼어 내고 줄을 건넨다.
+say = lara: 열쇠만 있으면 되는데요.
+say = winston: 현관 열쇠 때도 그러셨지요. 나중에 송어 배 속에서 나왔습니다.
+do = note 작은 열쇠는 진열장에. 박물관 문은 성 브라이드 성당 종탑의 레버로.
+
+[talk line_verge]
+say = line_verger: 살짝만 당기랬더니 종을 열세 번이나 쳤어요. 그러고도 댁 박물관 문은 안 열렸을걸요.
+say = lara: 제가 올라가 볼까요?
+say = line_verger: 오르간 조심하세요. 우리 양반이 건반을 밟고 올라가더니 페달까지 쭉 미끄러져 내려왔거든요.
+
+[talk line_console]
+say = lara: 위층 난간에 손자국이 둘. 아니, 셋이네. 고생 좀 하셨겠어.
+
+[talk line_breath]
+say = lara: 여기 찻잔 받침이 있네. 팔꿈치를 딱 올려놓기 좋은 자리야.
+
+[talk line_switch]
+say = lara: 이 매듭 알아. 내 신발 끈도 이렇게 묶어 주셨지. 동쪽 벽에 레버가 있네.
+
+[talk line_card]
+prompt = 구명정 설명 카드 읽기
+say = -: 1911년 킹스미어 구명정의 구조줄 발사기. 마흔한 명 구조. 작동합니다. 제발 손대지 마세요.
+say = lara: 윈스턴에겐 열쇠 구멍이 있고, 나머지 사람에겐 걸쇠가 두 개군.
+say = -: 바다로 나간 사람은 몇 명일까요? 왼쪽은 여섯, 오른쪽은 일곱. 왼편에 선원 사진이 있습니다.
+do = note 사진 쪽은 여섯, 명단 쪽은 일곱. 열쇠는 윈스턴에게.
+
+[talk line_photo]
+prompt = 선원 사진 자세히 보기
+say = lara: 기름 먹인 우비 여섯 벌. 장화는 일곱 켤레네. 사진은 누가 찍었을까?
+say = -: 연필로 쓴 글. “일곱 명 모두 양말 바람으로 돌아왔다. 사진은 넬이 찍었다. 장화는 다들 벗어 줬다.”
+
+[talk line_list]
+prompt = 긁어 지운 이름 읽기
+say = lara: 마흔하나. 누가 넬 펜이라는 이름을 긁어 지웠네.
+say = -: 네 귀퉁이에 핀 자국이 난 쪽지. “우릴 태우고 노를 저어 돌아온 사람이에요. 선원 명단에 올려 주세요.”
+say = lara: 물에서 건져 드렸더니 노를 잡으셨군. 그럼 양쪽 다 올려야지.
+
+[talk line_wrong]
+prompt = 왼쪽 걸쇠 · 여섯
+say = -: 딸깍. 얌전한 소리와 함께 걸쇠가 제자리로 돌아온다.
+say = lara: 얼굴 수만 셌네. 발을 세어 볼까?
+
+[talk line_right]
+prompt = 오른쪽 걸쇠 · 일곱
+say = lara: 일곱. 사진 찍은 사람 자리도 한 칸.
+say = -: 황동 빗장이 내려간다. 총열 아래 멜빵에 양말 조각을 덧대 기운 자국이 있다.
+
+[talk line_key]
+prompt = 윈스턴의 작은 열쇠 돌리기
+say = -: 1911년 킹스미어 구명정의 구조줄 발사기. 마흔한 명 구조. 작동합니다. 제발 손대지 마세요.
+say = lara: 어머, 윈스턴도 참. 기름까지 쳐 두셨네.
+
+[talk line_take]
+say = lara: 인수증을 남겨야겠네. ‘구조 출동 중.’
+say = lara: 22미터. 성 브라이드 종탑 남쪽 창에서 처마까지 닿겠어.
+do = note 구조 출동 중 · 성 브라이드 종탑 남쪽 창 또는 마차 보관소 시계
+
+[talk line_receipt]
+prompt = 라라의 인수증 읽기
+say = -: 구조 출동 중. 필요하시면 종을 한 번 쳐 주세요. 추신. 넬 펜은 양쪽 명단에 다 올려 주세요. 라라 크로프트.
+
+[talk line_practice]
+say = lara: 창 위의 작은 도르래부터. 슬레이트 지붕과 시계를 거쳐 황동 고리로 돌아오면 되겠어.
+
+[talk line_out]
+say = lara: 오른쪽 창 윗부분에 작은 도르래가 있네. 저기로 줄을 넘길 수 있겠어.
+
+[talk line_lower]
+prompt = 남쪽 창밖으로 줄 풀어 내려가기
+say = lara: 17미터에 조금 더. 장미 덤불만 조심하면 되겠어.
+
+[talk line_first]
+say = lara: 이렇게 툭 튀다니. 잔디깎이 시동 걸 때랑 똑같네.
+
+[talk line_ridge]
+say = lara: 밑에서 보면 성당인데 올라와 보니 배 한 척이네. 제단 위에 뱃머리도 있어.
+
+[talk line_east]
+say = lara: 저 하얀 절벽. 이렇게 가까운 줄 몰랐어.
+
+[talk line_roof]
+say = lara: 시계 네 면이 다 같은 시간이네. 윈스턴이 다녀가셨구나.
+
+[talk line_slates]
+say = lara: 저기 마차 보관소 시계가 있네. 올라가면 바늘이 둘 다 보일지도 몰라.
+
+[talk line_both]
+say = lara: 두 지붕 다 지나왔으니 이제 남쪽 창 밑의 황동 고리를 한 번만 당겨 볼까.
+
+[talk line_answer]
+say = winston: 한 번 울렸군요, 아가씨. 사람을 보낼까요?
+say = lara: 마른 양말 두 켤레랑 연필 한 자루 부탁해요.
+say = winston: 그분 성함은 벌써 다시 적어 뒀습니다. 양쪽 다요.
+say = lara: 킹스미어 지붕들 좀 봐요. 길 한 번 안 건너고 타이드 테이블스까지 갈 수 있겠어요.
+
+[npc line_sails]
+name = 도라 넷
+
+[npc line_docker]
+name = 글린 킬
+
+[npc line_tuner]
+name = 클라이브 팹워스
+
+[npc line_jack]
+name = 월터 트랜터
+
+[occasion line_store]
+title = 물때 재기
+
+[occasion line_yard]
+title = 부두 당번
+
+[occasion line_shop]
+title = 문간에 나온 조율사
+
+[occasion line_shoes]
+title = 화랑 앞에서
+
+[errand line_soundings]
+title = 한 길의 여유
+
+[talk line_measure]
+prompt = 선구점 주인에게 이음매 보여 주기
+say = line_sails: 이건 우리 아버지가 이으신 거예요. 캄캄해도 알아요. 엄지로 짚을 자리를 볼록하게 남기셨거든요.
+say = lara: 이 북에 줄이 얼마나 감길까요?
+say = line_sails: 감기는 모양을 봅시다. 맵스톤 지도 가게 위 돌턱이랑 언덕 위 우유병들 위쪽 처마에 걸어 보세요. 순서는 상관없어요.
+say = lara: 줄이 한쪽에 몰리면요?
+say = line_sails: 그래서 인도 넓은 가게를 두 군데 골랐잖아요.
+do = note 맵스톤 지도 가게와 우유병 위에 걸고 타이드 테이블스로 돌아가기
+
+[talk line_maps_hit]
+say = lara: 실패처럼 고르게 감겼어. 이제 시계 가게 지나서 우유병 쪽으로.
+
+[talk line_milk_hit]
+say = lara: 볼록한 데가 여기네. 다음은 언덕 아래 맵스톤 지도 가게.
+
+[talk line_splice]
+prompt = 도라에게 마지막 감긴 부분 보여 주기
+say = line_sails: 속심을 빼면 8미터는 더 들어가요. 자, 속이 빈 땋은 줄이 있어요.
+say = lara: 엄지로 짚는 자리는 남겨 주시겠어요?
+say = line_sails: 전 그렇게밖에 못 이어요.
+do = note 구조줄 30미터 · 오션 부두 초록색 크레인 옆의 글린
+
+[errand line_shifts]
+title = 교대 시간
+
+[talk line_shift]
+prompt = 기사에게 톱니바퀴 물어보기
+say = line_docker: 걸쇠가 이를 하나씩 건너뛰네요. 소리 들리세요?
+say = lara: 말씀 좀 멈춰 주시면요.
+say = line_docker: 하긴 그렇죠. 제 초록색 크레인하고 부두를 따라가면 나오는 파란색 크레인, 두 대 다 가로대에 걸어 보세요. 오갈 때 소리를 들어 보게요.
+do = note 오션 부두 · 초록색과 파란색 크레인 위에 걸고 글린과 대화하기
+
+[talk line_tick]
+say = lara: 딸깍, 잠깐 쉬고, 딸깍. 파란 건 바다 쪽으로 더 가야 해.
+
+[talk line_speed]
+prompt = 글린 앞에서 북 감기
+say = line_docker: 걸쇠 밑에 작은 용수철이 두 개인데 하나가 부활절부터 휴가 중이네요.
+say = -: 글린이 용수철을 겹쳐 달고 더 큰 톱니바퀴를 끼운다.
+say = lara: 빠르네요. 기사님은 운전석에서 어떻게 내려오세요?
+say = line_docker: 아주 천천히요. 찻잔을 들고 있거든요.
+do = note 고속 권양기 · 소음은 팹워스 피아노의 클라이브에게
+
+[errand line_soft]
+title = 음과 음 사이
+
+[talk line_listen]
+prompt = 클라이브에게 갈고리 소리 들려주기
+say = line_tuner: 저기 술집을 한번 연주해 주시겠어요?
+say = lara: 조율은 됐나요?
+say = line_tuner: 들어 봐야죠. 저희 피아노 가게 위에 한 번, 길 건너 조금 아래 술집 위에 한 번 걸어 보세요. 걸린 다음 소리를 들어 보세요.
+do = note 두 곳의 메아리 · 팹워스 피아노와 길 건너 술집
+
+[talk line_echo]
+say = lara: 똑같이 달그락거리네. 경첩에서 나는 소리야.
+
+[talk line_hush]
+prompt = 뒷소리에 관해 묻기
+say = line_tuner: 피아노에는 소리 낼 만한 이유가 여든여덟 가지나 있죠. 경첩에는 하나도 없어요.
+say = -: 경첩마다 펠트 한 조각씩. 작은 고무신 네 짝.
+say = lara: 장화도 손봐 주시나요?
+do = note 저소음 갈고리 · 언덕 위 화랑 앞의 월터
+
+[errand line_dust]
+title = 하얀 소맷부리
+
+[talk line_slate]
+prompt = 월터와 손바닥 비교하기
+say = line_jack: 손바닥이 매끈하시네요. 어떻게 거기 매달려 계세요?
+say = lara: 그 생각을 안 하려고 애써요.
+say = line_jack: 화랑 위하고 길 건너 언덕 아래 별 간판 위에 갈고리를 걸어 보세요. 어느 쪽에서 손이 더 미끄러운지 보자고요.
+do = note 화랑과 별 간판 위에 걸고 월터에게 손 보여 주기
+
+[talk line_white]
+say = lara: 하얀 가루네. 화랑은 벽돌 틈을 새로 메웠고 별 간판 쪽은 물고기처럼 미끈거려.
+
+[talk line_chalkbag]
+prompt = 두 손 내밀기
+say = line_jack: 자, 비 오기 전에 한 꼬집 덜어 손에 문지르세요. 주머니는 옷 안에 넣어 두시고요.
+say = lara: 이거 빨면 지워지나요?
+say = line_jack: 삼십 년쯤 지나면요? 그때 알려 드립죠.
+do = note 등반용 초크 · 시계 일이 끝나면 로스트 프로퍼티에서 물어보기
+
+[errand line_watch]
+title = 시간을 아는 매듭
+
+[talk line_watchmaker]
+prompt = 키트에게 뱃사람 매듭 물어보기
+say = slow_coat: 전 배에서 시계도 줄로 매어 뒀어요. 격벽에 나사로 고정하면 시간이 안 맞거든요.
+say = lara: 3분 늦게 가게 하려면요?
+say = slow_coat: 제 동생한테 물어봐야죠. 가게 위에 걸어 당겨 보시고 뱅크사이드 난간 근처에서도 낮게 한 번 걸어 보세요. 줄이 얼마나 꼬이는지 봐야 합니다.
+do = note 로스트 프로퍼티 지붕과 뱅크사이드 난간 · 키트에게 돌아가기
+
+[talk line_twist]
+say = lara: 줄이 두 바퀴 꼬였는데 작은 황동 고리는 꼼짝도 안 했네.
+
+[talk line_knot]
+prompt = 키트가 매듭을 짓도록 줄 잡기
+say = slow_coat: 줄을 접은 데로 고리를 넣고 난간에 두 번 감아요. 이제 남은 끝을 당겨 보세요.
+say = lara: 단단하네요.
+say = slow_coat: 아침까지는요. 조이스가 가게 문 열면 난간을 돌려 달라고 할 테니까.
+do = note 나만의 밧줄 길 · 아침까지 난간이나 계선주에 매어 두기

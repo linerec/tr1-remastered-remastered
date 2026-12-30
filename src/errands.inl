@@ -88,7 +88,7 @@ void finishTick(){
         // The things on the table lie there from the telephone call until she has hired somebody.
         const auto& seat=stage_set::now();
         const auto c=cinema_cue();
-        if(seat.on && std::hypot(here.x-seat.x,here.z-seat.z)<16000 && w.flag("prologue") && w.flag("called") && !w.flag("hired")){
+        if(seat.on && std::hypot(here.x-seat.x,here.z-seat.z)<16000 && w.flag("prologue") && w.flag("called") && !w.flag("hired") && !w.flag("gate_open")){
             scene.lounge(c && c->glass=="video"?(std::min)(41,line_clock(GetTickCount64())*15/1000):-1,seat);
             scene.counter(w.seen("hill_call") && !w.flag("briefed"),!w.flag("briefed"),seat);
             if(c && c->body=="cheque")scene.cheque(.36f*shot_clock(line_clock(GetTickCount64())),seat);

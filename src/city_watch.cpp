@@ -1,5 +1,6 @@
 // See city_watch.h.
 #include "city_watch.h"
+#include "city_brawl.h" // BRAWL
 
 #include <algorithm>
 #include <chrono>
@@ -35,6 +36,7 @@ struct Officer {
     double since = 0, due = 0, words = 0;
     uint32_t with = ~0u;                                    // whom he asks
     uint8_t tries = 0;
+    bool sent = false; // BRAWL
     bool over = false;                                      // straight over the road, as a uniform may
 };
 constexpr int kCrew = 14, kCases = 3, kPosts = 7;
@@ -65,6 +67,9 @@ struct {
 } g;
 struct {
     State state = Quiet;
+    int level = 0, block = -1; // BRAWL
+    uint32_t car = 0;
+    double send = 0, report = -1e6, fade = 0, block_at = 0;
     float sure = 0;                                         // how certain they are that it is she
     double since = 0, still = 0, away = 0, seen = -1e9, quiet_until = 0, greeted = 0, words = 0, caught = 0, cars_at = -1e9;
     float lx = 0, lz = 0;                                   // where she was last seen
@@ -127,7 +132,7 @@ Officer* place_for() { for (Officer& o : g.crew) if (o.who == ~0u) return &o; re
 int number(const Officer& o) { return int(&o - g.crew); }
 int number(const Case& c) { return int(&c - g.cases); }
 void leave(Officer& o) {                                    // his own day goes on from here
-    if (o.role != Beat) g.w.folk->release(o.who);
+    if (o.role != Beat || o.sent) g.w.folk->release(o.who);
     o = Officer();
 }
 
@@ -437,12 +442,14 @@ void calm_down(double quiet) {
     for (Officer& o : g.crew) if (o.who != ~0u && (number(o) == law.officer || o.doing == Runs || o.doing == Follows || o.doing == Speaks)) { if (o.role == Beat) leave(o); else stay(o, Guards, 1e6); }
     law.officer = -1;
     law.state = Quiet;
+    law.level = 0; // BRAWL
     law.sure = 0;
     law.quiet_until = g.now.seconds + quiet;
 }
 void enter(State s) { law.state = s; law.since = g.now.seconds; law.still = law.away = 0; }
 void give_chase() {
     if (!law.ran) { minds::deed({minds::kLara, minds::as_who(g.crew[law.officer].who), minds::Chased, g.now.x, g.now.z, g.now.minute, 0}); law.ran = true; }
+    law.level = (std::max)(2,law.level); // BRAWL
     enter(Chased);
     law.caught = law.words = 0;
     law.seen = g.now.seconds;
@@ -463,18 +470,19 @@ bool about_a_car() {
 }
 void speaks_to(Officer& o, float w, bool ran) {
     law.officer = number(o);
-    law.outcome = uint8_t(w > .55f || (ran && w > .3f) ? 3 : w > .17f || ran ? 2 : 1);
+    law.outcome = uint8_t(law.level >= 2 || w > .55f || (ran && w > .3f) ? 3 : w > .17f || ran ? 2 : 1);
     enter(Asked);
     stay(o, Speaks, 1e6);
     say(o.who, law.outcome == 3 ? K_arrest : law.outcome == 1 ? K_warn : about_a_car() ? K_fine_car : K_fine, uint32_t(g.now.seconds));
 }
+#include "city_brawl_law.inl" // BRAWL
 void look_for(float w, float dt) {                          // who sees her, and does he know her by what he has been told?
     int best = -1;
     float least = 1e9f, rate = 0;
     const float far_ = (g.now.dark > .5f ? 22.f : 40.f) * (g.now.fog > .01f ? .5f : 1.f);
     for (int i = 0; i < g.w.folk->size(); ++i) {
         const auto& q = (*g.w.folk)[i];
-        if (q.doing == walkers::Away || q.purpose != walkers::ToWork || !of_the_police(q.id) || minds::gone(q.id)) continue;
+        if (q.doing == walkers::Away || (q.purpose != walkers::ToWork && !busy_with(q.id)) || !of_the_police(q.id) || minds::gone(q.id)) continue;
         const float d = metres(q.now.x, q.now.z, g.now.x, g.now.z);
         if (d > far_ || !sees(q, g.now.x, g.now.z, far_)) continue;
         bool busy = false, medic = false;
@@ -486,6 +494,7 @@ void look_for(float w, float dt) {                          // who sees her, and
         if (g.now.dark > .5f) r *= .6f;
         for (const Case& c : g.cases) if (c.on && c.asked) r *= 1.7f;              // they have been told what she looks like
         rate += r;
+        if (law.level) { law.seen = g.now.seconds; law.lx = g.now.x; law.lz = g.now.z; rate += 1.4f; } // BRAWL
         if (!busy && d < least) { least = d; best = i; }
     }
     law.sure = (std::max)(0.f, (std::min)(1.3f, law.sure + (rate > 0 ? rate * dt : -.05f * dt)));
@@ -498,21 +507,23 @@ void look_for(float w, float dt) {                          // who sees her, and
     o->with = ~0u;
     stay(*o, Follows, 1e6);
     enter(Approached);
+    if (law.level >= 2) give_chase(); // BRAWL
 }
 void mind_lara() {
+    search(); // BRAWL
     const double now = g.now.seconds;
-    const float dt = .2f, w = minds::wanted(g.now.minute);
+    const float dt = .2f, w = law.level ? (std::max)(.145f*law.level,minds::wanted(g.now.minute)) : 0.f; // BRAWL
     if (law.state == Taken) return;
     if (law.state == Quiet || law.state == Sought) {
         law.state = w > kWanted ? Sought : Quiet;
-        if (w > kWanted && now >= law.quiet_until) look_for(w, dt); else law.sure = 0;
+        if (w > kWanted && now >= law.quiet_until && g.now.room < 0) look_for(w, dt); else law.sure = 0;
         return;
     }
     Officer* const o = law.officer >= 0 && g.crew[law.officer].who != ~0u ? &g.crew[law.officer] : nullptr;
     const walkers::Walker* const q = o ? body(o->who) : nullptr;
-    if (!q) { calm_down(40); return; }
+    if (!q) { law.state = Sought; law.officer = -1; return; } // BRAWL
     const float d = metres(q->now.x, q->now.z, g.now.x, g.now.z), v = std::hypot(g.now.vx, g.now.vz) / kM;
-    const bool eyes = sees(*q, g.now.x, g.now.z, 60);
+    const bool eyes = g.now.room < 0 && sees(*q, g.now.x, g.now.z, 60);
     const bool level = std::fabs(g.now.y - q->now.y) < 1.7f * kM;                         // not on a roof, not in the harbour
     if (eyes) { law.seen = now; law.lx = g.now.x; law.lz = g.now.z; }
     law.still = v < .5f ? law.still + dt : 0;
@@ -520,7 +531,8 @@ void mind_lara() {
     law.away = going > .5f ? law.away + dt : (std::max)(0., law.away - dt * .5);
     switch (law.state) {
     case Approached: case Told:
-        if (now - law.seen > 14 || now - law.since > 80) { calm_down(60); return; }
+        if (now - law.seen > 5 || now - law.since > 80) { stay(*o,Blown,2); law.state=Sought; law.officer=-1; return; }
+        if (law.level >= 2 && eyes) { give_chase(); return; } // BRAWL
         if (g.now.armed && d < 16) {                        // he keeps his distance, and waits
             if (now > law.words) { law.words = now + 11; say(o->who, K_guns, uint32_t(now), true); }
             law.since = now - 20;
@@ -541,7 +553,7 @@ void mind_lara() {
         if (d < 2.7f && law.still > .9 && eyes && !g.now.riding) speaks_to(*o, w, false);
         return;
     case Asked:
-        if (g.now.armed || g.now.riding) { stay(*o, Follows, 1e6); enter(Approached); return; }
+        if (!eyes || !level || (d > 3.6f && v <= 1) || g.now.armed || g.now.riding) { stay(*o, Follows, 1e6); enter(Approached); return; } // BRAWL
         if (d > 3.6f && v > 1) { stay(*o, Follows, 1e6); if (v > 2.1f) { give_chase(); return; } enter(Told); say(o->who, K_stop, uint32_t(now), true); return; }
         if (law.outcome == 3) { if (now - law.since > 6.5) { note(4); enter(Taken); } return; }
         if (now - law.since < 5) return;
@@ -555,10 +567,12 @@ void mind_lara() {
             const walkers::Walker* const u = k.doing == Runs ? body(k.who) : nullptr;
             if (!u) continue;
             const float e = metres(u->now.x, u->now.z, g.now.x, g.now.z);
-            any = any || sees(*u, g.now.x, g.now.z, 60);
+            const bool spotted = g.now.room < 0 && sees(*u,g.now.x,g.now.z,60);
+            any = any || spotted; // BRAWL
             if (now >= k.due) { if (e < 30) say(k.who, K_lost, uint32_t(now)); stay(k, Blown, 5); continue; }
             runs = true;
-            if (e > 1.5f || !level || g.now.armed || g.now.riding) continue;
+            if (!spotted || e > 1.5f || std::fabs(g.now.y-u->now.y)>kM || g.now.armed || g.now.riding) continue;
+            if (law.level>=3 && v>.8f && (e>1.f || law.caught<.85)) { if (e<=1.f) law.caught+=dt; near_=true; continue; } // BRAWL
             near_ = true;
             if ((law.caught += dt) < .5 && v > .8f) continue;                             // a hand on her arm, no more than that
             for (Officer& r : g.crew) if (&r != &k && r.who != ~0u && r.doing == Runs) stay(r, Blown, 4);
@@ -568,14 +582,14 @@ void mind_lara() {
         if (!near_) law.caught = 0;
         if (any) { law.seen = now; law.lx = g.now.x; law.lz = g.now.z; }
         if (now > law.words && any) { law.words = now + 8 + 4 * share(o->who, uint32_t(now)); say(o->who, K_run, uint32_t(now), true); }
-        if (g.w.cars && now - law.since > 9 && now - law.cars_at > 100) { law.cars_at = now; g.w.cars->summon(traffic::Police, law.lx, law.lz); }            // a car to where she was seen last
-        if (!runs || now - law.seen > 8 || g.now.riding) {
+        if (law.level >= 3 && g.w.cars && now - law.since > 9 && now - law.cars_at > 100) { law.cars_at = now; g.w.cars->summon(traffic::Police, law.lx, law.lz); }            // a car to where she was seen last
+        if (!runs || now - law.seen > 6 || (g.now.riding && law.level < 3)) {
             for (Officer& k : g.crew) if (k.who != ~0u && k.doing == Runs) { say(k.who, K_lost, uint32_t(now)); stay(k, Blown, 5); }
             note(5);
             law.officer = -1;
             law.state = Sought;
             law.sure = 0;
-            law.quiet_until = now + 45;                     // they have lost her; they go on looking
+            law.quiet_until = now + 3;                     // they have lost her; they go on looking
         }
         return;
     }
@@ -616,6 +630,12 @@ bool duty(int slot, uint32_t citizen, minds::Move& m) {
             if (seen && (d < straight || o.over)) m.at = at;
             else { m.at = minds::kOffAt | at; m.off = -4.2f; }
         };
+        if ((o.doing == Runs || o.doing == Follows) && now - law.seen > .35) { // BRAWL
+            o.x=law.lx; o.z=law.lz;
+            if (metres(w.now.x,w.now.z,o.x,o.z)<1.8f) { m.act=ActLookRound; m.look=minds::LookAround; }
+            else walk_to(point,o.x,o.z,2.6f);
+            return true;
+        }
         switch (o.doing) {
         case Goes: {
             const float d = metres(w.now.x, w.now.z, o.x, o.z);
@@ -661,10 +681,11 @@ bool duty(int slot, uint32_t citizen, minds::Move& m) {
         case Speaks: m.act = uint8_t(t < 6 ? (law.outcome == 1 ? ActTalkRelaxed : ActTalkSure) : ActStand); m.look = minds::LookLara; return true;
         case Runs: {
             const float tired = float(t / (std::max)(o.due - o.since, 1.));
-            if (to_her < 1.1f) { m.look = minds::LookLara; m.seconds = .1f; return true; }
-            if (g.now.armed && to_her < 12) { m.act = kHalt; m.look = minds::LookLara; return true; }
+            if (to_her < (law.level>=3?.88f:1.1f)) { m.look = minds::LookLara; m.seconds = .1f; return true; }
+            if (g.now.armed && to_her < (law.level>=4?23:12)) { m.act = law.level>=4?uint8_t(ActPoint):kHalt; m.look = minds::LookLara; return true; }
             // As fast as she for half a minute; those over forty for less.
             walk_to(minds::kLaraAt, g.now.x, g.now.z, (3.55f - .012f * float((std::max)(0, g.w.book->age(o.who) - 28))) * (1.04f - .34f * tired * tired));
+            if (law.level>=3) m.reach=.76f; // BRAWL
             m.seconds = .4f;
             return true;
         }
@@ -697,6 +718,7 @@ int tapes(minds::Shun* out, int room) {
     return n;
 }
 void witness(uint32_t deed, const minds::Deed& d) {
+    if (g.on) report_crime(deed,d); // BRAWL
     if (g.on && d.who == minds::kLara && d.kind == minds::WildDrive) note(8);
     if (g.on && d.who == minds::kLara && d.kind == minds::Theft) note(9);
     if (g.on && d.who == minds::kLara && (d.kind == minds::Killed || d.kind == minds::Shot)) begin(deed, d.kind, d.x, d.z);
@@ -762,8 +784,17 @@ bool pair_of(const Case& c, const walkers::Walker*& fore, const walkers::Walker*
     return fore && aft;
 }
 }
+int pursuit() { return g.on && law.state!=Taken ? law.level : 0; } // BRAWL
+bool searching() { return law.level && g.now.seconds-law.seen>1; }
+uint32_t pursuer() { return law.officer>=0 && law.state>=Approached && law.state<Taken ? g.crew[law.officer].who : ~0u; }
 int things(Thing* out, int room) {
     int n = 0;
+    if (const auto* v=block()) for (int j=-4;j<=4 && n<room;++j) { // BRAWL
+        const float x=v->now.x+j*kM*std::cos(v->now.yaw)-3*kM*std::sin(v->now.yaw);
+        const float z=v->now.z-j*kM*std::sin(v->now.yaw)-3*kM*std::cos(v->now.yaw);
+        const int l=g.w.net->lies(x,z);
+        if (l>=0 && (l&8)) out[n++]={Cone,x,z,0,-1};
+    }
     for (const Case& c : g.cases) {
         if (!c.on) continue;
         for (int k = 0; k < c.up && k < c.posts && n + 1 < room; ++k) {
@@ -814,6 +845,10 @@ bool doors(int i, int& slot, uint8_t& bits) {
     else if (t < 3) bits = 1 << 1 | 1 << 2;
     return true;
 }
+bool attending(uint32_t citizen) {
+    for (const Officer& o : g.crew) if (o.of >= 0 && o.doing == Tends && g.cases[o.of].who == citizen) return true;
+    return false;
+}
 bool fetched(uint32_t citizen) { for (const Case& c : g.cases) if (c.on && c.who == citizen && c.gone >= 0) return true; return false; }
 uint32_t tended(int i) { return i >= 0 && i < kCases && g.cases[i].on && g.cases[i].body && g.cases[i].gone < 0 ? g.cases[i].who : ~0u; }
 State state() { return law.state; }
@@ -837,7 +872,7 @@ void released(bool by_herself) {
 }
 void leapt() {
     if (!g.on) return;
-    for (Officer& o : g.crew) if (o.who != ~0u) { if (o.role != Beat) g.w.folk->take_in(o.who); o = Officer(); }
+    for (Officer& o : g.crew) if (o.who != ~0u) { if (o.role != Beat || o.sent) g.w.folk->take_in(o.who); o = Officer(); }
     for (Case& c : g.cases) {
         for (int k = 0; k < 2 && c.on; ++k) if (parked(c, k)) g.w.cars->hold(c.car[k], .1f);
         c = Case();

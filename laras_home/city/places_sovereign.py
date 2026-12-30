@@ -273,9 +273,8 @@ def foyer(k, r):
         k.seat('table', x+.02*math.sin(a), z+.02*math.cos(a), t+180, 'ActSitTalk' if t > 0 else 'ActSit', 0, 1, (x+.72*math.sin(a), z+.72*math.cos(a)))
     k.put('sv_ashstand', 7.05, .008, -6.75)
     k.drum(7.05, -6.75, .12, 0, .7)
-    k.box(8.35, 0, FOYER, WIDE, 3.5, FOYER+.06, ('gloss', rgb(26, 22, 24)), 'b')          # stairs up into the dark
-    for i in range(6):
-        k.box(8.45, 0, FOYER+.06+i*.26, WIDE, .16*(6-i), FOYER+.06+(i+1)*.26, ('limestone', rgb(196, 186, 166), SHINY), 'bd')
+    from room_finish import circle
+    circle(k)
     k.solid(8.35, FOYER, WIDE, FOYER+1.75, 0, 2.6)
     for z in (FOYER+1.95,):
         for x in (8.5, 10.15):

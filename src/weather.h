@@ -5,14 +5,16 @@
 #include <atomic>
 #include <cmath>
 #include "home_weather.h"
+#include "strip_link.h" // JOY strip
 
 namespace trmod { namespace weather {
-enum Kind : int { Clear = 0, Rain = 1, Snow = 2 };
-constexpr int kAuto = 3;                       // the day decides (year_air.h)
+enum Kind : int { Clear = 0, Rain = 1, Snow = 2, Fog = 4 };
+constexpr int kAuto = 3, kModes = 5;           // 3: the day decides (year_air.h)
 constexpr float kHours[5] = {-1.f, 7.f, 12.5f, 18.6f, 23.f};   // Auto, Morning, Noon, Evening, Night
 
 struct State {
     std::atomic<int> mode{kAuto};
+    std::atomic<bool> visit{false};            // the thing in the fog brings its own weather (sea_show.h): the day decides, with that over it
     // The panel displays the requested mode. The mixer, tyres and renderer
     // follow the mode that actually produced the latest precipitation.
     std::atomic<int> applied{kAuto};
@@ -23,6 +25,9 @@ struct State {
     std::atomic<float> forecast_rate{0}, forecast_wet{0}, forecast_snow{0}, forecast_cover{0};
     std::atomic<float> cloud{0}, fog{0}, wind{.2f}, from_x{-.7f}, from_z{-.7f};    // as the day has them, whatever falls
     std::atomic<float> low{0}, fret{1};          // mist on the water; how far the sea's fog has come in (year_air.h)
+    std::atomic<float> here{1}, top{40}, creep{0}, warm{12}, damp{.8f};   // how much of the fog is where the lens is; how high it reaches (m); mist to the knees; degrees, 0..1
+    std::atomic<int> sort{0};                    // of the fog (year::Fogs)
+    std::atomic<float> thick{0};                 // the fog as it is now: it gathers and goes by degrees
     std::atomic<bool> hurry{false};            // the date was changed: everything at once
     // the Lara's Home panel's settings
     std::atomic<float> strength{1.f};          // how hard the rain or the snow the player chose falls (0.1..1)
@@ -32,8 +37,8 @@ struct State {
 };
 inline State& state() { static State s; return s; }
 
-inline int mode() { return state().mode.load(std::memory_order_relaxed); }
-inline void set_mode(int m) { state().mode.store(m < 0 || m > kAuto ? kAuto : m, std::memory_order_relaxed); }
+inline int mode() { return state().visit.load(std::memory_order_relaxed) ? kAuto : state().mode.load(std::memory_order_relaxed); }
+inline void set_mode(int m) { state().mode.store(m < 0 || m >= kModes ? kAuto : m, std::memory_order_relaxed); }
 inline int time_choice() { return state().time.load(std::memory_order_relaxed); }
 inline void set_time_choice(int i) { state().time.store(i < 0 || i > 4 ? 0 : i, std::memory_order_relaxed); }
 
@@ -57,11 +62,13 @@ inline float rain() { return state().rain.load(std::memory_order_relaxed); }    
 inline float snow() { return state().snow.load(std::memory_order_relaxed); }         // 0..1 falling now
 inline float wet() { return state().wet.load(std::memory_order_relaxed); }           // 0..1 ground wetness
 inline float pools() { return state().pools.load(std::memory_order_relaxed); }       // 0..1 standing water
+// The same in the streets and on the hill, where it is a skin and no layer: a light snow, too, closes over them in time.
+inline float street_cover(float c) { return c <= 0 ? 0.f : std::fmin(1.f, c * (4.1f - 3.1f * c)); }
 inline float snow_cover() { return state().cover.load(std::memory_order_relaxed); }  // 0..1 snow lying
 inline Kind kind() {
     const int m = mode();
     if (m != kAuto) return static_cast<Kind>(m);
-    return rain() > 0.02f ? Rain : Clear;
+    return rain() > 0.02f ? Rain : state().thick.load(std::memory_order_relaxed) > .25f ? Fog : Clear;
 }
 inline void set(Kind k) { set_mode(k); }
 // 0..24 fixes the hour, below 0 lets the clock run. (The panel's five choices go through set_time_choice.)
@@ -81,8 +88,16 @@ inline void feed(float rate, float water, float snow_ = 0.f, float lying = 0.f) 
     state().forecast_cover.store(lying, std::memory_order_relaxed);
 }
 // Cloud without rain, fog and wind. A sky the player chose is the sky he chose; the wind is the day's all the same.
-inline float cloud() { return mode() == kAuto ? state().cloud.load(std::memory_order_relaxed) : 0.f; }
-inline float fog() { return mode() == kAuto ? state().fog.load(std::memory_order_relaxed) : 0.f; }
+inline float cloud() { if(strip::evening()) return strip::deck; /* JOY strip */ return mode() == kAuto ? state().cloud.load(std::memory_order_relaxed) : 0.f; }
+// The fog in the whole town, and at the lens; one the player asked for is everywhere. How high it is, and what hangs over the ground alone.
+inline float fog_all() { if(float a=strip::mist.load(); a>0) return a; /* JOY strip */ return state().thick.load(std::memory_order_relaxed); }
+inline float fret() { return mode() == kAuto ? state().fret.load(std::memory_order_relaxed) : 1.f; }
+inline float fog() { if(float a=strip::mist.load(); a>0) return a; /* JOY strip */ return fog_all() * (mode() == kAuto ? state().here.load(std::memory_order_relaxed) : 1.f); }
+inline float fog_top() {
+    if(strip::flying && strip::mist>.3f) return 36.f+360.f*(strip::mist.load()-.3f); // JOY strip
+    return mode() == kAuto ? state().top.load(std::memory_order_relaxed) : 40.f;
+}
+inline float creep() { return mode() == kAuto ? state().creep.load(std::memory_order_relaxed) : mode() == Fog ? .35f : 0.f; }
 inline float low() { return mode() == kAuto ? state().low.load(std::memory_order_relaxed) : 0.f; }
 inline float wind() { return state().wind.load(std::memory_order_relaxed); }
 
@@ -122,6 +137,10 @@ inline void tick(float dt, int m = mode()) {
         const float p = s.pools.load(std::memory_order_relaxed);
         s.pools.store(r > .05f && w > .5f ? toward(p, std::fmin(1.f, .25f + r), dt * r / 45.f) : toward(p, 0.f, dt / 260.f), std::memory_order_relaxed);
     }
+    {   // Fog rolls in within some ten seconds and takes longer to go.
+        const float f = s.thick.load(std::memory_order_relaxed), to = m == kAuto ? s.fog.load(std::memory_order_relaxed) : m == Fog ? .35f + .65f * str : 0.f;
+        s.thick.store(toward(f, to, dt / (to > f ? 11.f : 16.f)), std::memory_order_relaxed);
+    }
     s.rain.store(r, std::memory_order_relaxed); s.snow.store(n, std::memory_order_relaxed);
     s.wet.store(w, std::memory_order_relaxed); s.cover.store(c, std::memory_order_relaxed);
 
@@ -155,6 +174,8 @@ inline Fall effective(int ticks) {
 // The clock the light is taken from: the player's own choice wins in every scene, as the weather's does; then a scene's hour, then
 // the town's. (A scene's hour came first: with Night chosen, the telephone in the study lit up an afternoon and rang off into night.)
 inline int light_ticks(int ticks) {
+    if(strip::evening()) return int((strip::lastLight-8)*5400); // JOY strip
+    if(strip::mist>0) return 15*60*90; // JOY strip
     float h = test_hour().load(std::memory_order_relaxed);
     if (h < 0) {
         h = state().shown.load(std::memory_order_relaxed);

@@ -15,9 +15,10 @@
 // - overcast (rain, snow): a deck of cloud lit by the sky (the CIE overcast sky: a third as bright at the horizon),
 //   drifting; under it at night, the town's lights.
 #pragma once
+#include "clouds_read.h"
 
 namespace sky_glsl {
-const char* const kGlsl = R"GLSL(
+const char* const kGlsl = CLOUDS_READ R"GLSL(
 uniform sampler2D uAtmLut;     // the air now (rows of the lower half) and at the photographed hour (upper half)
 uniform sampler2D uAtmPhoto;   // the photograph's clear sky (rgb, an sRGB texture) and its clouds blurred (a)
 uniform vec4 uAtm[21];
@@ -30,7 +31,7 @@ uniform vec4 uAtm[21];
 #define ATM_AMBP uAtm[6]   // rgb the same at the photographed hour, w the town's glow
 #define ATM_SUNP uAtm[7]   // rgb the photographed sunlight, w the sea's roughness (0 calm .. 1 storm)
 #define ATM_PSUN uAtm[8]   // xyz toward the photographed sun, w which day it is (where its clouds are)
-#define ATM_LANDR uAtm[9]  // rgb the far land's light now over then
+#define ATM_LANDR uAtm[9]  // rgb the far land's light now over then, w the eye in the town: no far land's colour in its haze
 #define ATM_DECK uAtm[10]  // rgb the overcast's colour (exposed)
 #define ATM_POLE uAtm[11]  // xyz the stars' pole
 #define ATM_PTAB uAtm[12]  // the photograph's table: x its first azimuth, y its top elevation, z its bottom; w how many of its clouds are there today, 0..1
@@ -63,6 +64,7 @@ float rk_atm_land_az(vec3 d) {   // the land's side (the town's too)
     return smoothstep(ATM_LAND.x, ATM_LAND.x + ATM_LAND.z, az) * (1. - smoothstep(ATM_LAND.y - ATM_LAND.z, ATM_LAND.y, az));
 }
 float rk_atm_land(vec3 d) {
+    if (ATM_LANDR.w > 1.5) return 0.; // the downs are geometry
     float el = degrees(asin(clamp(-d.y, -1., 1.)));
     return rk_atm_land_az(d) * (1. - smoothstep(ATM_LAND.w - 1.5, ATM_LAND.w, el));
 }
@@ -114,24 +116,32 @@ vec3 rk_deck(vec3 d, out float n) {
     n = mix(.5, rk_afbm(p), smoothstep(.0, .12, el));
     return ATM_DECK.rgb * ((1. + 2. * el) / 3. * 1.45) * (.7 + .55 * n);
 }
+)GLSL"
+R"GLSL(// Stars of one brightness class on a net of cells: soft points of about a pixel, never discs.
+vec3 rk_star_net(vec2 p, float net, float few, float wide, float gain) {
+    vec2 uv = p * net, cell = floor(uv);
+    float h1 = rk_ahash(cell + net), h2 = rk_ahash(cell + 17.3 + net), h3 = rk_ahash(cell + 41.9 + net);
+    if (h1 < few) return vec3(0.);
+    float r = length(fract(uv) - (.25 + .5 * vec2(h2, h3))) / (uRes.y * net * .57 * wide);     // in pixels
+    float mag = (h1 - few) / (1. - few); mag *= mag * mag;
+    float tw = .78 + .22 * sin(ATM_SUNC.w * (3. + 5. * h2) + h3 * 40.);
+    vec3 tone = h3 < .22 ? vec3(1., .74, .52) : h3 < .55 ? vec3(1., .94, .84) : vec3(.74, .85, 1.);
+    return tone * exp(-r * r * 1.4) * (.16 + mag) * tw * gain;
+}
 vec3 rk_atm_stars(vec3 d) {
     float k = ATM_MOONC.w * smoothstep(.02, .2, -d.y);
     if (k <= 0.) return vec3(0.);
     vec3 a = ATM_POLE.xyz;
     float t = ATM_AMB.w;
     vec3 v = d * cos(t) + cross(a, d) * sin(t) + a * dot(a, d) * (1. - cos(t));
+    // The Milky Way: a pale river with dark banks in it.
+    float g = dot(v, vec3(.4600, .4800, .7470)); vec3 w = v * 5.;
+    float cloud = rk_afbm(w.xy + w.z * .7), dust = rk_afbm(w.yz * 1.9 + 7.);
+    float band = exp(-g * g * 24.) * (.35 + .95 * cloud) * (1. - .80 * exp(-pow(g + .03 * (cloud - .5), 2.) * 420.) * smoothstep(.30, .62, dust));
     v /= abs(v.x) + abs(v.y) + abs(v.z);
     vec2 p = v.y > 0. ? (1. - abs(v.zx)) * vec2(v.x >= 0. ? 1. : -1., v.z >= 0. ? 1. : -1.) : v.xz;
-    vec2 uv = p * 260.;
-    vec2 cell = floor(uv);
-    float h1 = rk_ahash(cell), h2 = rk_ahash(cell + 17.3), h3 = rk_ahash(cell + 41.9);
-    if (h1 < .975) return vec3(0.);
-    float r = length(fract(uv) - (.2 + .6 * vec2(h2, h3)));
-    float px = 1.25 * uRes.y / .0068;   // (a pixel, in cells)
-    float star = 1. - smoothstep(0., 1.4 * px, r);
-    float mag = pow((h1 - .975) / .025, 3.);
-    float tw = .75 + .25 * sin(ATM_SUNC.w * (3. + 5. * h2) + h3 * 40.);
-    return mix(vec3(.75, .85, 1.), vec3(1., .9, .75), h2) * star * (.12 + 2.6 * mag) * tw * k;
+    vec3 c = rk_star_net(p, 74., .930, 1.35, 3.4) + rk_star_net(p, 190., .930, 1., 1.1) + rk_star_net(p, 420., .86 - .30 * band, .85, .36);
+    return (c + vec3(.030, .034, .046) * band) * k;
 }
 // Hale-Bopp, spring 1997: a star with a blue tail of gas straight away from the sun and a broad pale one of dust that
 // lags behind. Worked out on the flat sky round its head, in radians.
@@ -199,6 +209,7 @@ vec3 rk_atm_sea(vec3 d, float det) {
     vec3 refl = mix(rk_atmo(r), ATM_CLOUD.rgb * rk_cloud_ratio(r), rk_atm_photo(r).a * .6 * (1. - ATM_ON.z) * rk_today(r));
     float n;
     refl = mix(refl, rk_deck(r, n) * .9, ATM_ON.z);
+    if (uCloudSet[0].x > .5) { vec4 q = rk_clouds_at(r, 2.); refl = rk_atmo(r) * (1. - q.a) + q.rgb; }
     vec3 body = (ATM_AMB.rgb + ATM_SUNC.rgb * .15 * max(0., -ATM_SUN.y)) * vec3(.03, .075, .10);
     vec3 sea = refl * F + body * (1. - F);
     // the glints: the facets turned just so, here and there on the waves (the sea's plane under the eye)
@@ -214,16 +225,34 @@ float rk_atm_detail(vec3 c, vec3 blur) {
     const vec3 Y = vec3(.2126, .7152, .0722);
     return clamp(dot(c, Y) / max(dot(blur, Y), 1e-4), .75, 1.3);
 }
-vec3 rk_atm_shoulder(vec3 c) { return mix(c, .8 + .2 * (1. - exp(-(c - .8) * 5.)), step(.8, c)); }
+vec3 rk_atm_shoulder(vec3 c) {
+    if (uCloudSet[0].x > .5) {      // the brightest of the three gives way, the others with it: a red sky stays red
+        float m = max(c.r, max(c.g, c.b)); if (m <= .5) return c;
+        float to = .5 + .5 * (1. - exp(-(m - .5) * .80)); c *= to / m;
+        return mix(c, vec3(to), .5 * smoothstep(1.6, 9., m));
+    }
+    return mix(c, .8 + .2 * (1. - exp(-(c - .8) * 5.)), step(.8, c));
+}
 // A sky pixel: c0 the dome as the game drew it (sRGB), d the look (world, unit), det the sea's detail. sRGB out.
 vec3 rk_atm_sky(vec3 c0, vec3 d, float det) {
     vec3 P = rk_dec(c0);
     float el = -d.y;
     float land = rk_atm_land(d);
+    // The installed dome includes the old range. Remove it from both the relit clouds and the golden-hour original.
+    // Its low clouds go with it, all round and by height alone: whatever ended them at the old range's sides stood in the sky as an upright edge.
+    float clean = 0.;
+    if (ATM_LANDR.w > 1.5 && el < .34) {
+        float edge = .09 + .10 * rk_afbm(vec2(d.x * 6.3 + d.z * 3.1, el * 21.) + 5.7);
+        clean = 1. - smoothstep(edge, edge + .12, el);
+    }
     float a = 0.;
     vec3 col;
-    if (el > 0.) {
-        a = rk_cloud_a(P, rk_atm_photo(d).rgb);
+    if (uCloudSet[0].x > .5 && el > 0.) {                  // bodies of cloud (clouds.h) instead of the photograph's
+        vec4 q = rk_clouds_at(d, 0.); float open = 1. - q.a;
+        clean = 1.;
+        col = (rk_atmo(d) + rk_atm_stars(d) + rk_atm_comet(d)) * open + rk_atm_lights(d) * open * open + q.rgb;
+    } else if (el > 0.) {
+        a = (1.-clean)*rk_cloud_a(P, rk_atm_photo(d).rgb);
         float sd = degrees(acos(clamp(dot(d, ATM_PSUN.xyz), -1., 1.)));
         a *= smoothstep(6., 14., sd) * mix(smoothstep(.3, 2.5, degrees(el)), 1., land);
         if (a * (1. - land) > 0.) a *= mix(rk_today(d), 1., land);
@@ -245,12 +274,18 @@ vec3 rk_atm_sky(vec3 c0, vec3 d, float det) {
     }
     // the town's lights on the air over it (more on a low cloud), and on the sea near the horizon
     col += vec3(1., .52, .22) * ATM_AMBP.w * exp(-abs(el) * (el > 0. ? 9. : 30.)) * (.35 + .65 * ATM_ON.z) * (.25 + .75 * rk_atm_land_az(d));
-    return mix(rk_enc(max(rk_atm_shoulder(col), vec3(0.))), c0, ATM_ON.y);
+    return mix(rk_enc(max(rk_atm_shoulder(col), vec3(0.))), c0, uCloudSet[0].x > .5 ? 0. : ATM_ON.y*(1.-clean));
 }
 // The haze's colours (the photograph blurred, linear) as the air is now, toward d (linear out).
 vec3 rk_atm_haze(vec3 Pb, vec3 d) {
     vec3 dd = normalize(vec3(d.x, min(d.y, -.017), d.z));
-    vec3 ratio = mix(clamp(rk_atmo(dd) / max(rk_atmo_p(dd), vec3(1e-6)), 0., 8.), ATM_LANDR.rgb, rk_atm_land(d));
+    if (uCloudSet[0].x > .5) {                              // the sky's own lowest band, clouds and all, blurred
+        vec4 q = rk_clouds_at(normalize(vec3(d.x, min(d.y, -.045), d.z)), 7.);
+        return mix(rk_atmo(dd) * (1. - q.a) + q.rgb, ATM_FOG.rgb, smoothstep(0., .22, ATM_PHASE.w));
+    }
+    // With country that is geometry there is land on every side: the horizon's air round the whole of it, no edge where the photograph's land began.
+    if (ATM_LANDR.w > 1.5) Pb = mix(Pb, rk_atmo_p(dd), 1.-smoothstep(.10,.19,-d.y));
+    vec3 ratio = mix(clamp(rk_atmo(dd) / max(rk_atmo_p(dd), vec3(1e-6)), 0., 8.), ATM_LANDR.rgb, rk_atm_land(d) * (1. - ATM_LANDR.w));
     float n;
     vec3 c = mix(Pb * ratio, rk_deck(dd, n) * .85, ATM_ON.z * .9);
     c = mix(c, ATM_FOG.rgb, smoothstep(0., .22, ATM_PHASE.w));

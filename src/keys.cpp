@@ -141,7 +141,7 @@ const struct { const wchar_t* word; Key key; } kWords[] = {
     {L"sprint", Sprint}, {L"up", Up}, {L"down", Down}, {L"left", Left}, {L"right", Right}, {L"updown", UpDown}, {L"leftright", LeftRight},
     {L"around", Around}, {L"enter", Enter}, {L"space", Space}, {L"map", Map}, {L"wheel", Wheel}, {L"menu", Menu}, {L"features", Features},
     {L"dash", Dash}, {L"torch", Torch}, {L"garage", Garage}, {L"lights", Lights}, {L"horn", Horn}, {L"station", Station}, {L"pager", Pager},
-    {L"reset", Reset}, {L"click", Click}, {L"roller", MouseWheel}};
+    {L"reset", Reset}, {L"click", Click}, {L"roller", MouseWheel}, {L"signal", Signal}};
 
 Table now() {
     const uint8_t* const p = g_table.load(std::memory_order_acquire);

@@ -8,6 +8,10 @@
 
 #include "almanac.h"
 #include "city_data.h"
+#include "city_bloom.h" // JOY bloom
+#include "city_market.h"
+#include "weather.h"
+#include "year.h"
 
 namespace trmod { namespace city {
 namespace {
@@ -30,6 +34,8 @@ struct State {                          // what the control thread tells the ren
     std::vector<uint8_t> show;          // by row: 0 hidden, 1 as it lies in the file, 2 moving
     double tick = 0;
     float swing = .035f, gust = 1;
+    float pushed = 0, speed = 0, last = 0; // JOY bots
+    bool touching = false;
     float ball[3] = {}, ball0[3] = {};
     bool away = false;                  // the balloon is off its lamp
 };
@@ -42,6 +48,11 @@ Air sky;
 struct { float p[3], v[3]; int mode, still; } ball;     // mode 0 tied, 1 follows, 2 goes home
 int crows = 0, unseen = 0;
 bool saw = false, wet_enough = false, spouts = false;
+// The market's bare frames, by pitch (city_market_plan.h): up -1 not known yet, wait: ticks it has been kept back while she looks.
+struct Frame { uint32_t thing; unsigned pitch; float p[3]; int8_t up; int wait; };
+std::vector<Frame> frames;
+int frames_day = -1;
+float frames_hour = -9;
 // render thread only
 std::vector<uint8_t> hidden;
 const void* hidden_of = nullptr;
@@ -70,6 +81,8 @@ bool table() {
     const uint32_t first = first_prop();
     for (size_t i = 0; i < bytes / sizeof(Thing); ++i) {
         if (!(t[i].flags & kWhen)) continue;
+        // ocean.py (SHIP.flag) shares bit 0x2000 with nods.py (kWhen); never let seasonal nods hide the liner or its berth gear.
+        if (t[i].p[0] > 440.f * 1024.f && t[i].p[2] > 150.f * 1024.f && t[i].p[2] < 300.f * 1024.f) continue;
         Row r = {uint32_t(i), t[i].seed, PLAIN, {t[i].p[0], t[i].p[1], t[i].p[2]}, t[i].yaw * (2 * kPi / 65536), int(t[i].seed >> 25)};
         for (size_t k = 0; k < sizeof kNames / sizeof kNames[0]; ++k)
             if (int(t[i].mesh - first) == number[k]) {
@@ -83,11 +96,38 @@ bool table() {
     std::memcpy(now.ball, ball.p, sizeof now.ball);
     std::memcpy(now.ball0, ball.p, sizeof now.ball0);
     now.show.assign(rows.size(), 1);
+    frames.clear();
+    frames_day = -1;
+    const int stall = prop("stall");
+    for (size_t i = 0; stall >= 0 && i < bytes / sizeof(Thing); ++i)
+        if (int(t[i].mesh - first) == stall) frames.push_back({uint32_t(i), 0, {t[i].p[0], t[i].p[1], t[i].p[2]}, -1, 0});
+    std::vector<size_t> by(frames.size());              // the same order as city_market.cpp counts them in
+    for (size_t i = 0; i < by.size(); ++i) by[i] = i;
+    std::sort(by.begin(), by.end(), [](size_t a, size_t b) { return market::along_rows(frames[a].p[0], frames[a].p[2]) < market::along_rows(frames[b].p[0], frames[b].p[2]); });
+    for (size_t i = 0; i < by.size(); ++i) frames[by[i]].pitch = unsigned(i);
     return true;
 }
 
 bool in_season(uint32_t seed, const Air& a) {
-    const int from = seed & 31, to = seed >> 5 & 31, month = seed >> 10 & 15, day = seed >> 14 & 31;
+    // fit_s_goods3: loose boxes follow their own keeper, even on a missed day.
+    if (seed >> 24 == 0x6du) {
+        const auto p = market::pitch(seed & 0xffffu, a.day, a.hour, a.rain, year::holiday(a.day));
+        return p.keeper;
+    }
+    if (seed >> 24 == 0x6fu)
+        return unsigned(almanac::date(a.day).weekday) == (seed & 7u) && a.hour < 13.f;
+    if (seed & (1u << 31)) {
+        if (!within_days(seed, a.day)) return false; // JOY bloom
+        const int h0 = int(seed >> 18 & 31u), h1 = int(seed >> 23 & 31u);
+        if (h0 != h1) {
+            const bool hin = h0 < h1 ? (a.hour >= float(h0) && a.hour < float(h1)) : (a.hour >= float(h0) || a.hour < float(h1));
+            if (!hin) return false;
+        }
+        return true;
+    }
+    const int month = seed >> 10 & 15, day = seed >> 14 & 31;
+    const float from = float(seed & 31) + (seed & (1u << 22) ? .5f : 0.f);
+    const float to = float(seed >> 5 & 31) + (seed & (1u << 23) ? .5f : 0.f);
     if (from != to) {
         const bool in = from < to ? a.hour >= from && a.hour < to : a.hour >= from || a.hour < to;
         if (!in) return false;
@@ -143,9 +183,16 @@ void nods_air(const Air& air) {
     sky = air;
     sky.day = (air.day % almanac::kDays + almanac::kDays) % almanac::kDays;
 }
-void nods_step(const Walker& w, Blocked blocked) {
+void nods_step(const Walker& w, Blocked blocked, SetOut set_out) {
     const std::lock_guard<std::mutex> hold(gate);
     if (!table()) return;
+    // Keep date, hour and weather current even before the first draw() calls nods_air().
+    const int yday = year::today();
+    sky.day = (yday % almanac::kDays + almanac::kDays) % almanac::kDays;
+    sky.hour = year::hour();
+    sky.rain = weather::rain();
+    sky.wet = weather::wet();
+    sky.snow = weather::snow_cover();
     const Air& air = sky;
     now.tick += 1;
     if (air.rain > .45f && air.wet > .5f) wet_enough = true;
@@ -172,7 +219,27 @@ void nods_step(const Walker& w, Blocked blocked) {
         else if (saw && ++unseen > 45) { crows = (std::min)(crows + 9, birds); saw = false; }
         if (d > 160.f * 1024.f) { crows = 0; saw = false; }
     }
-    if (!slow) return;
+    const bool jump = air.day != frames_day || std::fabs(air.hour - frames_hour) > .25f;
+    if (!slow && !jump) return;
+    {   // The market men put a frame up or away while nobody looks at it; a new day or a jump of the clock at once.
+        const bool holiday = year::holiday(air.day);
+        frames_day = air.day; frames_hour = air.hour;
+        const float l = (std::max)(1.f, std::hypot(w.lx, w.lz));
+        for (Frame& f : frames) {
+            const int8_t want = market::standing(f.pitch, air.day, air.hour, holiday) ? 1 : 0;
+            if (want == f.up) {
+                f.wait = 0;
+                if (!want && set_out) set_out(int(f.thing), false);            // until the world has it: it may come later
+                continue;
+            }
+            const float dx = f.p[0] - eye[0], dz = f.p[2] - eye[2], d = std::hypot(dx, dz);
+            const bool seen = d < 70.f * kM && dx * w.lx + dz * w.lz > .2f * d * l;
+            if (!jump && f.up >= 0 && seen && ++f.wait < 3 * 60 * 25) continue;   // not under her eyes, for twenty-five minutes
+            f.up = want; f.wait = 0;
+            if (set_out) set_out(int(f.thing), want != 0);
+            market::frame_up(f.pitch, want != 0);
+        }
+    }
     const int evening = air.hour < 4.f ? (air.day + almanac::kDays - 1) % almanac::kDays : air.day;
     const bool dusk = air.hour >= 16.5f || air.hour < 1.f;
     int nth = 0;
@@ -182,7 +249,19 @@ void nods_step(const Walker& w, Blocked blocked) {
         const float d = std::hypot(r.p[0] - eye[0], r.p[2] - eye[2]);
         const bool near_ = d < kNear;
         switch (r.kind) {
-        case SCARF: case BAG: case TOP: case DRESS: case SWING: if (s && near_) s = 2; break;
+        case SCARF: case BAG: case TOP: case DRESS: if (s && near_) s = 2; break;
+        case SWING: { // JOY bots
+            if (s && near_) s = 2;
+            float x=her[0]-r.p[0], z=her[2]-r.p[2], y=her[1]-r.p[1]+765;
+            float c=std::cos(r.yaw), sn=std::sin(r.yaw), along=sn*x-c*z;
+            bool touch=s && std::abs(c*x+sn*z)<221 && std::abs(along-765*now.pushed)<175 && y>-740 && y<50;
+            if (touch && !now.touching && std::abs(along-now.last)<280)
+                now.speed+=std::clamp((along-now.last)*.0006f,-.033f,.033f);
+            now.touching=touch; now.last=along;
+            now.speed=(now.speed-.006f*now.pushed)*.979f;
+            now.pushed=std::clamp(now.pushed+now.speed,-.53f,.53f);
+            break;
+        }
         case BALLOON: s = near_ || now.away ? 2 : 1; break;
         case PICTURE: if (s && near_) s = 2; break;
         case SPOUT: {                                               // turned on for visitors
@@ -199,6 +278,9 @@ void nods_step(const Walker& w, Blocked blocked) {
         case CROW: s = nth++ < crows ? 1 : 0; break;
         default: break;
         }
+        const bool phys_bit = (r.seed & (1u << 31)) ? ((r.seed & (1u << 28)) != 0) : ((r.seed & (1u << 24)) != 0);
+        if (set_out && r.kind == PLAIN && phys_bit && (now.show[i] != s || !s))
+            set_out(int(r.thing), s != 0);
         now.show[i] = s;
     }
 }
@@ -245,7 +327,7 @@ void nods_draw(std::vector<Moving>& out, float share) {
             q = mul(mul(about(1, slow), about(0, lean)), about(1, -slow + t * 61.f));
             break;
         }
-        case SWING: q = mul(q, about(0, s.swing * std::sin(t * 2.33f))); break;      // 1.8 m of chain: 2.7 seconds
+        case SWING: q = mul(q, about(0, s.swing * std::sin(t * 2.33f)+s.pushed)); break; // JOY bots
         case BALLOON: {
             for (int k = 0; k < 3; ++k) m.p[k] = s.ball0[k] + (s.ball[k] - s.ball0[k]) * share;
             const float vx = s.ball[0] - s.ball0[0], vz = s.ball[2] - s.ball0[2];

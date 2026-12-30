@@ -40,6 +40,10 @@ void badge(Layer& l, int x, int y, int r, bool secondary, bool selected = false)
 
 const wchar_t* title(Goal goal, bool ko) {
     switch(goal) {
+    case Goal::Bell: return ko ? L"\uc131 \ube0c\ub77c\uc774\ub4dc \uc885\ud0d1\uc758 \ub808\ubc84 \ub2f9\uae30\uae30" : L"The lever at St Bride\u2019s";
+    case Goal::Gallery: return ko ? L"\uc5f4\ub9b0 \uc804\uc2dc\uc2e4 \ubcf4\uae30" : L"Look at the gallery";
+    case Goal::Case: return ko ? L"\uc804\uc2dc\uc2e4\uc758 \ubc27\uc904 \ubc1c\uc0ac\uae30 \ucc59\uae30\uae30" : L"The lifeboat case";
+    case Goal::Rest: return ko ? L"\uc11c\uc7ac\uc5d0\uc11c \uc7a0\uae50 \uc26c\uae30" : L"Rest in the study";
     case Goal::StudyExit: return ko ? L"\uc11c\uc7ac\uc5d0\uc11c \ub098\uac00\uae30" : L"Leave the study";
     case Goal::Phone: return ko ? L"\uc804\ud654 \ubc1b\uae30" : L"Answer the phone";
     case Goal::Town: return ko ? L"\uc678\ucd9c\ubcf5\uc73c\ub85c \uac08\uc544\uc785\uae30" : L"Change for town";
@@ -52,6 +56,9 @@ const wchar_t* title(Goal goal, bool ko) {
     case Goal::Gate: return ko ? L"\uc708\uc2a4\ud134\uc5d0\uac8c \ub3cc\uc544\uac00\uae30" : L"Return to Winston";
     case Goal::Cave: return ko ? L"\uc124\uc0b0 \ub3d9\uad74\ub85c \ub4e4\uc5b4\uac00\uae30" : L"Enter the cave";
     case Goal::Wall: return ko ? L"\ub9cc\ub9ac\uc7a5\uc131\uc73c\ub85c \ucd9c\ubc1c\ud558\uae30" : L"Enter the Great Wall";
+    case Goal::Greece: return ko ? L"\uadf8\ub9ac\uc2a4\ud589 \ubc30\ud45c \uc0ac\uae30" : L"A passage to Greece";
+    case Goal::Egypt: return ko ? L"\uc774\uc9d1\ud2b8\ud589 \ubc30 \ud0c0\uae30" : L"A passage to Egypt";
+    case Goal::Island: return ko ? L"\uc12c\uc73c\ub85c \uac00\ub294 \ubcf4\uae09\uc120 \ud0c0\uae30" : L"The supply boat";
     case Goal::Neighbour: return ko ? L"\uc21c\ubb34 \uc88c\ud310" : L"The turnip stall";
     case Goal::Auditions: return ko ? L"\ud0b9\uc2a4\ubbf8\uc5b4 \uc624\ub514\uc158" : L"Auditions in Kingsmere";
     case Goal::Report: return ko ? L"\uc708\uc2a4\ud134\uc758 \uc624\ub514\uc158 \uc18c\uc2dd" : L"Winston\u2019s casting news";
@@ -63,6 +70,9 @@ const wchar_t* title(Goal goal, bool ko) {
 
 const wchar_t* where(const Pin& pin, bool ko) {
     switch(pin.goal) {
+    case Goal::Bell: return ko ? L"\ub9c8\uc744 \uae38 \uc544\ub798 \uc131\ub2f9" : L"The church down the lane";
+    case Goal::Gallery: case Goal::Case: return ko ? L"\uc11c\uc7ac \ub0a8\ucabd \uc804\uc2dc\uc2e4" : L"South of the library";
+    case Goal::Rest: return ko ? L"\uc11c\uc7ac \ucc45\uc0c1" : L"The study\u2019s desk";
     case Goal::StudyExit: return ko ? L"2\uce35 \uc11c\uc7ac \ucd9c\uad6c" : L"Upstairs study door";
     case Goal::Phone: return ko ? L"\uce68\uc2e4 \ucc45\uc0c1 \uc704" : L"Bedroom desk";
     case Goal::Town: case Goal::Outfit: return ko ? L"\uc11c\uc7ac \ub3d9\ucabd \uc637\uc7a5" : L"East wardrobe";
@@ -71,6 +81,8 @@ const wchar_t* where(const Pin& pin, bool ko) {
     case Goal::Guns: return ko ? L"\ubd81\ub3d9\ucabd \uc808\ubcbd \uc544\ub798" : L"Below the NE cliff";
     case Goal::Gate: return ko ? L"\ud574\uc548 \ub108\uba38 \uc0b0\uae38 \uc785\uad6c" : L"Foot of the hill";
     case Goal::Cave: case Goal::Wall: return ko ? L"\ub208 \ub36e\uc778 \uc0b0\uae38 \uc704" : L"Up the snowy track";
+    case Goal::Greece: return ko ? L"\ud0b9\uc2a4\ubbf8\uc5b4 \uc5ec\uac1d\uc120 \ub9e4\ud45c\uc18c" : L"Night Star Ferries, Kingsmere";
+    case Goal::Egypt: case Goal::Island: return ko ? L"\ud0b9\uc2a4\ubbf8\uc5b4 \uc624\uc158 \ud0a4 \ubd80\ub450" : L"Ocean Quay, Kingsmere";
     default: return pin.name;
     }
 }
@@ -82,6 +94,25 @@ template<class P> int later(const P&, long) { return 0; }
 template<class P> auto coming(const P& p, int k, int) -> decltype(&p.coming[k][0]) { return p.coming[k]; }
 template<class P> const wchar_t* coming(const P&, int, long) { return L""; }
 template<class P> int away(const P&, long) { return 0; }
+
+// Words over as many lines as they need; the height of them.
+int wrapped(Layer& l, const std::wstring& s, HFONT f, int x, int y, int most, int line, COLORREF c) {
+    int down = 0;
+    for (size_t at=0; at<s.size();) {
+        const int left = int(s.size()-at);
+        int fit = 0;
+        SIZE sz{};
+        const HGDIOBJ was = SelectObject(l.tdc,f);
+        GetTextExtentExPointW(l.tdc,s.c_str()+at,left,most,&fit,nullptr,&sz);
+        SelectObject(l.tdc,was);
+        size_t n = size_t(std::max(1,std::min(fit,left)));
+        if (int(n)<left) if (const size_t gap = s.rfind(L' ',at+n); gap!=s.npos && gap>at) n = gap-at;
+        text(l,s.substr(at,n).c_str(),f,x,y+down,0,c);
+        down += line; at += n;
+        while (at<s.size() && s[at]==L' ') ++at;
+    }
+    return down;
+}
 
 // head: where she is; without a town plan the level's name.
 void panel(Layer& l, const Page& page, int sel, int w, const wchar_t* head) {
@@ -157,6 +188,13 @@ void panel(Layer& l, const Page& page, int sel, int w, const wchar_t* head) {
         wchar_t s[64];
         swprintf_s(s,comings?(ko?L"\uadf8 \ubc16\uc5d0 %d\uba85\uc740 \uc9c0\uae08 \uc2dc\ub0b4\uc5d0 \uc5c6\uc74c":L"and %d more not in town now"):ko?L"\uc9c0\uae08 %d\uba85\uc740 \uc2dc\ub0b4\uc5d0 \uc5c6\uc74c":L"%d not in town now",gone-comings);
         text(l,s,f,m,y,0,muted);
+    }
+    if (page.seas) {                                                    // no errand and no mark on the map: only what she has been told
+        y += row*3/2;
+        for (int k=0;k<page.seas && y<h-row*4-m;++k) {
+            const int size = wrapped(l,page.sea[k],f,m+(k?row/3:0),y,w-2*m-(k?row/3:0),row*4/5,k?muted:mint);
+            y += size;
+        }
     }
     if(boardAvailable)text(l,(keys::name(L"V", keys::PadR3)+(ko?L"   \ucf58\ud2f0 \ubcf4\uae30":L"   Storyboard")).c_str(),f,w-m,h-row*3-m+row/3,2,mint);
     rect(l,m,h-row*3-m-row/3,w-2*m,1,0xff344550);

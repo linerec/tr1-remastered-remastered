@@ -1,0 +1,121 @@
+old_washday | Monday on the Line | 월요일은 빨래하는 날
+old_halfday | Half Day Closing | 오늘은 오전만 엽니다
+old_change | Keep the Change | 거스름돈은 됐어요
+old_queue | Back of the Queue | 줄은 저쪽부터예요
+old_pews | Excuse Me, Vicar | 목사님, 잠시만요
+old_malt | A Short Measure | 한 모금 모자라네
+old_tea | Two Sugars, Mind | 설탕 두 스푼이요
+old_pitch | No Pitch Licence | 노점 허가증은요?
+old_bags | Do You Want a Bag? | 봉투 드려요?
+old_scale | A Pound Over | 한 근 더 달았어요
+old_vestry | The Verger's Short Cut | 성당지기의 지름길
+old_round | All the Way to Market | 장 보러 가는 길
+dock_tide | Time and a Half | 오늘은 특근 수당
+dock_post | Handle with Care | 살살 다뤄 주세요
+dock_cabin | Not on the Manifest | 명단에 없는 손님
+dock_gate | Visitors Sign In | 방문객은 방명록에
+dock_break | Back in Five | 금방 올게요
+dock_tea | Tea in a Tin | 양철 잔에 홍차 한 잔
+dock_high | High Water Mark | 물이 여기까지 찼다고?
+dock_empty | Return Empties | 빈 상자는 이쪽으로
+dock_sail | Missed the Boat | 배는 벌써 떠났어요
+dock_customs | Nothing to Declare | 신고할 게 없는데요
+dock_river | One Less Bridge | 다리 하나 덜 건넜네
+dock_shift | Last Drop on the Round | 오늘 마지막 배달
+stn_bag | Left Luggage | 짐은 맡기고 가세요
+stn_lunch | Lunch on the Firm | 점심은 회사 돈으로
+stn_gods | A Seat in the Gods | 맨 꼭대기도 한 자리
+stn_cord | Mind the Flex | 전깃줄 조심
+stn_meter | Still on the Meter | 요금은 계속 올라요
+stn_mail | By First Post | 아침 첫 우편으로
+stn_bus | Two Come at Once | 꼭 두 대씩 오더라
+stn_wings | Exit Through the Wings | 퇴장은 무대 옆으로
+stn_cloud | Above the Weather | 여긴 비 안 와요
+stn_gas | Put a Shilling In | 동전 하나 넣어 봐요
+stn_single | Single, Please | 편도 한 장이요
+stn_late | The Five Past Five | 다섯 시 오 분 차
+est_sheet | Out to Peg the Sheets | 이불 널러 가는 길
+est_goal | Just Wide | 아깝다, 살짝 옆이야
+est_power | Off Peak | 전기료 쌀 때
+est_water | No Hosepipes | 호스는 쓰지 마세요
+est_gate | Shut It After You | 지나가면 닫아 줘요
+est_call | Called in for Tea | 밥 먹으러 오래요
+est_milk | Two Pints Today | 오늘 우유는 두 병
+est_away | The Away End | 원정 응원석
+est_bill | Paid in Full | 밀린 건 다 냈어요
+est_paper | The Paper Round | 신문 돌리는 길
+est_keys | Under the Mat | 열쇠는 발판 밑에
+est_stairs | The Lift's Off Again | 승강기가 또 고장이래
+sea_hut | Hut to Let | 바닷가 오두막 세놓음
+sea_end | The End of the Prom | 산책로 끝자락
+sea_room | Room with a View | 바다가 보이는 방
+sea_lawn | Kindly Keep Off | 잔디는 밟지 마세요
+sea_sand | Sand in Both Shoes | 양쪽 다 모래투성이
+sea_rail | One for the Album | 앨범에 넣을 한 장
+sea_ice | Before It Melts | 녹기 전에 한입
+sea_deck | Chairs Sixpence Extra | 의자는 따로 받아요
+sea_morning | Breakfast Included | 아침은 방값에 포함
+sea_duck | Don't Tell the Ducks | 오리들한텐 비밀이에요
+sea_bell | Ring for Service | 필요하시면 벨을
+sea_walk | Taking the Air | 바람 좀 쐬고 올게요
+old_up_stone | Stone by Stone | 돌 한 장씩
+old_verger | The Verger’s Short Cut | 성당지기의 지름길
+old_dusting | A Light Dusting | 먼지 한 줌
+old_sweep_5 | Mind the Pots | 굴뚝 조심
+old_confetti | Confetti by the Yard | 색종이는 야드 단위로
+old_bunch | Yes, We Have Some | 바나나 있습니다
+old_glass | People in Glass Houses | 유리 지붕 위의 사람들
+old_lot | Going, Going, Gone | 하나, 둘, 낙찰
+old_farthings | Four for a Pound | 네 개에 일 파운드
+old_quarter | A Quarter to Market | 장 서기 십오 분 전
+old_last_orders | Last Orders Upstairs | 위층은 주문 마감
+old_down_hatch | Down the Hatch | 단숨에 꿀꺽
+sea_white_knuckle | Still Wet | 아직 안 말랐어요
+sea_three_mugs | Tea for Three | 세 사람의 찻잔
+sea_deckchair | Two Bob Deposit | 보증금 두 실링
+sea_second_bell | Second Bell | 두 번째 종
+sea_deep_end | No Running | 뛰지 마시오
+sea_mat | Bring Your Own Mat | 깔개는 각자 지참
+sea_dirty_wash | Same Day Service | 당일 세탁
+sea_room_only | Room Without Bath | 욕실 없는 방
+sea_collar | A Clean Collar | 깨끗한 옷깃
+sea_scout | Three Knots | 매듭 셋
+sea_dry | Dry Socks | 보송한 양말
+sea_best_china | The Good China | 손님용 찻잔
+st_gasbill | The Gas Bill | 가스 요금 고지서
+st_overheads | Overheads | 간접비
+st_nodust | No Dusting Required | 먼지떨이 불필요
+st_lastcoat | One Last Coat | 마지막 한 칠
+st_secondclass | Second Class Post | 보통 우편
+st_changehere | Change Here | 갈아타는 곳
+st_downpipe | The Down Local | 하행 완행열차
+st_porter | Mind the Porter | 짐꾼 조심
+st_pianoforte | Piano Removal, First Floor | 피아노 운반은 2층까지
+st_claim | Water Damage | 침수 피해
+st_cheap | The Cheap Seats | 싼 좌석
+st_billing | Top Billing | 맨 위에 적힌 이름
+weir_rattle | A Rattle in the Tub | 덜컹대는 광차
+cold_ash | Cold by Friday | 금요일이면 식겠지
+two_mugs | Tea for Two | 찻잔은 두 개
+weir_overtime | Time and a Half | 시간외 수당
+odd_sock | One Sock Missing | 양말 한 짝의 행방
+poor_reception | Poor Reception | 수신 불량
+court_orbit | Once Round the Block | 아파트 한 바퀴
+park_whistle | Before the Whistle | 휘슬이 울리기 전에
+park_save | A Very Late Save | 뒤늦은 선방
+bed_round | Round the Bend | 한 바퀴만 더
+gas_meter | Mind the Meter | 계량기 조심
+west_round | Second Delivery | 두 번째 배달
+dq_sling | No Loose Change | 잔돈은 단단히
+dq_bond | Held in Bond | 보세 창고에 얽매여
+dq_post | Second Class | 보통 우편
+dq_grit | A Bit of Grit | 모래 한 줌
+dq_sweep | Chimney Money | 굴뚝 청소 삯
+dq_warp | Mind the Twist | 밧줄 꼬임 주의
+dq_toll | Toll Evaded | 통행료 절약
+dq_raft | Packed Like Sardines | 정어리 통조림
+dq_pipe | Hot and Cold | 온수와 냉수
+dq_tie | Strictly Between Us | 우리끼리만
+dq_shift | Change of Shift | 교대 시간
+dq_offshore | Over the Side | 뱃전 너머
+by_the_crate | By the Crate | 상자 한 짝 값

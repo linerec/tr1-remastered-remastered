@@ -118,7 +118,7 @@ def _(p):
     p.words('THE HALYARDS', (8, 8, 188, 48), 'GILSANUB.TTF', WHITE)
     p.words('plus Winter Timetable (if found)', (8, 48, 188, 68), 'gill', (24, 30, 80))
     p.words('ASSEMBLY ROOMS\nFRI 11 APRIL', (8, 226, 188, 260), 'gill', WHITE)
-    p.words('4.50 / 3.50 with a UB40. Doors 8. Bar till the bar says.', (8, 262, 188, 276), 'gillr', WHITE)
+    p.words('4.50 / 3.50 unwaged. Doors 8. Bar till the bar says.', (8, 262, 188, 276), 'gillr', WHITE)
 
 
 @bill('gig1')

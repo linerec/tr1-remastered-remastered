@@ -16,7 +16,7 @@ void* gl_proc(const char* name) {
     return reinterpret_cast<void*>(p);
 }
 bool near_() { return city::ready() && g_level.ok && g_level.number == 0 && city::near_city(g_fx.view[3], g_fx.view[11], film_home::town_reach()); }
-void shut() { country::life_close(); country::join_close(); yearshow::close(); city::rooms_close(); machines::close(); city::people_close(); city::shut(); city::close(); }
+void shut() { mist::close(); /* JOY mist */ country::life_close(); country::join_close(); yearshow::close(); city::rooms_close(); machines::close(); city::people_close(); city::shut(); city::close(); }
 // Once a picture at the title. The first time after an update the driver needs seconds for the city's programs, and they were all made in the
 // first picture of Lara's Home: 11 s without a sign of life. How many are not done yet.
 int title() {
@@ -38,6 +38,32 @@ int title() {
     for (int n : of) left += n;
     done = !left;
     return left;
+}
+// Fog in the town is a body of air (city_fog.inl). In the manor's country, under ground, in a house and in a film it is what it was, a colour with
+// the distance; between the two, over some fifty yards of the road, the one goes as the other comes. How much is the town's:
+float vapour_share() {
+    static unsigned long long at = kNever;
+    static float share = 0;
+    const auto frame = frame_id();
+    if (frame == at) return share;
+    at = frame;
+    share = 0;
+    if (!g_level.ok || g_level.number != 0 || !city::ready() || !city::fog_able() || filmplay::live() || images::peeking()) return share;
+    const float x = g_fx.view[3], z = g_fx.view[11] / 1024.f - float(city::kZ);
+    if (strip::evening()) return share = strip::bank; // JOY strip
+    if (z <= 0.f || !city::near_city(x, g_fx.view[11], film_home::town_reach()) || city::sunk(x, g_fx.view[7], g_fx.view[11])) return share;
+    const float t = (std::min)(1.f, z / 20.f);
+    return share = t * t * (3 - 2 * t);
+}
+// What is left of the old one for everybody who asks how far one sees.
+float old_fog() { return weather::fog() * std::pow(1.f - vapour_share(), .4545f); }
+struct { unsigned long long frame = kNever; city::View v; } fogged_;
+unsigned long long boatFrame=kNever; // JOY boat, vapour consumes the fog stamp
+// The fog's light and distances for the finish of this picture; lay: over it at once.
+bool vapour(bool lay, unsigned out[2]) {
+    if (fogged_.frame != frame_id() || !fogged_.v.vapour.on) return false;
+    fogged_.frame = kNever;
+    return city::fog_draw(fogged_.v, lay, out);
 }
 // With the level, while its picture is still dark: reading takes about half a second.
 void open() {
@@ -67,6 +93,8 @@ void open() {
         if (!shortage::out(what)) shortage::leave(what, card ? shortage::Card : shortage::BadFile, why.c_str());
         return false;
     };
+    city::swash_mode(tier_now() < 2 && cfg_int(L"weather", L"swash", 1) == 1 ? 2 : cfg_int(L"weather", L"swash", 1),home_night::light.hour,ocean::storm_share(),
+                     -weather::wind()*weather::state().from_z); // JOY swash
     const bool there = part(shortage::City, 560, [&] { return city::open(folder.c_str(), &gl_proc, why); }, [] { city::close(); });
     city::shut_off(!there);
     if (!there) return;                        // the road ends at its edge then; the player is told why (shortage_say.h)
@@ -86,6 +114,14 @@ void open() {
         return mindplay::out_there(reinterpret_cast<mindplay::Out*>(out), room);
     };
 }
+struct { unsigned long long frame = ~0ull; float clear = 0, reach = 0; } g_town;
+float town_clear(unsigned long long now) { return g_town.frame <= now && now - g_town.frame <= 1 ? g_town.clear : 0.f; }
+float town_reach(unsigned long long now) { return town_clear(now) != 0.f ? g_town.reach : 0.f; }     // where its shaders let it end
+// She is out in the streets; stands: and this picture's town is still to come, draw(). (The sea asks from within draw().)
+bool streets(unsigned long long frame) {
+    return g_cam_frame == frame && g_level.ok && g_level.number == 0 && !images::peeking() && city::ready() && g_fx.view[11] > city::kZ * 1024.f;
+}
+bool stands(unsigned long long frame) { return s.drawn != frame && streets(frame); }
 void draw() {
     const auto frame = frame_id();
     if (s.drawn == frame || g_cam_frame != frame || !g_level.ok || g_level.number != 0 || images::peeking()) return;
@@ -100,13 +136,15 @@ void draw() {
     const bool there = v.rows[11] > city::kZ * 1024.f;   // out in its streets, or in its river
     if (!city::ready()) return;
     memcpy(v.proj, g_cam_proj, sizeof v.proj);
+    v.behind = &ocean::behind;
+    v.swell = ocean::storm_share(); // JOY swash
     // From the manor, and from within a house, nothing of the town is seen; but a car of hers may stand there.
     v.only = (g_far_in > .98f && !there) || !city::near_city(v.rows[3], v.rows[11], film_home::town_reach());
     // The entrance of the caves on the hill stands in the same renderer. The town is drawn from there only while a film plays in the live
     // level, whose lens sees further (film_home::town_reach): then all three lie in one picture, the town, the gate, and what the film brings.
     const bool gate = home_gate::in_sight(v.rows[3], v.rows[7], v.rows[11], g_far_in > .98f && !there);
     const bool hers = v.only && city::cars_near(v.rows[3], v.rows[11], 110.f), film = filmplay::live();
-    if (v.only && !hers && !gate && !film) return;
+    if (v.only && !hers && !gate && !film && !city::downs::ready()) return;
     GLint vp[4] = {};
     g.GetIntegerv(0x0BA2 /*GL_VIEWPORT*/, vp);
     v.width = vp[2];
@@ -120,27 +158,50 @@ void draw() {
     // The haze colour the finish takes off again before it paints the sky's own (home_distance.inl).
     const float hue[] = {1.f - .955f * sun.night + .20f * sun.amber, 1.f - .925f * sun.night + .044f * sun.amber, 1.f - .85f * sun.night - .012f * sun.amber};
     const auto& atm = home_sky::st.haze;
-    for (int i = 0; i < 3; ++i) v.mist[i] = g_sky.fog[i] * (atm[3] > .5f ? atm[i] : hue[i]);
+    for (int i = 0; i < 3; ++i) v.mist[i] = g_sky.fog[i] * (atm[3] > .5f ? 1.f : hue[i]);
+    if (atm[3] > .5f) home_sky::tint(v.mist);
     v.mist[3] = 1.f;
     v.clear = (std::max)(g_far_real[0], 420.f * 1024.f);   // a city shows further than a hedge
-    v.clear = (std::min)(v.clear, year::sees(v.fog) * 434.f / 3.f);        // but not in this
+    v.clear = (std::min)(v.clear, year::sees(old_fog()) * 434.f / 3.f);        // but not in this
     memcpy(v.haze, home_sky::st.fog, sizeof home_sky::st.fog);
     v.haze[3] = weather::low();
-    v.fret = weather::state().fret.load(std::memory_order_relaxed);
+    v.fret = weather::fret();
+    if (const float at_ = seashow::clock(); at_ >= 0) {       // the giant in the fog (sea_show.h)
+        const auto from = seashow::place();
+        v.visit.on = true; v.visit.t = at_; v.visit.x = from.x * 434; v.visit.z = from.z * 434; v.visit.out = from.out; v.visit.course = from.course;
+    }
+    if (const float share = vapour_share(); share > 0.f) {
+        v.vapour.on = true;
+        v.vapour.thick = weather::fog_all() * std::pow(share, .4545f);
+        v.vapour.top = weather::fog_top();
+        v.vapour.creep = weather::creep() * share;
+        if(strip::evening()) strip::sea_bank(v,share); // JOY strip
+    }
     v.reach = city::kFar;
-    if (there && city::sunk(v.rows[3], v.rows[7], v.rows[11])) {
-        const float day = 1.f - .94f * sun.night;
+    ocean::lens(frame);
+    const bool wet = murk::on && murk::lens.under > -.19f;                       // the sea's edge is known to a hand's breadth
+    if (there && (wet ? murk::lens.in : city::sunk(v.rows[3], v.rows[7], v.rows[11]))) {
+        const float day = 1.f - .94f * sun.night, own = murk::on && murk::lens.in ? murk::lens.share : 0.f;      // (what the finish lays over it: murk.h)
         v.under = true;
         v.mist[0] = .030f * day; v.mist[1] = .082f * day; v.mist[2] = .070f * day;
-        v.clear = 3.6f * 1024.f;
-        v.reach = 22.f * 1024.f;
+        v.clear = 3.6f * 1024.f * std::pow(420.f / 3.6f, own);
+        v.vapour.on = false;
+        v.reach = (22.f + 44.f * own) * 1024.f;
     }
+    g_town = {frame, there && g_far_in < .02f ? v.clear : -v.clear, v.reach};
+    if (v.vapour.on && g_town.clear > 0 && !v.only && !v.visit.on && !strip::flying && !(g_cut & 32768) && home_sky::live() && home_sky::st.lut) // JOY mist
+        mist::prepare(frame, gl_proc, module_dir(), (5120.f - v.rows[7]) / 434.f, v.vapour.thick, v.vapour.top, v.vapour.creep, v.haze[3], v.fret);
     const auto& time = home_night::frame;
-    v.rain = time.rain.rate; v.wet = time.rain.wet; v.snow = time.cover;
+    v.rain = time.rain.rate; v.wet = time.rain.wet; v.snow = weather::street_cover(time.cover);
     v.quality = tier_now();
     v.give = g_governor.step;
     v.whole = g_city_whole;
+    static bool light = cfg_int(L"city", L"light", 1) != 0;
+    if (cfg_testing() && frame % 60 == 0) light = cfg_int(L"city", L"light", 1) != 0;
+    v.bounce = light;
+    v.graded = g_post.grade;
     if (v.only) {
+        city::downs::alone(v);
         v.reach = 160.f * 1024.f;
         card::part(card::Loose);
         if (hers) { city::draw_hers(); city::draw(v); }
@@ -176,8 +237,15 @@ void draw() {
     static std::vector<city::GuestLamp> lent;
     lent.clear();
     city::story_lamps(lent);
+    yearshow::firelight(v,lent);
+    nights::lights(lent); // JOY night
+    static std::vector<city::GuestLamp> aloft;
+    aloft.clear();
+    { const float eye[3] = {v.rows[3], v.rows[7], v.rows[11]}; rope::lights(aloft, lent, eye); beacon::lights(aloft,eye); } // JOY beacon
     city::guest_lamps(v, lent.data(), lent.size());
+    city::air_lamps(v, aloft.data(), aloft.size());
     city::light_her(v);
+    town_actor::ground(v);
     const auto tv = yearshow::telly(v.day, v.hour, v.seconds);
     memcpy(v.telly, tv.light, sizeof v.telly);
     v.dim = tv.dim;
@@ -202,6 +270,8 @@ void draw() {
         home_gate::draw(w, &gl_proc);
     }
     if (film) filmplay::picture(v);
+    fogged_.v = v; fogged_.frame = frame;
+    boatFrame=frame; // JOY boat
     card::part(card::None);
     if (cfg_testing() && frame - s.told > 600) {
         s.told = frame;
@@ -212,7 +282,8 @@ void draw() {
             log("city: people %.2f ms on the card, %u pieces, %.2f M triangles", p.gpu_ms, p.instances, p.triangles / 1e6);
         }
         log("year: %s", yearshow::story().c_str());
-        log("city: %.2f ms on the card, %u chunks in view, clear %.0f, reach %.0f", c.gpu_ms, c.chunks, v.clear, v.reach);
+        log("city: %.2f ms on the card, %u chunks in view, clear %.0f, reach %.0f; fog %.2f to %.0f m, %.0f C, damp %.0f%%", c.gpu_ms, c.chunks, v.clear, v.reach, v.vapour.on ? v.vapour.thick : 0.f, v.vapour.top,
+            weather::state().warm.load(), weather::state().damp.load() * 100.f);
     }
 }
 // Words over the finished picture: what the action key does in a room, the paper she holds.
@@ -242,6 +313,7 @@ void overlay(HDC dc, bool filmFinished) {
         filmplay::overlay(int(rc.right), int(rc.bottom));
     }
     if (s.drawn != kNever && frame_id() - s.drawn <= 2) city::rooms_overlay(int(rc.right), int(rc.bottom));
+    if (game_in_level() && !menu_is_open() && !map_is_open() && !filmFinished) city::climb::overlay(int(rc.right),int(rc.bottom));
     if (game_in_level() && !menu_is_open() && !map_is_open()) post::overlay(int(rc.right), int(rc.bottom));      // a letter she reads in the hall
     if (was && bind) bind(0x8CA9, GLuint(was));
 }

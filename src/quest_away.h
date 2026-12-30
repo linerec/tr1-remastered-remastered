@@ -33,7 +33,7 @@ inline Away unpack(const std::string& s) {
 // A game that began in Peru: she stands behind Winston's gate, the story that opens it is over.
 inline void begun_in_peru(Away& a) {
     a.set = a.watched = true;
-    for (const char* f : {"called", "town_clothes", "briefed", "hired", "dressed", "gate_open"}) a.flags.insert(f);
+    for (const char* f : {"museum_seen", "called", "town_clothes", "briefed", "hired", "dressed", "gate_open"}) a.flags.insert(f);
 }
 
 // Flags that only a film sets (`sets flag` in laras_home/films), and the stages it leads into. For some hours films watched from the menu set
@@ -49,6 +49,23 @@ template<class Been> std::vector<FilmFlag> unearned(const std::set<std::string>&
         if (!been && flags.count(m.flag)) out.push_back(m);
     }
     return out;
+}
+
+// A journal of Home written since the story moved to Kingsmere carries this word. In an older one the four favours of the downs, half done, end
+// with a letter, because their places are gone. Every other errand goes on where she left it: to call it done without its deeds takes the prize
+// away, and what comes after it.
+constexpr const char* kKingsmere = "kept_in_kingsmere";
+inline bool ends_by_letter(const std::set<std::string>& flags, const std::string& errand) {
+    if (flags.count(kKingsmere)) return false;
+    for (const char* e : {"wend", "pippin", "bell", "watch"}) if (errand == e) return true;
+    return false;
+}
+// The chase over the roofs in a journal that an earlier build had called done: the dragon and the ticket have to be there to be taken.
+inline bool chase_again(const std::set<std::string>& flags, std::set<std::string>& seen) {
+    if (!flags.count("dagger_play") || flags.count("dagger_dragon")) return false;
+    bool mended = seen.erase("roofs_ticket") > 0;
+    if (!flags.count("roofs_taken")) mended = seen.erase("roofs_take") > 0 || mended;
+    return mended;
 }
 
 } }

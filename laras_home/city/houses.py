@@ -18,14 +18,14 @@ S = 1024.
 PLAIN = 0xFFFF
 INDEX = {n: i for i, n in enumerate(NAMES)}
 LIME = [rgb(246, 238, 220), rgb(240, 226, 196), rgb(236, 214, 178), rgb(244, 232, 226), rgb(226, 220, 200), rgb(232, 200, 160)]
-OAK = [rgb(70, 52, 38), rgb(44, 36, 30), rgb(96, 72, 50)]
+OAK = [rgb(172, 144, 116), rgb(145, 120, 96), rgb(197, 175, 146)]
 
 STYLES = dict(STYLES)
 STYLES['timber'] = Style([('stucco', c) for c in LIME], [('wood', c) for c in OAK], PAINTS+[rgb(110, 30, 26), rgb(40, 60, 46)], 1152, 1408, 1100,
                          [('timber_door', 1), ('timber_ground', 1.2), ('timber_shop', 1.5)], [('timber_ground', 1), ('timber_blank', 1)],
                          [['timber_window', 'timber_blank'], ['timber_window'], ['timber_oriel', 'timber_window']], [['timber_window', 'timber_blank']],
                          'timber_eaves', 'gable_front', 1400, frame=[OAK[1], WHITE])
-STYLES['cottage'] = Style([('rustic', NEUTRAL), ('stucco', LIME[0]), ('brick_red', NEUTRAL), ('stucco', LIME[3])], [('sandstone', STONES[1]), ('wood', OAK[0])],
+STYLES['cottage'] = Style([('rustic', NEUTRAL), ('stucco', LIME[0]), ('brick_red', NEUTRAL), ('stucco', LIME[3])], [('sandstone', STONES[1]), ('wood', rgb(70, 52, 38))],
                           PAINTS, 1152, 1280, 1280, [('house_door', 1), ('house_ground', 1.3)], [('house_ground', 1)], [['sash_1'], ['sash_1', 'house_blank']],
                           [['sash_1', 'house_blank']], 'gutter', 'pitched', 1500)
 STYLES['stone_old'] = Style([('sandstone', STONES[1]), ('limestone', NEUTRAL), ('rustic', NEUTRAL)], [('sandstone', STONES[0]), ('limestone', NEUTRAL)], PAINTS,

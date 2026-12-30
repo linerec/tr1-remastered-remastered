@@ -130,6 +130,9 @@ def motorcycle(lod=0):
         for q in ([g(t0, 62), g(t0, -62), g(t1, -62), g(t1, 62)],):
             put(h, PAINT, q)
             put(h, HIDE, q[::-1])
+    bar(m, ENGINE, [(0, 895, 211), (0, 910, 394), (0, 789, 456)], 42, k)
+    bar(m, HIDE, [(0, 808, -657), (0, 640, -790)], 27, k)
+    bar(m, HIDE, [(-186, 640, -790), (186, 640, -790)], 10, k)
     lamp(h, c, (0, 860, 560), 92, 130, n=14)
     if lod < 2:
         for s in (-1, 1):
@@ -184,7 +187,9 @@ def motorcycle(lod=0):
         for t0, t1 in zip(a[:-1], a[1:]):
             g = lambda t, x: (x, R+(R+40)*math.sin(t), zr+(R+40)*math.cos(t))
             put(m, HIDE, [g(t0, 80), g(t0, -80), g(t1, -80), g(t1, 80)])
+        bar(m, ENGINE, [(120, 277, 60), (120, 250, 60)], 17, 4)
         bar(c.part('stand', (120, 250, 60)), HIDE, [(120, 250, 60), (222, 22, 150)], 11, 4)
+        cube(c.loose['stand'][0], HIDE, 200, 19, 122, 244, 29, 172)
     blot(c.part('shade', (0, 0, 0)), 60, -900, 950, .75, 110)
     c.axles = [(zf, 1), (zr, 1)]
     c.R, c.T, c.wide = R, 130, 65
@@ -233,7 +238,7 @@ def moped(lod=0):
         cube(m, ENGINE, 40, 180, -700, 150, 330, -260, '', 26 if f else 0)
         bar(m, HIDE, [(-120, 230, -200), (-170, 230, -400), (-170, 260, -760)], [16, 40, 40], 8 if f else 5)
         for s in (-1, 1):
-            bar(c.part('stand', (0, 250, -120)) if s < 0 else c.loose['stand'][0], HIDE, [(s*60, 250, -120), (s*150, 8, -170)], 10, 4)
+            bar(c.part('stand', (0, 250, -120)) if s < 0 else c.loose['stand'][0], HIDE, [(s*60, 250, -120), (s*150, 3, -170)], 10, 4)
         plate(m, 420, -842, False, 2, square=True, tilt=-24)
         prism(m, HIDE, [(-800, 640), (-790, 660), (-850, 410), (-862, 410)], -90, 90)
         bar(m, CHROME, [(-90, 780, -760), (-90, 880, -900), (90, 880, -900), (90, 780, -760)], 8, 4)
@@ -242,61 +247,84 @@ def moped(lod=0):
     c.axles = [(zf, 1), (zr, 1)]
     c.R, c.T, c.wide = R, 86, 43
     c.sockets = dict(seat_driver=(0, 800, -330), exhaust=(-170, 260, -760), grip_left=(310, 1002, 256), grip_right=(-310, 1002, 256), plate_rear=(0, 420, -842),
-                     peg_left=(118, 318, 170), peg_right=(-118, 318, 170), foot=(150, 8, -170))
+                     peg_left=(118, 318, 170), peg_right=(-118, 318, 170), foot=(150, 3, -170))
     c.extent = (820, -905, 1210)
     return c
 
 
-def bicycle(lod=0):
+def bicycle(lod=0, style='roadster'):
     """A diamond frame, mudguards, a stand at the back wheel."""
     c = Two(lod)
     f, m = c.fine, c.one
-    n = (24, 12, 6)[lod]
+    low_step = style in ('shopper', 'post')
+    rough = style == 'trail'
+    n = (32, 16, 8)[lod]
     R, zf, zr = 342, 520, -510
     o, c.rake = c.part('fork', (0, 830, 330)), 17.9
     for k, z in (('wheel_front', zf), ('wheel_rear', zr)):
         q = Mesh()
         if lod < 2:
-            turned(q, [(R-22, -15), (R, -8), (R, 8), (R-22, 15)], n, TYRE, sharp=80)
+            width = 26 if rough else 11 if style == 'club' else 17
+            turned(q, [(R-22, -width), (R, -.58*width), (R, .58*width), (R-22, width)], n, TYRE, sharp=80)
             turned(q, [(R-22, 15), (R-38, 11), (R-38, -11), (R-22, -15)], n, SILVER, sharp=20)
             turned(q, [(0, -34), (18, -34), (18, 34), (0, 34)], 6, SILVER)
-            for i in range(18 if f else 6):
-                a = 2*math.pi*i/(18 if f else 6)
+            for i in range(32 if f else 8):
+                a = 2*math.pi*i/(32 if f else 8)
                 s = 28 if i % 2 else -28
                 p = [np.array([s, 16*math.cos(a-.5), 16*math.sin(a-.5)]), np.array([0, (R-34)*math.cos(a), (R-34)*math.sin(a)])]
                 bar(q, SILVER, p, 1.6 if f else 3, 3, False)
         else:
             turned(q, [(R, -12), (R, 12)], 10, TYRE)
             turned(q, [(R-44, 12), (R-44, -12)], 10, SILVER)
+        if f and style != 'club':
+            cube(q, AMBER, -5, 191, -14, 5, 254, 14)
         c.part(k, (0, R, z)).add(q, (0, R*MM, z*MM))
     bb, seat_, head, low = np.array([0, 290, -70]), np.array([0, 800, -245]), np.array([0, 830, 330]), np.array([0, 700, 372])
     k = 7 if f else 4
-    for a, b, r in ((bb, seat_, 16), (seat_+(0, -30, 10), head, 15), (bb, low, 18), (low-(0, 26, -9), head+(0, 26, -9), 19)):
+    for a, b, r in ((bb, seat_, 16), (seat_+(0, -335, 115) if low_step else seat_+(0, -110, 38) if rough else seat_+(0, -30, 10), head, 15), (bb, low, 18), (low-(0, 26, -9), head+(0, 26, -9), 19)):
         bar(m, PAINT, [a, b], r, k)
     for s in (-1, 1):
         x = np.array([s*52, 0, 0])
         bar(m, PAINT, [bb+x*.5, np.array([0, R, zr])+x], 10, 5 if f else 3)
         bar(m, PAINT, [seat_-(0, 40, -14)+x*.3, np.array([0, R, zr])+x], 8, 5 if f else 3)
         bar(o, PAINT, [low+x*.8-(0, 20, -8), np.array([0, 540, 420])+x*.9, np.array([0, R, zf])+x*.9], [14, 12, 9], 6 if f else 3)
-    bar(m, SILVER, [seat_, seat_+(0, 130, -45)], 13, 6 if f else 4)
+    bar(m, SILVER, [seat_, seat_+(0, 159, -55)], 13, 6 if f else 4)
     bar(o, SILVER, [head, head+(0, 130, -44), head+(0, 150, 20)], 13, 6 if f else 4)
     saddle = seat_+(0, 130, -45)
-    prism(m, HIDE, [(saddle[2]+160, saddle[1]+14), (saddle[2]+150, saddle[1]+44), (saddle[2]-110, saddle[1]+60), (saddle[2]-120, saddle[1]+10)], -32, 32)
-    prism(m, HIDE, [(saddle[2]-10, saddle[1]+20), (saddle[2]-20, saddle[1]+52), (saddle[2]-120, saddle[1]+62), (saddle[2]-128, saddle[1]+14)], -72, 72)
+    prism(m, HIDE, [(saddle[2]+160, saddle[1]+14), (saddle[2]+150, saddle[1]+44), (saddle[2]-72, saddle[1]+60), (saddle[2]-78, saddle[1]+10)], -32, 32)
+    prism(m, HIDE, [(saddle[2]-10, saddle[1]+20), (saddle[2]-20, saddle[1]+52), (saddle[2]-78, saddle[1]+62), (saddle[2]-82, saddle[1]+14)], -72, 72)
     h = head+(0, 150, 20)
-    bar(o, SILVER, [h+(-258, 46, -196), h+(-238, 44, -90), h+(-130, 22, 12), h, h+(130, 22, 12), h+(238, 44, -90), h+(258, 46, -196)], 11, 5 if f else 3)
+    if style == 'club':
+        for sign in (-1, 1):
+            x = 210*sign
+            bar(o, HIDE, [h, h+(x, 0, 4), h+(x, -12, 78), h+(x, -75, 100),
+                          h+(x, -135, 65), h+(x, -145, -106)], 14, k)
+            bar(o, SILVER, [h+(x, -8, 70), h+(x, -102, 126)], 7, 4)
+    elif rough:
+        bar(o, SILVER, [h+(-294, 0, -24), h, h+(294, 0, -24)], 12, k)
+    else:
+        bar(o, SILVER, [h+(-258, 46, -196), h+(-238, 44, -90), h+(-130, 22, 12), h, h+(130, 22, 12), h+(238, 44, -90), h+(258, 46, -196)], 11, 5 if f else 3)
     if lod < 2:
         for s in (-1, 1):
-            bar(o, HIDE, [h+(s*243, 44, -112), h+(s*261, 46, -210)], 16, 6 if f else 4)
+            if rough:
+                bar(o, HIDE, [h+(s*190, 0, -16), h+(s*300, 0, -24)], 17, k)
+                bar(o, SILVER, [h+(s*178, 0, -15), h+(s*224, -26, 39), h+(s*275, -27, 26)], 6, 4)
+            elif style != 'club':
+                bar(o, HIDE, [h+(s*243, 44, -112), h+(s*261, 46, -210)], 16, 6 if f else 4)
+                bar(o, SILVER, [h+(s*222, 42, -82), h+(s*206, 25, -180)], 6, 4)
+            bar(m, SILVER, [(s*50, R, zr), (s*19, 576, zr-263)], 4, 3)
+        bar(m, SILVER, [(0, 570, zr-260), (0, 590, zr-321)], 10, 4)
+        bar(o, SILVER, [(0, 801, 330), (0, 801, 428)], 10, 4)
+        bar(m, ENGINE, [(-70, 290, -70), (70, 290, -70)], 16, 6)
         w = c.part('crank', bb)
-        turned(w, [(0, 40), (92, 40), (92, 46), (0, 46)], 16 if f else 8, GREY, tuple(bb))
+        turned(w, [(0, -46), (92, -46), (92, -40), (0, -40)], 16 if f else 8, GREY, tuple(bb))
         for s in (-1, 1):
             e = bb+(s*66, 0, s*-163)                                               # level, the right one ahead
             _beam(w, SILVER, bb+(s*66, 0, 0), e, 14, 24)
             cube(c.part('pedal_left' if s > 0 else 'pedal_right', e+(s*52, 0, 0)), HIDE, e[0]+s*52-46, e[1]-12, e[2]-34, e[0]+s*52+46, e[1]+12, e[2]+34)
-        for y in (84, -84) if f else ():                                               # the chain
-            _beam(m, HOLE, bb+(43, y, 0), np.array([43, R+y*.5, zr]), 6, 8)
-        turned(m, [(0, 38), (44, 38), (44, 46), (0, 46)], 10 if f else 6, HOLE, (0, R, zr))
+        for y in (88, -88):                                               # the chain
+            _beam(m, HOLE, bb+(-43, y, 0), np.array([-43, R+y*.5, zr]), 6, 8)
+        turned(m, [(0, -46), (44, -46), (44, -38), (0, -38)], 10 if f else 6, HOLE, (0, R, zr))
         for q, z, a0, a1 in ((o, zf, .30, .88), (m, zr, .10, .90)):                    # mudguards
             a = np.linspace(a0, a1, 11 if f else 5)*math.pi
             for t0, t1 in zip(a[:-1], a[1:]):
@@ -305,17 +333,116 @@ def bicycle(lod=0):
                 put(q, HIDE, [g(t0, 24), g(t1, 24), g(t1, -24), g(t0, -24)])
         cube(m, RED, -22, 560, zr-332, 22, 610, zr-310)
         lamp(o, c, (0, 800, 430), 34, 50, n=8)
-        bar(c.part('stand', (46, 250, -330)), SILVER, [(46, 250, -330), (168, 24, -300)], 9, 5 if f else 3)
+        bar(c.part('stand', (46, 250, -330)), SILVER, [(46, 250, -330), (168, 22, -300)], 9, 5 if f else 3)
+        cube(c.loose['stand'][0], HIDE, 155, 19, -317, 181, 34, -283)
+    if lod < 2:
+        fittings(c, style)
     if f:                                                                              # brake cables
         for s in (-1, 1):
-            bar(o, HIDE, [h+(s*236, 34, -70), h+(s*140, 0, 90), h+(s*20, -150, 60)], 3, 3, False)
+            bar(o, HIDE, [h+(s*210, 0, 10) if rough or style == 'club' else h+(s*236, 34, -70), h+(s*140, 0, 90), h+(s*20, -150, 60)], 3, 3, False)
     blot(c.part('shade', (0, 0, 0)), 16, -700, 700, .7, 60)
     c.axles = [(zf, 1), (zr, 1)]
     c.R, c.T, c.wide = R, 30, 15
     c.sockets = dict(seat_driver=(0, 985, -290), grip_left=(252, 1025, 188), grip_right=(-252, 1025, 188), crank=tuple(bb),
-                     peg_left=tuple(bb+(118, 0, -163)), peg_right=tuple(bb+(-118, 0, 163)), foot=(168, 24, -300))
+                     peg_left=tuple(bb+(118, 0, -163)), peg_right=tuple(bb+(-118, 0, 163)), foot=(168, 22, -300))
+    if rough or style == 'club':
+        x, y, z = (245, 980, 330) if rough else (210, 970, 411)
+        c.sockets.update(grip_left=(x, y, z), grip_right=(-x, y, z))
     c.extent = (865, -855, 1010)
     return c
 
 
 TWO = dict(motorcycle=motorcycle, moped=moped, bicycle=bicycle)
+
+def fittings(c, style):
+    m, o = c.one, c.loose['fork'][0]
+    old = dye(121, 66, 40, .8)
+    if style in ('shopper', 'post'):
+        # A wire basket with a rolled lip, braced back to both fork blades.
+        wicker = dye(148, 99, 55, .72) if style == 'shopper' else GREY
+        cube(o, wicker, -154, 840, 401, 154, 850, 620)
+        for y in (852, 921, 1015):
+            bar(o, wicker, [(-154, y, 401), (154, y, 401), (154, y, 620), (-154, y, 620), (-154, y, 401)], 6, 4)
+        for s in (-1, 1):
+            bar(o, GREY, [(s*42, 650, 392), (s*100, 845, 553)], 7, 4)
+            for x in range(-150, 151, 38 if c.fine else 75):
+                z = 620 if s > 0 else 401
+                bar(o, wicker, [(x, 846, z), (x, 1017, z)], 4, 3)
+            for z in range(401, 621, 44 if c.fine else 110):
+                bar(o, wicker, [(154*s, 846, z), (154*s, 1017, z)], 4, 3)
+            bar(m, old if style == 'shopper' else GREY, [(s*52, 342, -510), (s*62, 730, -690), (s*62, 730, -384), (0, 815, -250)], 7, 4)
+        cube(m, GREY, -66, 724, -690, 66, 734, -384)
+        if style == 'post':
+            for s in (-1, 1):
+                cube(m, dye(147, 24, 28, .72), s*137-61, 436, -695, s*137+61, 734, -438, '', 14)
+                cube(m, HIDE, s*137-64, 675, -701, s*137+64, 741, -431)
+            cube(o, dye(201, 173, 120, .85), -119, 851, 424, 110, 1046, 589)
+    if c.fine:
+        for s in (-1, 1):
+            bar(m, old if style == 'roadster' else GREY, [(s*50, 341, -510), (s*51, 320, -510)], 11, 5)
+        bar(o, GREY, [(131, 980, 341), (131, 1008, 341)], 7, 5)
+        bar(o, GREY, [(131, 1005, 341), (131, 1030, 341)], 18, 7)
+        for i in range(8):
+            a = i*math.pi/4
+            cube(m, SILVER, -49, 284+63*math.sin(a), -76+63*math.cos(a), -44, 296+63*math.sin(a), -64+63*math.cos(a))
+
+
+def parked(c, degrees, lock=True):
+    """Only the sleeping mesh has a lock. Keep the hinge and the rolling parts unturned in TWOS."""
+    m = c.frame()
+    pivot = c.loose['fork'][1]*MM
+    axis = np.array([0., math.cos(math.radians(c.rake)), -math.sin(math.radians(c.rake))])
+    a = math.radians(degrees)
+    def turn(p):
+        return p*math.cos(a)+np.cross(axis, p)*math.sin(a)+np.outer(p@axis, axis)*(1-math.cos(a))
+    for name, (q, _) in c.loose.items():
+        if name in ('fork', 'wheel_front'):
+            m.f.extend((turn(p-pivot)+pivot, turn(n), k, ao, uv) for p, n, k, ao, uv in q.f)
+        else:
+            m.add(q)
+    if lock and 'crank' in c.loose:
+        bar(m, HIDE, [(64, 446, -524), (68, 540, -310), (45, 606, -258), (-44, 606, -258),
+                      (-69, 540, -310), (-64, 446, -524), (64, 446, -524)], 10, 5)
+        cube(m, GREY, -82, 429, -541, 82, 463, -507)
+        cube(m, dye(222, 161, 43, .4), 45, 425, -545, 69, 467, -503)
+    return m
+
+def helmet(lod):
+    """The courier's fibreglass shell, rubber bead and smoked visor."""
+    m = Mesh()
+    ivory, glass = dye(224, 219, 199, .28), dye(37, 50, 64, .12, True)
+    band = dye(135, 27, 17, .4)
+    # Rings from neck to crown. The chin piece projects beyond the visor.
+    rows = [(-137, 90, 108, 21), (-125, 118, 148, 24), (-109, 125, 155, 25),
+            (-73, 135, 157, 18), (-59, 136, 157, 16), (-46, 137, 158, 13),
+            (14, 141, 162, 5), (46, 138, 161, 3), (55, 136, 157, 1),
+            (67, 132, 151, 0), (80, 126, 143, 0), (117, 103, 115, -4),
+            (143, 72, 83, -5), (158, 38, 45, -7), (162, 1, 1, -7)]
+    sides = 24 if not lod else 12
+    def at(i, j):
+        y, w, d, z = rows[i]
+        a = j*math.tau/sides
+        return w*math.sin(a), y, z+d*math.cos(a)
+    for i in range(len(rows)-1):
+        for j in range(sides):
+            front = math.cos((j+.5)*math.tau/sides) > .12
+            mat = HIDE if i == 0 else band if i == 9 else ivory
+            if front and 3 <= i <= 7:
+                mat = glass if 4 <= i <= 6 else HIDE
+            put(m, mat, [at(i,j), at(i,j+1), at(i+1,j+1), at(i+1,j)])
+    for s in (-1,1):
+        bar(m, ENGINE, [(s*132, 1, 14), (s*146, 1, 14)], 16)
+    return m
+
+
+def hot_box(lod):
+    """Insulated box and carrier, fitted on the delivery run only."""
+    m = Mesh()
+    for s in (-1,1):
+        bar(m, ENGINE, [(s*114, 650, -670), (s*114, 815, -890)], 11)
+        bar(m, ENGINE, [(s*114, 732, -563), (s*114, 815, -653)], 11)
+    cube(m, HIDE, -205, 800, -944, 205, 826, -553)
+    cube(m, dye(160, 32, 18, .5), -222, 826, -960, 222, 1112, -540, '', 12 if not lod else 0)
+    cube(m, HIDE, -226, 1086, -965, 226, 1101, -535)
+    cube(m, dye(217, 187, 106, .45), -225, 936, -963, 225, 973, -537)
+    return m

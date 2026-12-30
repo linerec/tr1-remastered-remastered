@@ -1,5 +1,6 @@
 // See teletext.h.
 #include "teletext.h"
+#include "account.h" // JOY account
 #include "fame_hooks.h"
 
 #include <algorithm>
@@ -479,7 +480,7 @@ Grid compose(const Exchange& x, int page, int sub) {
         p.at(14, 0, day < 243 ? CYN "In September the fifty pence gets" : CYN "Your fifty pence now comes in two");
         p.at(15, 0, day < 243 ? CYN "smaller. Its value is not affected," : CYN "sizes. Both are worth the same,");
         p.at(16, 0, day < 243 ? CYN "only its feelings." : CYN "whatever the big one tells you.");
-        p.at(19, 0, f(GRN "In a telephone box you have " WHT "%d.%02d", x.purse() / 100, x.purse() % 100));
+        if(const int n=account::money();n>=0)p.at(19, 0, f(GRN "You have " WHT "%d.%02d" GRN " pounds", n/100,n%100));
         p.at(20, 0, GRN "We don't know how we know that.");
         p.foot("Sport    ", "Ferry    ", "Today    ", "Index");
         break;

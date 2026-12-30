@@ -1,5 +1,44 @@
 TRR (Tomb Raider Remastered Remastered) - changes
 
+5.0.0  (Kingsmere to play in: the seafront, the underground, the hill, the four seasons)
+- The town is for climbing. Drainpipes, sills, ledges, ladders, washing lines and hoist hooks hold Lara, awnings throw her
+  up, a builders' chute takes her down, and named ways lead over the roofs. The brass line thrower of 1911 from
+  the lifeboat case hooks on to what sticks out: swing, climb, let go. It works on the great journeys as well.
+- The seafront: a beach full of families, kiosks, donkeys and deckchairs, a pier with a helter-skelter, a carousel and a
+  shadow theatre, a wreck and a mole. Waves that rise, break, run up the sand and drain away again, wet sand that mirrors
+  the lamps. Lara wades, swims and dives wherever the water is deep enough, and sees the sea from within.
+- The tide goes out and comes in by the tables of 1997. Dora sells the printed table. At low water flats lie bare, with
+  pools, birds and people who work there. On a few warm nights the water lights up where it is touched. Stay a while.
+- The underground: six stations on the Lantern line, each with a face of its own, trains to ride, tunnels to walk from
+  station to station, and behind a green door a line that was shut in 1962: sheds, a storm drain, a bath house and a
+  buried river. No train waits for anybody who stands on the rails. The way down lasts as long as the loading, no longer.
+- Beacon Hill stands behind the town: one winding road, worn paths, steps, a crag, and a tower with a revolving tea room
+  on top. From there the country goes on, with towns, villages and a coast far away.
+- A cable car of thirty-six painted cabins goes round from the park over the market and the harbour to the pier and never
+  stops. Get in, sit down, open a door, or ride on the roof.
+- Spring, summer, autumn and winter look different in every street. Blossom, leaves and snow fly on one wind; leaves lie in
+  drifts and scatter. Snow lies deep and keeps the marks of feet, paws, wheels and falls, and fills them up again.
+- Clouds with bodies, sunbeams between them, shadows that cross the land. Fog comes when the night was cold and the water
+  warm, and lies in the valleys below the hill. In the thickest of it nobody in town goes out in a boat. Ask them why.
+- Lara's Home is the start of everything: the bell of St Bride's strikes thirteen, a lever opens the gallery behind the
+  library, and what she brings back from the stages of Tomb Raider I finds its stand there. New stories lead through
+  the town: a watchtower that is larger outside than inside, half a ticket for the opera, the harbour lock, the cable car.
+  The book of the journeys keeps best times and secrets, apart from the saves.
+- Money can be earned, and Tide Tables on the harbour sells what an adventurer needs, a proper torch among it.
+- High Street has been built anew, front by front, with shops, signs, lamps, stalls and footbridges.
+- The people of Kingsmere have opinions. They start talks themselves, change the subject, walk along with Lara, or leave.
+  Friends chat, somebody argues with a telephone, a stranger apologises for a shoulder. Insult them and they answer;
+  frighten them and they scream, run or hit back. With the AI companion the talk is open: type what you like.
+- Blood and wounds in Kingsmere have a row of their own in the Kingsmere panel (0 to 3, 1 as supplied). Strong words are off
+  ([city] strong_words). Killing stays off until you switch it on. Nobody under eighteen is ever hurt.
+- All guns have new sounds, near and far, indoors and out.
+- The camera stands closer behind Lara's shoulder, with her a little to the left, and a look has some weight: her head
+  leads and the lens follows. The mouse alone decides where it looks. TRR menu (F11), Kingsmere, Camera;
+  [camera] close=0 in trr.ini brings the old one back.
+- Lara stands upright, sits, hangs, swims and fights as she should; her hands close round what they hold.
+- The air at Lara's Home is clear. The hills behind the house are in sight, and the mountain beside the garden is rock.
+- Lara's Home, Kingsmere and the mod belong together in this version: take all files of 5.0.0. The films have not changed.
+
 4.2.1  (Lara's Home is built again)
 - Lara's Home and Kingsmere were not built on a new installation: the log said "unsupported asset: DATA/GYM.HGP" and the
   mansion stayed as it was. They are built now, at the first start after this update; nothing has to be downloaded again.

@@ -33,7 +33,8 @@ def lamp_tall(fine):
 def lamp_double(fine):
     m = Mesh()
     m.lathe([(110, 0), (110, 40), (80, 70), (72, 460), (50, 480), (42, 3700), (30, 4100)], 10 if fine else 5, 'metal')
-    for s in (-1, 1):
+    # These columns stand on the outer verges. The LAMP record is on the road side.
+    for s in (1,):
         m.tube([(0, 4000, 0), (0, 4180, s*110), (0, 4250, s*380), (0, 4260, s*720)], [30, 28, 24, 22], 'metal', 8 if fine else 4)
         m.box(-66, 4200, min(s*660, s*1020), 66, 4272, max(s*660, s*1020), 'metal', bevel=16 if fine else 0)
         z0, z1 = sorted((s*700, s*1000))
@@ -97,14 +98,31 @@ def traffic_light(fine):
     return m
 
 
+def _paint(m, text, x, y, z, high, ink='rubber', side=1):
+    """Flat enamel lettering. Read left to right on the back too."""
+    from kit import strokes
+    for line in strokes(text, high)[0]:
+        for a, b in zip(line, line[1:]):
+            d = (b-a)*(.074*high/max(1.e-6, np.linalg.norm(b-a)))
+            n = np.array([-d[1], d[0]])
+            m.poly([(x+side*u, y+v, z*side) for u, v in (a-d-n, b+d-n, b+d+n, a-d+n)], ink)
+
+
 def signpost(fine):
     m = Mesh()
     m.lathe([(40, 0), (34, 20), (28, 1500), (40, 1510), (0, 1570)], 8 if fine else 5, 'metal')
-    for i, (y, t) in enumerate(((1330, 15), (1200, 105), (1070, 200), (940, 290))):
+    for i, word in enumerate(('EAST', 'NORTH', 'WEST', 'SOUTH')):
+        y = 1330-130*i
         arm = Mesh()
-        arm.box(36, 0, -9, 560, 104, 9, PAINT, bevel=4 if fine else 0)
-        arm.poly([(60, 14, 10), (540, 14, 10), (540, 90, 10), (60, 90, 10)], 'sign', uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
-        m.add(arm, (0, y, 0), t)
+        arm.lathe([(44, 6), (44, 98)], 8, 'metal')
+        arm.box(24, 0, -9, 560, 104, 9, PAINT, bevel=4 if fine else 0)
+        for side in (-1, 1):
+            z = side*11
+            arm.poly([(52, 10, z), (548, 10, z), (548, 94, z), (52, 94, z)][::side], 'paintline')
+            if fine:
+                _paint(arm, word, 265, 25, 14, 54, side=side)
+                arm.poly([(471, 25, 14*side), (519, 52, 14*side), (471, 79, 14*side)][::side], 'rubber')
+        m.add(arm, (0, y, 0), 90*i)
     return m
 
 
@@ -174,10 +192,16 @@ def bench_stone(fine):
 def bin_street(fine):
     m = Mesh()
     n = 14 if fine else 7
-    m.lathe([(110, 0), (118, 12), (112, 40), (120, 330), (128, 340), (128, 380)], n, PAINT)
-    m.lathe([(92, 380), (92, 440)], 4, 'metal', cap=False)
+    m.lathe([(110, 0), (118, 12), (112, 40), (120, 330), (128, 340), (128, 370), (110, 370), (108, 330)], n, PAINT, cap=False)
+    for x in (-100, 100):
+        m.box(x-10, 363, -18, x+10, 446, 18, 'metal')
     m.lathe([(138, 440), (138, 462), (90, 520), (30, 540), (0, 545)], n, PAINT)
-    m.lathe([(110, 379), (0, 379.5)], n, 'rubber')
+    m.lathe([(110, 334), (0, 335)], n, 'rubber')
+    if fine:
+        for turn in (0, 180):
+            plate = Mesh().box(-82, 212, 85, 82, 278, 121, PAINT, bevel=5)
+            _paint(plate, 'LITTER', 0, 230, 123, 30, 'paintline')
+            m.add(plate, turn=turn)
     return m
 
 
@@ -215,8 +239,25 @@ def phone_box(fine):
     m.box(-222, 1078, -222, 222, 1098, 222, PAINT)
     n = 10 if fine else 5
     hull = Mesh()
-    hull.extrude([(236*np.cos(np.pi*i/n), 1096+112*np.sin(np.pi*i/n)) for i in range(n+1)], -238, 238, PAINT, smooth=True)
+    arch = [(236*np.cos(np.pi*i/n), 1096+112*np.sin(np.pi*i/n)) for i in range(n+1)]
+    hull.extrude(arch, -238, 238, PAINT, smooth=True, caps=False)
+    for side in (-1, 1):
+        hull.poly([(238*side, y, z) for z, y in arch][::-side], PAINT)
+    hull.box(-238, 1092, -236, 238, 1096, 236, PAINT, 'u')
     m.add(hull, turn=90)
+    if fine:
+        for turn in range(0, 360, 90):
+            band = Mesh()
+            _paint(band, 'TELEPHONE', 0, 1011, 216, 45)
+            m.add(band, turn=turn)
+        for x in (-192, 192):
+            for y in (385, 752):
+                m.box(x-13, y, -172, x+13, y+16, 172, PAINT)
+            m.box(x-11, 282, -7, x+11, 942, 7, PAINT)
+        for x in (-154, 154):
+            m.box(x-12, 46, 178, x+12, 958, 206, PAINT)
+        m.box(-159, 373, 192, 159, 398, 206, PAINT)
+        m.tube([(135, 417, 204), (135, 417, 233), (135, 547, 233), (135, 547, 204)], 8, 'steel')
     m.box(-66, 520, -186, 66, 740, -136, 'metal', 'b')
     return m
 
@@ -228,6 +269,11 @@ def post_box(fine):
     m.box(-52, 480, 90, 52, 500, 104, 'rubber')
     if fine:
         m.box(-44, 300, 90, 44, 400, 101, 'paintline', bevel=3)
+        m.box(-61, 500, 82, 61, 508, 118, PAINT, bevel=3)
+        _paint(m, 'POST', 0, 533, 102, 21, 'paintline')
+        for j in range(6):
+            m.rect(-33, 314+j*13, 30-j%3*6, 318+j*13, 103, 'rubber')
+    m.lathe([(114, 0), (114, 58), (112, 67)], n, 'rubber')
     return m
 
 
@@ -244,18 +290,20 @@ def shelter(fine):
     m.box(-560, 190, -200, 560, 214, -60, 'planks', bevel=6 if fine else 0)
     for x in (-400, 400):
         m.box(x-14, 0, -150, x+14, 190, -110, 'alu')
-    m.poly([(-700, 1108, 332), (700, 1108, 332), (700, 1200, 332), (-700, 1200, 332)], 'sign', uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
-    m.box(-720, 1100, 300, 720, 1210, 330, PAINT)
+    m.box(-720, 1100, 300, 720, 1210, 330, 'rubber')
+    m.box(-700, 1108, 330, 700, 1200, 333, 'paintline')
+    _paint(m, 'KINGSMERE BUSES', 0, 1122, 336, 62)
     return m
 
 
 def railing(fine):
     """One block of railing along the water."""
     m = Mesh()
-    for x in (-512, 0):
+    # Leave a short capped return either side of a ladder opening.
+    for x in (-457, 0, 457):
         m.lathe([(34, 0), (34, 24), (20, 40), (20, 420), (30, 430), (30, 460), (0, 478)], 8 if fine else 4, 'metal', (x, 0, 0))
     for y, r in ((400, 16), (270, 11), (140, 11)):
-        m.tube([(-512, y, 0), (512, y, 0)], r, 'metal', 6 if fine else 3, cap=False)
+        m.tube([(-512, y, 0), (512, y, 0)], r, 'metal', 6 if fine else 3, cap=True)
     return m
 
 
@@ -325,7 +373,12 @@ def parasol(fine):
         uv = [(k*.5, 0), (k*.5+.5, 0), (k*.5+.25, 1)]
         m.poly([p, q, tip], 'fabric', uv=uv)
         m.poly([q, p, tip], 'fabric', .6, uv=[uv[1], uv[0], uv[2]])
-        m.poly([(p[0], 850, p[2]), (q[0], 850, q[2]), q, p], 'fabric', uv=[(k*.5, 0), (k*.5+.5, 0), (k*.5+.5, .1), (k*.5, .1)])
+        hem = [(p[0], 850, p[2]), (q[0], 850, q[2]), q, p]
+        uv = [(k*.5, 0), (k*.5+.5, 0), (k*.5+.5, .1), (k*.5, .1)]
+        m.poly(hem, 'fabric', uv=uv)
+        m.poly(hem[::-1], 'fabric', .64, uv=uv[::-1])
+        if fine:
+            m.tube([(0, 1098, 0), (p[0], 895, p[2])], 6, 'wood', 4)
     return m
 
 
@@ -334,14 +387,32 @@ def newsstand(fine):
     b = 8 if fine else 0
     m.box(-700, 0, -420, 700, 1040, 420, PAINT, 'df', bevel=0)
     m.box(-700, 0, 380, 700, 380, 440, PAINT, 'd', bevel=b)
-    m.poly([(-660, 380, 10), (660, 380, 10), (660, 1000, 10), (-660, 1000, 10)], 'shop', .7, uv=[(0, .1), (1, .1), (1, .9), (0, .9)])
+    # The 'shop' and 'sign' materials pick an unrelated shop at draw time.
+    m.box(-699, 370, -20, 699, 1040, 20, 'wood', ao=.45)
+    for x in (-670, 670):
+        m.box(x-30, 380, 16, x+30, 1040, 420, PAINT)
+    if fine:
+        for j in range(3):
+            y = 425+j*195
+            m.box(-650, y, 20, 650, y+12, 134, 'planks', ao=.65)
+            for i in range(8):
+                x = i*154-539
+                m.box(x-68, y+12, 24, x+68, y+177, 80, 'paintline', ao=.72)
+                m.rect(x-63, y+141, x+63, y+170, 82, ('rust', 'metal', 'rubber')[(i+2*j)%3])
+                m.rect(x-58, y+36, x+4, y+120, 82, 'slate')
+                for r in range(5):
+                    m.rect(x+14, y+37+r*18, x+54, y+44+r*18, 82, 'rubber')
     m.box(-740, 380, 340, 740, 410, 560, 'planks', bevel=b)
     for i in range(6):
         x = -560+224*i
-        m.box(x-90, 410, 420, x+90, 440+14*(i % 3), 540, 'poster', 'd')
+        y = 440+14*(i % 3)
+        m.box(x-90, 410, 420, x+90, y, 540, 'paintline', 'd', ao=.8)
+        if fine:
+            m.box(x-7, 409, 419, x+7, y+2, 542, 'wood')
+            m.box(x-83, y, 427, x+83, y+1, 455, 'rubber')
     m.box(-820, 1040, -480, 820, 1110, 640, PAINT, bevel=b)
-    m.poly([(-640, 1116, 642), (640, 1116, 642), (640, 1270, 642), (-640, 1270, 642)], 'sign', uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
     m.box(-680, 1110, 600, 680, 1290, 640, PAINT)
+    _paint(m, 'DAILY PAPERS', 0, 1140, 644, 113, 'paintline')
     return m
 
 
@@ -375,8 +446,13 @@ def barrel(fine):
     m = Mesh()
     n = 16 if fine else 8
     m.lathe([(118, 0), (124, 6), (124, 120), (131, 126), (131, 134), (124, 140), (124, 250), (131, 256), (131, 264), (124, 270), (124, 376),
-             (118, 382)], n, PAINT, cap=False)
-    m.lathe([(118, 374), (0, 374.5)], n, PAINT)
+             (118, 382), (112, 382), (112, 374)], n, PAINT, sharp=30, cap=False)
+    m.lathe([(113, 374), (0, 374.5)], n, PAINT, cap=False)
+    m.lathe([(118, 0), (118, 10)], n, 'metal')
+    if fine:
+        for y in (126, 256):
+            m.lathe([(132, y), (132, y+8)], n, 'metal', cap=False)
+        m.lathe([(18, 374), (18, 382)], 8, 'metal', (72, 0, 0))
     return m
 
 
@@ -442,8 +518,7 @@ def pallet(fine):
 
 def skip(fine):
     m = Mesh()
-    a, b = [(-560, 60, 320), (560, 60, 320), (760, 560, 380), (-760, 560, 380)], None
-    del b
+    a = [(-560, 60, 320), (560, 60, 320), (760, 560, 380), (-760, 560, 380)]
     for s in (0, 180):
         q = Mesh().poly(a, PAINT)
         q.poly([(560, 60, 320), (560, 60, -320), (760, 560, -380), (760, 560, 380)], PAINT)
@@ -451,7 +526,12 @@ def skip(fine):
             q.box(x-20, 100, 330, x+20, 520, 386, PAINT, 'b')
         m.add(q, turn=s)
     m.box(-560, 40, -320, 560, 60, 320, PAINT)
-    m.box(-770, 545, -390, 770, 575, 390, PAINT, 'ud')
+    for side in (-1, 1):
+        m.box(-537, 0, side*232-38, 537, 41, side*232+38, 'rust', bevel=5 if fine else 0)
+        m.box(-770, 545, side*365-25, 770, 575, side*365+25, PAINT)
+        m.box(side*745-25, 545, -340, side*745+25, 575, 340, PAINT)
+        m.box(-727, 460, side*345-14, 727, 550, side*345+14, 'rust')
+        m.box(side*713-16, 460, -345, side*713+16, 550, 345, 'rust')
     r = Random(2)
     pts = [(x, 470+r.random()*90, z) for z in (-350, 0, 350) for x in (-700, -350, 0, 350, 700)]
     for j in range(2):
@@ -794,3 +874,53 @@ if __name__ == '__main__':
     for n, (make, far, body) in PROPS.items():
         a, b = make(True).finish(), make(False).finish()
         print(f'{n:14s} {len(a[1])//3:5d} {len(b[1])//3:5d} tris  scale {a[2]:.3f}')
+
+
+def folded_shade(fine):
+    """Tied round the pole outside a narrow shop. Same weighted foot as the open shade."""
+    m = Mesh()
+    m.lathe([(130, 0), (130, 50), (22, 60), (18, 1120), (0, 1130)], 10 if fine else 5, 'metal')
+    for j in range(8):
+        cloth = Mesh()
+        cloth.poly([(-46, 514, 106), (0, 496, 88), (0, 1076, 29), (-14, 1076, 32)], 'fabric')
+        cloth.poly([(0, 496, 88), (46, 524, 106), (14, 1076, 32), (0, 1076, 29)], 'fabric', .78)
+        m.add(cloth, turn=j*45)
+    m.lathe([(111, 516), (32, 1082), (18, 1106)], 8, 'fabric', ao=.7)
+    m.lathe([(88, 710), (84, 738)], 12, 'rubber', cap=False)
+    return m
+
+
+def stop_tap(fine):
+    m = Mesh()
+    m.box(-53, -3, -65, 53, 3, 65, 'rubber', 'd', bevel=2)
+    m.box(-45, 3, -56, 45, 5, 56, 'rubber', 'd')
+    m.box(-41, 5, -50, 41, 7, 50, 'slate', 'd', ao=.72)
+    if fine:
+        m.box(-13, 7, 27, 13, 8, 36, 'rubber')
+        for x in (-25, 25):
+            m.box(x-8, 5, -57, x+8, 10, -39, 'steel')
+        for x in (-22, 0, 22):
+            m.box(x-2, 7, -23, x+2, 9, 11, 'rubber')
+    return m
+
+
+def dropped_glove(fine):
+    m = Mesh()
+    m.box(-21, 0, -24, 21, 7, 16, 'cloth', bevel=3)
+    m.box(-20, 0, -44, 20, 9, -22, 'cloth', bevel=3)
+    m.box(-20, 8, -39, 20, 10, -35, 'fabric')
+    for i, length in enumerate((22, 34, 38, 31)):
+        digit = Mesh().box(-5, 0, -5, 5, 6, length, 'cloth', bevel=2 if fine else 0)
+        m.add(digit, (i*10-15, 0, 14), 6*i-9)
+    m.add(Mesh().box(-6, 0, -5, 6, 7, 24, 'cloth', bevel=2), (19, 0, -6), 50)
+    return m
+
+
+def brick_ends(fine):
+    m = Mesh()
+    for x, z, angle, w in ((0, 0, 15, 41), (-44, 34, -28, 29), (23, 40, 54, 16)):
+        piece = Mesh().box(-w/2, 0, -w/3, w/2, w*.46, w/3, 'brick_red', bevel=3 if fine else 0)
+        if fine:
+            piece.box(-w*.33, w*.45, -w*.26, w*.4, w*.5, w*.08, 'rustic')
+        m.add(piece, (x, 0, z), angle)
+    return m

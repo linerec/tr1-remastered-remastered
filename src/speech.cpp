@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include "speech.h"
+#include "voice_level.h" // JOY sound
 
 #include <algorithm>
 #include <array>
@@ -91,6 +92,7 @@ bool unpack(const Book& b, const Row& r, std::vector<int16_t>& out) {
         }
     stb_vorbis_close(v);
     std::fill(out.begin() + ptrdiff_t(from + n), out.end(), int16_t(0));
+    voicelevel::fit(out.data()+from,n,int(b.rate)); // JOY sound
     return n * 10 > size_t(r.frames) * 9;
 }
 void work() {
@@ -163,12 +165,14 @@ void sweep() {                                            // with g_gate held
 
 // ---------------------------------------------------------------------------------------------------- what a story says
 struct Say { uint32_t line = 0; const int16_t* pcm = nullptr; uint32_t frames = 0, rate = 24000; int kind = 0, fade = 0; float echo = 0; };   // pcm null: let it go
+constexpr int kHorns = 10;   // four horns already in the recording
 constexpr int kHall = 9;                                  // the kind of what comes out of a hall's loudspeakers
 std::array<Say, 16> g_ring;                               // simulation -> audio
 std::atomic<unsigned> g_in{0}, g_out{0};
 std::atomic<uint32_t> g_line{0};                          // the audio thread's: which line sounds, how far it is, and when it is over
 std::atomic<uint32_t> g_done{0};
 std::atomic<int> g_ms{0};
+std::atomic<bool> g_behind{false}; // JOY sound
 std::atomic<float> g_left{1}, g_right{1}, g_loud{1};
 std::atomic<uint32_t> g_hall_done{0};                     // the same for the loudspeakers: they do not end anybody's line
 std::atomic<float> g_hall_near{0};
@@ -198,7 +202,8 @@ struct Mouth {                                            // the audio thread's:
     Say s;
     double at = 0;
     float gain = 0, want = 0, slope = 1;
-    Low a[2], b[2];
+    Low a[2], b[2], wall;
+    float behind = 0; // JOY sound
     float left = 1, right = 1;
 };
 Mouth g_mouth[2];
@@ -215,6 +220,7 @@ template<int K> struct Ear {
 };
 struct Hall {
     Mouth m;
+    bool horns = false;
     Low lo[2], hi[2];
     Line<2205> second;                                    // the other horn, fifty milliseconds farther down the hall
     Ear<0> left; Ear<37> right;
@@ -243,21 +249,26 @@ uint64_t key(const char* who, const char* words) {
     for (int i = 0; i < 8; ++i) k = k << 8 | h[i];
     return k;
 }
-void open(const wchar_t* path) {
+void open(const wchar_t* path, void (*report)(const char*, ...)) {
     close();
     auto b = std::make_shared<Book>();
     b->file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, nullptr);
     if (b->file == INVALID_HANDLE_VALUE) return;
-    struct { char tag[8]; uint32_t count, rate, head, zero; } h;
+    struct { char tag[8]; uint32_t count, rate, head, zero; } h{};
     LARGE_INTEGER size = {};
-    if (!GetFileSizeEx(b->file, &size) || !read_at(*b, 0, &h, sizeof h) || memcmp(h.tag, "TRVOICE1", 8) || h.count > 200000 || h.head > 65536 || h.rate < 8000 || h.rate > 48000) return;
+    constexpr unsigned maxRows = 200000, maxHead = 65536; // JOY net
+    const auto refused = [&] {
+        if (report) report("speech: %ls refused (%lld bytes, %u takes, limit %u, header %u bytes, limit %u)",
+                           path, size.QuadPart, h.count, maxRows, h.head, maxHead);
+    };
+    if (!GetFileSizeEx(b->file, &size) || !read_at(*b, 0, &h, sizeof h) || memcmp(h.tag, "TRVOICE1", 8) || h.count > maxRows || h.head > maxHead || h.rate < 8000 || h.rate > 48000) return refused();
     b->rate = h.rate;
     b->rows.resize(h.count);
     b->head.resize(h.head);
     b->data = sizeof h + uint64_t(h.count) * sizeof(Row) + h.head;
-    if ((h.count && !read_at(*b, sizeof h, b->rows.data(), h.count * uint32_t(sizeof(Row)))) || !read_at(*b, sizeof h + uint64_t(h.count) * sizeof(Row), b->head.data(), h.head)) return;
+    if ((h.count && !read_at(*b, sizeof h, b->rows.data(), h.count * uint32_t(sizeof(Row)))) || !read_at(*b, sizeof h + uint64_t(h.count) * sizeof(Row), b->head.data(), h.head)) return refused();
     for (size_t i = 0; i < b->rows.size(); ++i)
-        if ((i && b->rows[i].key <= b->rows[i - 1].key) || b->data + b->rows[i].at + b->rows[i].bytes > uint64_t(size.QuadPart) || b->rows[i].frames > h.rate * 120u) return;
+        if ((i && b->rows[i].key <= b->rows[i - 1].key) || b->data + b->rows[i].at + b->rows[i].bytes > uint64_t(size.QuadPart) || b->rows[i].frames > h.rate * 120u) return refused();
     g_book = b;
     g_end = false;
     if (!shortage::spare(shortage::Sounds, [] { g_worker = std::thread(work); })) {      // no thread to be had: the town is without voices
@@ -304,12 +315,12 @@ void move(uint32_t line, const float* at) {
     now_.placed = at != nullptr;
     if (at) memcpy(now_.at, at, sizeof now_.at);
 }
-int announce(uint64_t k, const float* at, float echo) {
+int announce(uint64_t k, const float* at, float echo, bool horns) {
     const int ms = length_ms(k);
     if (!ms || !at) { ++g_missing; return 0; }
     if (hall_.line) hush_hall(60);
     hall_ = Now();
-    hall_.line = ++g_serial; hall_.key = k; hall_.kind = kHall; hall_.placed = true; hall_.echo = (std::max)(0.f, (std::min)(1.f, echo));
+    hall_.line = ++g_serial; hall_.key = k; hall_.kind = horns ? kHorns : kHall; hall_.placed = true; hall_.echo = (std::max)(0.f, (std::min)(1.f, echo));
     memcpy(hall_.at, at, sizeof hall_.at);
     ++g_said;
     { const std::lock_guard<std::mutex> hold(g_gate); hall_.take = take(k, single(k)); }
@@ -368,7 +379,7 @@ void tick(bool paused, float volume) {
         { const std::lock_guard<std::mutex> hold(g_gate); t = take(hall_.key, single(hall_.key)); }
         if (t->there) {
             hall_.take = t; hall_.sent = true;
-            Say s; s.line = hall_.line; s.pcm = t->pcm.data(); s.frames = uint32_t(t->pcm.size()); s.rate = g_book->rate; s.kind = kHall; s.echo = hall_.echo;
+            Say s; s.line = hall_.line; s.pcm = t->pcm.data(); s.frames = uint32_t(t->pcm.size()); s.rate = g_book->rate; s.kind = hall_.kind; s.echo = hall_.echo;
             send(s);
         }
     }
@@ -386,10 +397,11 @@ void tick(bool paused, float volume) {
         const float far_ = d < 3.f ? 1.f : 3.f / d * (std::max)(0.f, 1.f - (d - 3.f) / 30.f), side = d > .1f ? (x * g_face[1] - z * g_face[0]) / (d * 1024.f) : 0.f;
         l = far_ * (1 - .45f * (std::max)(0.f, side)); r = far_ * (1 + .45f * (std::min)(0.f, side));
     }
+    g_behind = now_.placed && blocked && blocked(g_ear,now_.at); // JOY sound
     g_left = l; g_right = r;
     float want = !now_.line || paused ? 0.f : now_.kind == Herself ? .45f : 1.f;             // sound::speaking: 1 is nine decibels
     if (hall_.sent && !paused) want = (std::max)(want, .45f * g_hall_near.load());
-    g_aside += (want - g_aside) * (want > g_aside ? .2f : .055f);                            // 30 steps a second: 150 ms down, 600 up
+    g_aside += (want - g_aside) * (want > g_aside ? .55f : .055f);                            // 30 steps a second: 150 ms down, 600 up
     if (std::fabs(want - g_aside) < .01f) g_aside = want;
     const std::lock_guard<std::mutex> hold(g_gate);
     sweep();
@@ -443,6 +455,12 @@ void hall(int16_t* out, int frames, float loud) {
             m.at += step;
             if (m.at >= m.s.frames || (m.want == 0 && m.gain <= 0)) { if (g_hall_done.load() < m.s.line) g_hall_done.store(m.s.line, std::memory_order_release); m = Mouth(); h.tail = kTail; }
         } else if (h.tail > 0) --h.tail;
+        if (h.horns) {
+            const float k = near_ * loud * 32767.f;
+            put(out[2*f], (x + wet*h.left(x,slow))*k);
+            put(out[2*f+1], (x + wet*h.right(x,slow))*k);
+            continue;
+        }
         x = h.lo[1](h.lo[0](x, .40f), .44f);              // a horn: 350 to 3500 Hz, pressed a little
         x -= h.hi[0](x, .046f); x -= h.hi[1](x, .034f);
         x = (std::max)(-.55f, (std::min)(.55f, x * 1.7f));
@@ -465,9 +483,9 @@ void render(int16_t* out, int frames) {
     unsigned r = g_out.load(std::memory_order_relaxed);
     for (const unsigned w = g_in.load(std::memory_order_acquire); r != w; ++r) {
         const Say s = g_ring[r % g_ring.size()];
-        if (s.kind == kHall) {
+        if (s.kind == kHall || s.kind == kHorns) {
             Mouth& m = g_hall.m;
-            if (s.pcm) { m = Mouth(); m.s = s; m.want = 1; m.slope = 1.f / 90; g_hall.echo = s.echo; }
+            if (s.pcm) { m = Mouth(); m.s = s; m.want = 1; m.slope = 1.f / 90; g_hall.echo = s.echo; g_hall.horns = s.kind == kHorns; }
             else if (m.s.pcm && m.s.line == s.line) { m.want = 0; m.slope = 1.f / (float((std::max)(5, s.fade)) * 44.1f); }
             continue;
         }
@@ -487,6 +505,7 @@ void render(int16_t* out, int frames) {
         Mouth& m = g_mouth[i];
         if (!m.s.pcm) continue;
         const double step = double(m.s.rate) / 44100.;
+        const float cover = i ? m.behind : float(g_behind.load()); // JOY sound
         const float wl = i ? m.left : g_left.load(), wr = i ? m.right : g_right.load();
         for (int f = 0; f < frames; ++f) {
             m.gain += (std::max)(-m.slope, (std::min)(m.slope, m.want - m.gain));
@@ -497,6 +516,8 @@ void render(int16_t* out, int frames) {
                 x -= m.a[0](x, .042f); x -= m.a[1](x, .034f);
                 x = (std::max)(-.5f, (std::min)(.5f, x * 1.5f));
             } else if (m.s.kind == Herself) x = m.b[0](x, .55f) * .72f;
+            m.behind += (cover-m.behind)*.001f; // JOY sound
+            x += m.behind*(.58f*m.wall(x,.16f)-x);
             m.left += (wl - m.left) * .0009f; m.right += (wr - m.right) * .0009f;
             x *= m.gain * loud * 32767.f;
             put(out[2 * f], x * m.left); put(out[2 * f + 1], x * m.right);

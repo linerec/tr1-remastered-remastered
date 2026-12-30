@@ -72,6 +72,7 @@ bool Walkers::can_stand(int slot, float x, float z, const Scene& w) const {
     if (on & 8 && !(net_->lies(m.x, m.z) & 8)) return false;
     return !w.solid || !w.solid(m.x, m.z, x, z);
 }
+#include "city_passing.inl"
 void Walkers::nudge(const crowd::Push& p) {
     if (p.who < 0 || p.who >= int(men_.size())) return;
     Man& m = men_[size_t(p.who)];
@@ -89,7 +90,7 @@ void Walkers::nudge(const crowd::Push& p) {
         s.eyes = 1.f + .8f * chance(m.id, 66);
         s.rest = 2.f + 1.5f * chance(m.id, 65);
         const bool stands = m.halt || (m.doing != Walk && m.doing != Hurry && m.doing != Run);
-        if (p.touch == crowd::RunInto && stands && !(m.extra & (Child | Old_)) && m.doing != Lean && m.doing != WaitKerb && m.fear <= 0) {
+        if ((p.touch == crowd::RunInto || p.hard>.2f) && stands && !(m.extra & (Child | Old_)) && m.doing != Lean && m.doing != WaitKerb && m.fear <= 0) {
             const crowd::V2 f = crowd::ahead_of(m.yaw), r = crowd::right_of(f), n{p.nx, p.nz};
             const float on = crowd::dot(n, f), side = crowd::dot(n, r);
             const bool hard = p.hard > .9f && on < -.5f;            // at a dash, and against his chest
@@ -138,6 +139,14 @@ crowd::V2 Walkers::gives(Man& m, int me, const Scene& w, float dt, float px, flo
     if (d > 7 * M) { s.u = 0; s.turned *= .8f; return go; }
     // It is her he wants: an umbrella held over her, a name to be written down, a word from the police. He goes up to her.
     if (m.goal && hypotf(m.gx - w.px, m.gz - w.pz) < 2 * M) { s.u = 0; s.side = 0; s.turned *= .8f; return go; }
+    if (!view_.running()) { // JOY q_folk
+        s.turned*=.8f;
+        const float prefer=m.partner_side ? m.partner_side : room_left>room_right+.4f*M ? -1.f : room_right>room_left+.4f*M ? 1.f : m.id&1 ? -1.f : 1.f;
+        const auto path=m.bend.guide(view_,{-dx/M,-dz/M},go*(1/M),m.outer ? 2.43f : view_.still() ? 1.39f : 1.58f,dt,prefer);
+        s.u=crowd::size(path-go*(1/M));
+        if (s.u>.12f) { s.aware=1; if (d>3*M) s.eyes=.6f; }
+        return path*M;
+    }
     const crowd::Body he = body(me);
     const crowd::Her her{w.px, w.pz, w.pvx, w.pvz};
     const float was = s.side;
@@ -192,7 +201,7 @@ void Walkers::touched(Man& m, int me, const Scene& w, float dt) {
     if (m.doing == Away || !on_his_feet(m.doing)) { s.ex = s.ez = s.px = s.pz = 0; return; }
     s.rest = (std::max)(0.f, s.rest - dt);
     const bool stands = m.halt || (m.doing != Walk && m.doing != Hurry && m.doing != Run);
-    if (stands && m.fear <= 0) {
+    if (stands && m.fear <= 0 && view_.running()) {
         const crowd::Manners how = manners(m.id, m.extra);
         const float most = m.doing == Browse || m.doing == Queue || m.doing == Talk ? .22f : (std::min)(.40f, how.most * 1.3f);
         crowd::V2 by, way;

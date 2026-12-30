@@ -9,7 +9,7 @@ namespace ui {
 enum Screen { S_NONE, S_START, S_CUSTOMIZE, S_CHEATS, S_ROCK, S_HUB };
 
 constexpr int kMaxFeatures = 20;
-constexpr int kMaxCheats = 12;
+constexpr int kMaxCheats = 80;
 constexpr int kMaxRockRows = 64;
 constexpr int kMaxHub = 10;
 
@@ -53,6 +53,7 @@ struct Cheat {
     bool on;
     bool action;              // a one-press row (GIVE), not a switch
     const wchar_t* button = nullptr;
+    const wchar_t* group = nullptr;     // a heading over it
 };
 
 struct View {
@@ -68,7 +69,7 @@ struct View {
     Feature f[kMaxFeatures] = {};
     // cheats
     int cheat_sel = 0, cheat_n = 0;
-    bool roads = false;
+    int cheat_page = 0;               // 0 the cheats, 1 the places of Kingsmere (warps.h), 2 the driving checkpoints
     Cheat c[kMaxCheats] = {};
     const wchar_t* cheat_key = L"F11";
     // the TRR menu (F11)

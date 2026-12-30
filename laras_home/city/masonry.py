@@ -142,7 +142,7 @@ def cornice(k, path, y, size, m, closed=True, brackets=0., side=1.):
                 k.boxes(np.stack([x-.11*s, 0*x+.02*s, 0*x, x+.11*s, 0*x+.42*s, 0*x+.62*s], 1), m, 'b')
 
 
-def mansard(k, x0, x1, z0, z1, y, h, lean, m=SLATE, top='copper', dormers=0., win=1.1, trim=STONE, curve=0., sides='fblr'):
+def mansard(k, x0, x1, z0, z1, y, h, lean, m=SLATE, top='copper', dormers=0., win=1.1, trim=STONE, curve=0., sides='fblr', wells=()):
     """A steep roof with a flat on it; dormers: their distance along the long sides."""
     ring = [(x0, z1), (x1, z1), (x1, z0), (x0, z0)]
     t = np.linspace(0, 1, 6 if curve and k.fine else 2)
@@ -150,7 +150,7 @@ def mansard(k, x0, x1, z0, z1, y, h, lean, m=SLATE, top='copper', dormers=0., wi
     k.sweep(ring, prof, m)
     q = [(x0+lean, z1-lean), (x1-lean, z1-lean), (x1-lean, z0+lean), (x0+lean, z0+lean)]
     k.sweep(q, [(0, y+h-.05), (.16, y+h), (.16, y+h+.2), (0, y+h+.22)], top)
-    k.slab(q, y+h+.12, 'felt')
+    k.slab(q, y+h+.12, 'felt', holes=wells)
     if dormers:
         for s, (a, b, w, turn) in dict(f=(x0, x1, z1, 0), b=(-x1, -x0, -z0, 180)).items():
             if s not in sides:

@@ -1,0 +1,126 @@
+[quest]
+level = 0
+title = Five Bows
+
+[zone play_doors]
+area = 238.55 568.95 240.40 570.65
+height = 1720 2260
+
+[zone play_rods]
+area = 250.86 568.6 251.55 569.64
+height = 840 1110
+pin = 420
+
+[zone play_seats]
+area = 246.08 568.01 247.18 569.16
+height = 1690 2240
+
+[npc play_shen]
+citizen = yes
+name = Mr Shen
+
+[npc play_patron]
+citizen = yes
+name = A woman in the stalls
+
+[talk play_enter]
+on = talk play_shen
+captions = yes
+say = play_shen: An emperor once asked his town for a bow. Show them how, would you?
+
+[talk play_order]
+on = talk play_shen
+captions = yes
+say = play_shen: Five bows. He counted. It was that sort of reign.
+
+[talk play_floor]
+on = talk play_shen
+captions = yes
+say = play_shen: His Majesty has come down to meet his subjects.
+
+[talk play_price]
+on = talk play_shen
+captions = yes
+say = play_shen: In return he promised to live for ever. Pass me the gentleman. You take the knife.
+
+[talk play_point]
+on = talk play_shen
+captions = yes
+say = play_shen: The point goes in his own heart. Yes, he knew that.
+
+[talk play_change]
+on = talk play_shen
+captions = yes
+say = play_shen: Out came a dragon. It still expected the town to bow.
+
+[talk play_smoke]
+on = talk play_shen
+captions = yes
+say = play_shen: The first roof went up. There was somebody's washing on it.
+
+[talk play_duck]
+on = talk play_shen
+captions = yes
+say = play_patron: Mind the laundry!
+
+[talk play_ash]
+on = talk play_shen
+captions = yes
+say = play_shen: All five bowed. Right down to the ground.
+
+[talk play_steps]
+on = talk play_shen
+captions = yes
+say = play_shen: One monk was left. His job was to sweep the steps.
+
+[talk play_sweeper]
+on = talk play_shen
+captions = yes
+say = play_shen: He began with the bottom step. It was on fire.
+
+[talk play_repair]
+on = talk play_shen
+captions = yes
+say = play_shen: This is where I say the dragon is under repair. Thirty years, I've said it.
+
+[talk play_tonight]
+on = talk play_shen
+captions = yes
+say = play_shen: Tonight, you can reach his heart.
+
+[talk play_gone]
+on = talk play_shen
+captions = yes
+say = play_shen: The dragon! Sheet forty-seven's in his spine. The doors by the ticket office. Go!
+
+[talk play_shut]
+on = talk play_shen
+captions = yes
+say = play_shen: He drew out the knife and shut it under the Wall. And in the morning he swept the steps.
+
+[talk play_again]
+on = talk play_shen
+captions = yes
+say = play_shen: Five bows for the emperor, please. He'll notice if we're one short.
+
+[talk play_look]
+on = enter play_doors
+when = dagger_shen, !dagger_play
+where = play_rods
+once = yes
+captions = yes
+say = play_patron: Up either stair, dear. He's left the lamp on for you.
+
+[talk play_early]
+on = enter play_doors
+when = !dagger_shen, !wall_home
+once = yes
+captions = yes
+say = play_patron: The shadow theatre? Saturdays at six. Ask at the tea room on the docks.
+
+[talk play_money]
+on = enter play_seats
+when = dagger_play, !dagger_dragon
+once = yes
+captions = yes
+say = play_patron: Fifty pounds for two seats. He never waited for his change.

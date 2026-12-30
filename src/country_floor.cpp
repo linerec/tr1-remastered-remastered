@@ -1,5 +1,6 @@
 // The exact floor of the country outside Lara's gate. city_world.cpp hooks the engine's question "how high is the floor
 // here" and asks here first; country_floor.h explains the file.
+#include "strip.h" // JOY strip
 #include "common.h"
 #include "country_floor.h"
 #include "game_tr1.h"
@@ -41,7 +42,8 @@ void load() {
     const std::vector<char> b((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     const char* why = parse(reinterpret_cast<const uint8_t*>(b.data()), b.size(), phd.nFileSizeLow, st.field);
     if (why) { log("country: GYM.LND refused (%s); the floor is the level's own sectors", why); shortage::leave(shortage::Country, shortage::BadFile, why); }
-    else log("country: GYM.LND, %d x %d heights", st.field.nx, st.field.nz);
+    if (!why) strip::gate(st.field); // JOY strip
+    if (!why) log("country: GYM.LND, %d x %d heights", st.field.nx, st.field.nz);
 }
 
 // Lara's Home as it lies in memory now. A level keeps its rooms in one place while it runs.
@@ -89,6 +91,7 @@ int floor_at(const void* sector, int x, int z, int sector_floor) {
     auto it = std::upper_bound(st.spans.begin(), st.spans.end(), s, [](const uint8_t* p, const Span& a) { return p < a.first; });
     if (it == st.spans.begin() || s >= (--it)->last) return sector_floor;
     float up;
-    return height(st.field, float(x), float(z), up) ? int(lroundf(float(STREET) - up)) : sector_floor;
+    const int plain=height(st.field,float(x),float(z),up)?int(lroundf(float(STREET)-up)):sector_floor;
+    return strip::hooks.floor && x>-13000 && x<13000 && z>49000 && z<72000 ? strip::hooks.floor(x,z,plain):plain; // JOY strip
 }
 } }  // namespace trmod::country

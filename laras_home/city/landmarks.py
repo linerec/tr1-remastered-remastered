@@ -518,8 +518,9 @@ class Placer(Sights):
     def warps(self, name, f, long, beam, high, side):
         """Lines from her bitts to bollards on the quay; side: 1 when the quay lies to starboard."""
         lines, posts = [], []
-        for x, lead in ((.44, .10), (.40, -.10), (-.42, -.10), (-.38, .10)):
-            a = np.array([x*long, high, side*beam*.40])
+        for x, lead in ((.36, .08), (.26, -.08), (-.28, -.08), (-.36, .08)):
+            taper = .34 if abs(x) > .32 else .44
+            a = np.array([x*long, high, side*beam*taper])
             u, v = f.uv((x+lead)*long, side*beam*.5)
             q = nearest_points(self.land.buffer(-.55), Point(u, v))[0]
             bx, bz = f.back(q.x, q.y)
@@ -551,7 +552,7 @@ class Placer(Sights):
         r = self.r
         one, blue = self.one, rgb(52, 98, 140)
         f = yard_frame()
-        ship = self.moor('container_ship', *f.uv(-4, 0), DOCK[2], 166., 25.4, gap=1.2, high=12.5)
+        ship = self.moor('container_ship', *f.uv(-4, 0), DOCK[2], 166., 25.4, gap=6.2, high=10.8)
         for x, n in ((-33., 'gantry_idle'), (17., 'gantry')):
             one(n, f, x, 0, tint=blue)
             for z in (-3., -21.):
@@ -565,7 +566,7 @@ class Placer(Sights):
             for x in np.arange(-70., 150., 30.):
                 if not room.contains(f.shape(x-12.4, z-7.7, x+12.4, z+7.7)):
                     if room.contains(f.shape(x-5, z-2.5, x+5, z+2.5)):
-                        one('straddle', f, x, z, turn=float(self.r.integers(0, 4))*45)
+                        one('straddle', f, x, z, y=(self.lie(*f.uv(x, z))-7.)/M, turn=float(self.r.integers(0, 4))*45)
                     continue
                 one('stack_'+'abcab'[(n*3+j*2) % 5], f, x, z, y=(self.lie(*f.uv(x, z)))/M)
                 self.rect(f, x-12.3, z-7.6, x+12.3, z+7.6, 0, 9.)
@@ -711,9 +712,7 @@ class Placer(Sights):
             x = 1.-30+60*(i+.5)/7
             for s in (-1, 1):
                 for w in (-2.05, 2.05):
-                    n = ('yacht_sloop', 'yacht_sloop', 'yacht_cruiser', 'yacht_sloop', 'yacht_ketch' if i in (0, 6) else 'yacht_sloop', 'yacht_sloop')[k % 6]
-                    if n == 'yacht_ketch':
-                        n = 'yacht_sloop'
+                    n = ('yacht_sloop', 'yacht_cruiser', 'yacht_ketch', 'boat_row', 'yacht_cruiser', 'yacht_sloop')[k % 6]
                     k += 1
                     if k % 9 == 4:
                         continue
@@ -733,7 +732,7 @@ class Placer(Sights):
         self.rect(f, -23, -7.5, 23, 7.5, 0, 9.)
         self.rect(f, 15.5, -11, 20.5, -7, 0, 14.)
         booths.ferry(self, f)
-        s = self.moor('ferry', 414., 278.5, 11., 96., 17., 0, gap=1.5, high=6.5)
+        s = self.moor('ferry', 414., 278.5, 11., 96., 17., 0, gap=4.2, high=6.5)
         x = s.back(*nearest_points(self.land, Point(*s.uv(-52, 0)))[0].coords[0])
         del x
         # Her ramp: from the quay behind the stern.

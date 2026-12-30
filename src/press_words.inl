@@ -95,7 +95,7 @@
 }},
 {-1, 0, 364, 0, 9, {L"Is there anything you're frightened of? You needn't say. It's just that it's on my hand.", L"\ubb34\uc11c\uc6b4 \uac8c \uc788\uc73c\uc138\uc694? \ub9d0\uc500 \uc548 \ud558\uc154\ub3c4 \ub3fc\uc694. \uc190\ubc14\ub2e5\uc5d0 \uc801\ud600 \uc788\uc5b4\uc11c\uc694."}, {
     {{L"Being asked to give a speech.", L"\uc5f0\uc124\ud574 \ub2ec\ub77c\ub294 \ubd80\ud0c1\uc774\uc694."},
-     {L"She is afraid only of speeches. The Oddfellows have taken back their invitation.", L"\ubb34\uc11c\uc6b4 \uac74 \uc5f0\uc124\ubfd0\uc774\ub780\ub2e4. \uc624\ub4dc\ud3a0\ub85c\uc2a4\ub294 \ucd08\uccad\uc7a5\uc744 \ub3c4\ub85c \uac00\uc838\uac14\ub2e4."}},
+     {L"She is afraid only of speeches. The Mariners' Guild have taken back their invitation.", L"\ubb34\uc11c\uc6b4 \uac74 \uc5f0\uc124\ubfd0\uc774\ub780\ub2e4. \uc120\uc6d0 \ud68c\uad00\uc740 \ucd08\uccad\uc7a5\uc744 \ub3c4\ub85c \uac00\uc838\uac14\ub2e4."}},
     {{L"Of course. That's how one knows where the edge is.", L"\uc788\uc8e0. \uadf8\ub798\uc57c \ub0ad\ub5a0\ub7ec\uc9c0\uac00 \uc5b4\ub518\uc9c0 \uc54c\uc796\uc544\uc694."},
      {L"\"That is how one knows where the edge is.\" The Courier is still thinking about it.", L"\u2018\uadf8\ub798\uc57c \ub0ad\ub5a0\ub7ec\uc9c0\uac00 \uc5b4\ub518\uc9c0 \uc548\ub2e4.\u2019 \ubcf8\uc9c0\ub294 \uc544\uc9c1 \uc774 \ub9d0\uc744 \uc0dd\uac01\ud558\uace0 \uc788\ub2e4."}},
     {{L"Swans.", L"\ubc31\uc870\uc694."},
@@ -120,8 +120,8 @@
 {-1, 0, 364, 0, 9, {L"What do you like best in Kingsmere?", L"\ud0b9\uc2a4\ubbf8\uc5b4\uc5d0\uc11c \ubb50\uac00 \uc81c\uc77c \uc88b\uc73c\uc138\uc694?"}, {
     {{L"The harbour at six in the morning, before it remembers itself.", L"\uc544\uce68 \uc5ec\uc12f \uc2dc \ud56d\uad6c\uc694. \uc7a0\uc5d0\uc11c \ub35c \uae7c\uc744 \ub54c."},
      {L"The harbour at six in the morning. The harbour has been told, and has combed its hair.", L"\uc544\uce68 \uc5ec\uc12f \uc2dc \ud56d\uad6c\ub780\ub2e4. \uc18c\uc2dd\uc744 \ub4e4\uc740 \ud56d\uad6c\ub294 \uba38\ub9ac\ub97c \ube57\uc5c8\ub2e4."}},
-    {{L"The number 9. It goes a long way and always comes back.", L"9\ubc88 \ubc84\uc2a4\uc694. \uba40\ub9ac \uac14\ub2e4\uac00\ub3c4 \uaf2d \ub3cc\uc544\uc624\uc796\uc544\uc694."},
-     {L"She admires the number 9 because it comes back. The driver has cut this out and put it up in the cab.", L"\uaf2d \ub3cc\uc544\uc624\ub2c8\uae4c 9\ubc88 \ubc84\uc2a4\ub97c \uc874\uacbd\ud55c\ub2e4\uace0 \ud55c\ub2e4. \uae30\uc0ac\ub2d8\uc774 \uc774 \uae30\uc0ac\ub97c \uc624\ub824 \uc6b4\uc804\uc11d\uc5d0 \ubd99\uc600\ub2e4."}},
+    {{L"The number 11. It goes a long way and always comes back.", L"11\ubc88 \ubc84\uc2a4\uc694. \uba40\ub9ac \uac14\ub2e4\uac00\ub3c4 \uaf2d \ub3cc\uc544\uc624\uc796\uc544\uc694."},
+     {L"She admires the number 11 because it comes back. The driver has cut this out and put it up in the cab.", L"\uaf2d \ub3cc\uc544\uc624\ub2c8\uae4c 11\ubc88 \ubc84\uc2a4\ub97c \ub192\uc774 \ud3c9\uac00\ud55c\ub2e4\uace0 \ud55c\ub2e4. \uae30\uc0ac\ub2d8\uc774 \uc774 \uae30\uc0ac\ub97c \uc624\ub824 \uc6b4\uc804\uc11d\uc5d0 \ubd99\uc600\ub2e4."}},
     {{L"That nobody asks. Until now.", L"\uc544\ubb34\ub3c4 \uc548 \ubb3c\uc5b4\ubcf4\ub294 \uac70\uc694. \ubc29\uae08\uae4c\uc9c0\ub294\uc694."},
      {L"That nobody asks. The Courier is sorry.", L"\uc544\ubb34\ub3c4 \uc548 \ubb3c\uc5b4\ubcf4\ub294 \uac83\uc774\ub780\ub2e4. \ubcf8\uc9c0\uac00 \uc0ac\uacfc\ub4dc\ub9b0\ub2e4."}},
 }},

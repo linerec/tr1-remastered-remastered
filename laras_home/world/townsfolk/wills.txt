@@ -1,0 +1,743 @@
+# What a person of Kingsmere can choose to do: with Lara in a talk, about something that has happened, or of his own accord. ONE list for the
+# game (laras_home/world/wills_words.py makes src/city_wills.inl of it) and for the companion (townsfolk/wills.py reads it as it stands).
+# The contract is docs/QUESTS.md. The number of a will is its place here: add at the end of its part, never reorder after a release.
+#
+# == NAME | WHEN | WHO | w WEIGHT rest SECONDS
+#      WHEN: talk (while he and she speak), event (something has happened near him), own (of his own accord, to her), town (of his own accord, to others)
+#      WHO:  adult teen child old, or all; after a colon a trade or a trait that makes it likelier: adult:nurse|doctor
+# for   what it is, as the companion's model reads it. {to}: it may name whom or where
+# if    all of it must hold; the words of minds_cards.txt, and: near:KIND<METRES (bench shelter cafe pub kiosk phone stall rail sea busker shop stop church view),
+#       friend<M family<M (somebody of his own near by), wet hurt lost loaded (Lara: dripping, hurt, going in circles, a gun in the hand), stunt (she has just done one),
+#       ev:GROUP (minds_deeds.txt), mine (he is in it), hers (she is the cause), down (somebody lies there), ease>N bond>N (to her)
+# do    steps, one after the other, with >
+#       go T | run T | near T M | lead T | beside N | in T N | sit T | act ACT N | face T | say | say2 | give X | pay POUNDS | ask N | call W | tell W | with W | back | leave
+#       T: her it him place bench shelter cafe pub kiosk phone stall rail sea busker shop stop door spot away friend family crowd; W: friend family passer constable doctor crowd
+#       ask N: he waits N seconds for her answer (the row he puts to her, or that she comes along); no: the line else
+# else  steps if she says no, does not come, or the way is barred
+# marks what it leaves: liking+N trust+N respect+N fear+N debt+N mood+N heal+N, deed:NAME (minds_deeds.txt, so that others see it and tell it)
+# a ENGLISH || KOREAN    his words at "say" (without a model, or in the street); several: one of them. No names, no numbers: they are recorded
+# b ENGLISH || KOREAN    his words at "say2"
+# row ENGLISH || KOREAN  what she can answer at "ask": yes; row- : no
+
+# ================================================================================ with her, while they talk
+== walk_with | talk | adult teen old | w 6 rest 60
+for walk on beside her while you talk, wherever she goes
+if bond>-5 hurry<60
+do beside 90
+a I'm going that way myself. || 저도 그쪽으로 가는 길이에요.
+a Walk with me a bit, then. || 그럼 좀 걸으면서 얘기해요.
+
+== take_her_there | talk own | adult teen old | w 5 rest 240
+for take her yourself to {to}, a place near by, and tell her about it on the way
+if near:view<160 hurry<50 bond>0
+do say > lead place > face place > act Point 2 > say2
+else say2 > leave
+marks liking+4 trust+3
+a Come on, I'll show you. It's not far. || 이리 오세요, 보여 드릴게요. 안 멀어요.
+b There. That's what I meant. || 자, 여기예요. 제가 말한 데가.
+
+== show_spot | talk own | all | w 7 rest 90
+for go a few steps to {to}, something you can both see, and point it out
+if near:view<24
+do say > go spot > face spot > act Point 3 > say2
+marks liking+2
+a See that, over there? || 저기 저거 보이세요?
+b You'd walk past it for years. || 몇 년을 지나다녀도 다들 못 보더라고요.
+
+== sit_with_her | talk | all | w 5 rest 180
+for go and sit down on the bench, and have her sit with you
+if near:bench<18 rain<20
+do say > sit bench > ask 12
+a D'you mind if we sit? My feet are killing me. || 좀 앉아도 될까요? 발이 아파 죽겠어서요.
+a Come and sit down a minute. || 잠깐 앉았다 가요.
+row All right. Just a minute. || 그래요, 잠깐만요.
+row- I'd rather stand. || 전 서 있을게요.
+
+== out_of_the_rain | talk own | all | w 9 rest 240
+for get under a roof with her, out of the rain
+if rain>30 near:shelter<30
+do say > run shelter > act BackAway 1 > act Reach 1
+marks liking+3
+a Under here, quick, you'll drown! || 이쪽이요, 빨리! 다 젖겠어요!
+a We're getting soaked. Come on! || 이러다 다 젖어요. 이리 와요!
+
+== come_closer | talk | adult teen old | w 4 rest 120
+for step close, look round, and say it low, so that nobody else hears
+do act LookRound 2 > near her 0.9
+marks trust+2
+
+== work_on | talk | adult | w 6 rest 60
+for go on with your work while you talk
+if to=work
+do act Counter 20
+a Don't mind me, I've got to get this done. || 하던 건 마저 할게요. 말씀하세요.
+
+== turn_back_again | talk | adult teen old | w 3 rest 300
+for walk away, stop, come back, and say the one thing you had left out
+do go away > act Think 1 > near her 1.6 > say
+marks trust+3
+a No. Wait. There's something else. || 아니, 잠깐만요. 하나 더 있어요.
+
+== act_it_out | talk | all | w 5 rest 90
+for show with your whole body how it was, instead of telling it
+do act Pretend 4 > act LaughLow 2
+
+== walk_off_hurt | talk | all | w 2 rest 300
+for turn round and walk off, hurt
+if bond<12
+do act Breath 1 > leave
+marks liking-5
+a I don't have to listen to this. || 이런 소리까지 들을 이유는 없네요.
+
+== storm_off | talk | adult teen | w 2 rest 300
+for lose your temper, tell her so and go
+if anger>30
+do act Angry 3 > say > leave
+marks liking-8 respect-3
+a You've got a nerve, you know that? || 진짜 너무하시네!
+
+# ================================================================================ gives her something, does something for her
+== fetch_tea | talk own | adult old | w 5 rest 600
+for go and get her a cup of tea from {to}, and bring it to her
+if near:cafe<45 bond>8 hurry<40
+do say > in cafe 9 > go her > give tea > say2
+else say2 > leave
+marks liking+7 debt-4 heal+8
+a Wait there. I'm getting you a tea. || 거기 계세요. 차 한 잔 사 올게요.
+b There you go. Mind, it's hot. || 자, 여기요. 뜨거우니까 조심하세요.
+
+== fetch_ice | talk own | adult teen | w 5 rest 600
+for buy two ices, and give her one
+if near:kiosk<40 warm rain<5 bond>5
+do say > go kiosk > act Pay 2 > go her > give ice > say2
+marks liking+6 heal+4
+a You can't come here and not have an ice. My treat. || 여기까지 와서 아이스크림도 안 먹으면 안 되죠. 제가 살게요.
+b Quick, before the gulls see it. || 빨리 드세요, 갈매기가 보기 전에.
+
+== share_chips | talk own | all | w 5 rest 300
+for hold out your chips to her
+if bag
+do near her 1.1 > act HandOver 2 > say > ask 8 > give chips
+marks liking+4 heal+3
+a Chip? Go on, I'll never finish them. || 감자튀김 드실래요? 어차피 다 못 먹어요.
+row Just the one. Thanks. || 하나만요. 고마워요.
+row- No, thank you. || 괜찮아요.
+
+== hold_umbrella | talk own | adult teen old | w 9 rest 240
+for hold your umbrella over her too, and walk with her under it
+if rain>25 umbrella wet
+do near her 0.7 > say > beside 60
+marks liking+6
+a You'll catch your death. Here, there's room for two. || 그러다 감기 걸려요. 이리 들어오세요, 둘은 쓰겠네.
+
+== lend_umbrella | talk own | adult old | w 3 rest 900
+for give her your umbrella and go without
+if rain>25 umbrella bond>10
+do near her 1.1 > say > give umbrella > run away
+marks liking+8 debt+4 deed:kindness
+a Take it. I'm only going to the corner. || 이거 쓰세요. 전 바로 저 앞이라 괜찮아요.
+
+== coat_round_her | talk own | adult old | w 8 rest 600
+for she is wet through: put your coat round her shoulders until she is dry
+if wet hours>0 cold
+do run her > say > give coat > act Calm 2 > say2
+marks liking+8 trust+4 heal+5 deed:kindness
+a You're shaking. Here, put this on. || 덜덜 떠시네. 자, 이거 걸치세요.
+b Give it back when you're dry. || 다 마르면 돌려주세요.
+
+== see_to_her | talk own event | adult:nurse|doctor|constable | w 12 rest 600
+for she is hurt: look at it and dress it
+if hurt
+do run her > say > ask 10 > act Tend 5 > give bandage > say2
+marks trust+6 heal+30
+a You're hurt. Let me have a look at that. || 다치셨잖아요. 어디 좀 봐요.
+b That'll hold. Go easy on it. || 이제 괜찮을 거예요. 무리하지 마시고요.
+row It's nothing. But thank you. || 별거 아니에요. 그래도 고마워요.
+row- I'll manage. || 제가 알아서 할게요.
+
+== draw_a_map | talk | adult teen old | w 6 rest 300
+for draw her the way to {to} on a piece of paper, and give it to her
+if near:view<2000
+do act WriteDown 5 > act Note 2 > give map > say
+marks trust+2
+a Here. That's us, that's the church, and there's your place. || 자요. 여기가 우리고, 이게 교회, 가시려는 데가 여기.
+
+== write_to_her | talk | adult teen old | w 3 rest 900
+for write down a name, a street or a time she will need, and give it to her
+if bond>6
+do act WriteDown 4 > give note
+marks trust+3
+
+== give_her_a_find | talk own | child old | w 3 rest 1200
+for give her something small out of your pocket that you are fond of (a shell, a button, a sweet)
+if bond>4
+do near her 1 > act HandOver 2 > give keepsake > say
+marks liking+7
+a You can have it. I've got another one at home. || 이거 가져요. 집에 하나 더 있어요.
+a For luck. It's been in my pocket since the spring. || 행운의 부적이에요. 봄부터 주머니에 넣고 다녔죠.
+
+== flower_for_her | talk own | adult old | w 3 rest 1200
+for buy a flower from the stall and give it to her
+if near:stall<30 bond>14
+do go stall > act Pay 2 > go her > give flower > say
+marks liking+7 mood+6
+a There. You looked as if nobody had given you one lately. || 자요. 요즘 꽃 받아 본 지 오래된 얼굴이라서.
+
+== take_her_picture | talk own | adult teen | w 5 rest 600
+for step back and take a picture of her
+if camera
+do say > ask 8 > act BackAway 2 > act Photo 4 > say2
+marks liking+3
+a Hold still. The light's just right. || 잠깐만 그대로 계세요. 지금 빛이 딱 좋아요.
+b Lovely. I'll send you one, if it comes out. || 됐다. 잘 나오면 한 장 보내 드릴게요.
+row Be quick, then. || 빨리 찍으세요.
+row- No pictures. || 사진은 사양할게요.
+
+== picture_together | talk own | all | w 5 rest 900
+for ask somebody who goes by to take a picture of you both
+if knows passer<14
+do say > ask 10 > call passer > near her 0.6 > act Wave 3 > say2
+marks liking+8
+a Would you? Just one, with me? || 저랑 딱 한 장만 같이 찍어 주시면 안 돼요?
+b My sister'll never believe me. || 집에 가서 말해도 아무도 안 믿을걸요.
+row Of course. || 그럼요.
+row- Not today. || 오늘은 좀 그래요.
+
+== call_a_cab | talk | adult old | w 4 rest 600
+for go to the kerb and stop a taxi for her
+if hour>6 near:stop<200
+do go stop > act Wave 3 > act Point 1 > say
+marks liking+4
+a Taxi! There. He'll take you anywhere. || 택시! 자, 저거 타세요. 어디든 데려다줄 거예요.
+
+== brush_her_off | talk own | old | w 3 rest 900
+for she is dusty from climbing: brush it off her shoulder, as one does with a niece
+if stunt bond>4
+do near her 0.7 > act DustOff 3 > say
+marks liking+3
+a Look at the state of you. Hold still. || 이 꼴 좀 봐. 가만있어 봐요.
+
+== pay_her_back | talk own | adult teen old | w 6 rest 900
+for you owe her something: pay it back, or something of it
+if debt>8
+do near her 1.1 > act Pay 2 > pay 2 > say
+marks debt-20 respect+3
+a I don't like owing people. Here. || 신세 지고는 못 살아서요. 받으세요.
+
+# ================================================================================ play, dare, show off
+== dance_with_her | talk own | adult teen old | w 5 rest 400
+for there is music: start to dance, and hold out a hand to her
+if near:busker<16
+do say > go busker > act Dance 6 > act Invite 3 > ask 12 > act Dance 14 > act LaughLoud 3
+marks liking+7 mood+12 deed:dance
+a Oh, I love this one. Come on! || 어머, 나 이 노래 좋아하는데. 같이 춰요!
+row Why not. || 못 출 것도 없죠.
+row- I'll watch. || 전 구경할게요.
+
+== race_her | talk own | child teen | w 6 rest 400
+for dare her to a race to {to}, and run
+if near:spot<60 bond>2
+do say > ask 8 > act HandsOn 1 > run spot > act Winded 3 > say2
+marks liking+6 mood+10
+a Bet you can't beat me to that lamp post! || 저 가로등까지 누가 먼저 가나 내기해요!
+b I nearly had you! || 거의 이길 뻔했는데!
+row Ready, steady... || 준비, 시작!
+row- Another time. || 다음에 하자.
+
+== bet_she_cant | talk own | adult teen | w 5 rest 700
+for bet her a pound that she cannot climb, jump or do {to}
+if known>0 near:spot<40
+do act Point 2 > say > ask 12 > act Hear 20 > act Clap 3 > pay 1 > say2
+else say2
+marks respect+6
+a A pound says you can't get up there. || 저기 못 올라간다에 1파운드 걸게요.
+b Fair's fair. Your pound. || 졌네, 졌어. 자, 1파운드.
+row You're on. || 좋아요, 받죠.
+row- I'm not a circus. || 전 서커스가 아니에요.
+
+== ask_for_a_trick | talk own | child teen | w 6 rest 500
+for ask her to do a somersault, and count for her
+if knows
+do say > act Excited 4 > ask 14 > act Cheer 4 > tell crowd
+marks liking+5 mood+12
+a Do the flip! Please! Just one! || 공중제비 한 번만요! 제발요, 딱 한 번!
+row Stand back, then. || 그럼 조금 물러서 있어.
+row- Maybe later. || 나중에.
+
+== copy_her | own talk | child | w 7 rest 200
+for stand and move exactly as she does, until she notices
+do near her 2.4 > act Pretend 8 > act LaughLow 3
+marks liking+3 mood+6
+
+== ball_to_her | own talk | child teen | w 6 rest 300
+for kick or throw your ball to her
+if near:sea<200
+do say > act Clap 1 > face her > act Cheer 3
+marks liking+4 mood+8
+a Oi! Over here! || 여기요! 이쪽으로 차 주세요!
+
+== play_for_her | talk own | adult:busker | w 8 rest 500
+for play something for her alone
+do say > act Busk 18 > act TipCap 2 > say2
+marks liking+4 mood+8
+a This one's for the lady with the plait. || 이번 곡은 저기 머리 땋은 숙녀분께.
+b Any good? || 들을 만했어요?
+
+== tell_a_joke | talk | all | w 4 rest 300
+for tell her a joke, badly, and laugh at it yourself before the end
+do act LaughLow 2 > act TalkExcited 4 > act LaughLoud 3
+marks mood+6
+
+== teach_her | talk | all | w 4 rest 400
+for show her how a thing of your trade is done, step by step, with your hands
+do act HandsOn 5 > act Nod 1 > act HandsOn 4
+marks respect+2 liking+3
+
+== swap_stories | talk | old:docker|sailor|soldier | w 4 rest 600
+for roll up a sleeve and show her an old scar, with its story
+if bond>4
+do near her 1.1 > act Pretend 3 > act Nod 1
+marks respect+4
+
+# ================================================================================ other people
+== call_friend | talk own | all | w 6 rest 300
+for call {to}, who is near by and yours, over to meet her
+if friend<30
+do say > act Wave 2 > call friend > say2
+marks liking+3
+a Come here! You'll never guess who this is! || 이리 와 봐! 이분이 누군지 알면 놀랄걸!
+b This is who I was telling you about. || 내가 말했던 그분이야.
+
+== take_her_to_him | talk | adult teen old | w 5 rest 400
+for take her to {to}, who knows more about it than you, and introduce her
+if passer<60 bond>0
+do say > lead him > act Point 2 > say2 > act Nod 1
+marks trust+3
+a You want to ask somebody who was there. Come with me. || 그건 직접 본 사람한테 물어야죠. 같이 가요.
+b Tell her what you told me. || 나한테 했던 얘기, 이분께도 해 드려.
+
+== ask_a_passer | talk | adult teen old | w 5 rest 240
+for you do not know: stop somebody who goes by and ask for her
+if passer<12
+do say > call passer > act Hear 4 > say2
+marks trust+2
+a Hang on, let's ask. Excuse me! || 잠깐만요, 물어볼게요. 저기요!
+b There you are, you see. || 거봐요, 아는 사람이 있다니까.
+
+== tell_the_others | event talk | all | w 5 rest 200
+for go over to the others and tell them what you have just heard or seen
+if friend<30
+do go friend > act TalkExcited 5 > tell friend > act Point 2
+marks mood+3
+
+== fetch_constable | event talk | adult teen old | w 6 rest 400
+for go and fetch a constable
+if ev:row|steal|death|crash
+do run away > call constable > lead it > act Point 3
+marks respect+1
+a Somebody stop them! I'm getting the police! || 누가 좀 말려 봐요! 경찰 불러올게요!
+
+== ring_for_help | event | adult teen old | w 9 rest 300
+for run to the telephone and ring for an ambulance
+if down near:phone<90
+do say > run phone > act Phone 8 > run it > say2
+marks deed:help
+a I'll ring for an ambulance! || 제가 구급차 부를게요!
+b They're on their way! || 지금 오고 있대요!
+
+== step_between | event | adult:constable|docker|publican | w 5 rest 400
+for step between the two who quarrel and send them apart
+if ev:row cou>55
+do run it > act Halt 2 > say > act Calm 3 > act MoveOn 3
+marks respect+5 deed:help
+a All right, that's enough. Both of you. || 자, 그만들 하세요. 두 분 다.
+a Leave it. It's not worth it. || 그만둬요. 그럴 일이 아니잖아요.
+
+== take_a_side | event | adult teen old | w 4 rest 300
+for say aloud who of the two is in the right
+if ev:row|push agg>40
+do near it 3 > act Point 1 > say > act HearAngry 4
+a I saw it. It wasn't his fault. || 내가 봤어요. 저 사람 잘못 아니에요.
+a You ought to be ashamed of yourself. || 부끄러운 줄 아셔야죠.
+
+== comfort_him | event town | all | w 6 rest 300
+for go to {to}, who is upset, and stay with him a while
+if ev:sad|hurt war>50
+do go him > act Calm 3 > say > with him 12
+marks deed:kindness
+a Come on. Sit down a minute. || 자, 잠깐 앉아요.
+a It's all right. I'm here. || 괜찮아요. 저 여기 있어요.
+
+== lend_a_hand | event town | adult teen | w 8 rest 200
+for help {to} up, or pick up what he has dropped
+if ev:push|hurt|crash
+do run him > act Stoop 3 > act HandOver 1 > say > act Nod 1
+marks deed:help
+a Up you come. Anything broken? || 자, 일어나세요. 어디 부러진 데는 없고요?
+a Here, you dropped this. || 여기요, 이거 떨어뜨리셨어요.
+
+== bring_water | event | adult old | w 5 rest 300
+for go into the nearest house and bring water and a chair
+if down near:shop<40
+do say > in shop 7 > run it > act HandOver 2 > act Kneel 8
+marks deed:kindness
+a Give him some air! I'll get some water. || 바람 좀 통하게 비켜요! 물 가져올게요.
+
+== cover_him | event | adult old | w 5 rest 600
+for take off your coat and lay it over whoever lies there
+if down cold
+do run it > act KneelDown 1 > act Cover 3 > act Kneel 6 > act KneelUp 1
+marks deed:kindness
+
+== tend_him | event | adult:nurse|doctor|fireman | w 14 rest 200
+for see to whoever is hurt; you know how
+if down
+do say > run it > act KneelDown 1 > act Tend 20 > act KneelUp 1 > say2
+marks deed:help
+a Let me through, I know what to do. || 비켜 주세요, 제가 볼 줄 알아요.
+b He'll do. But he's to lie still. || 괜찮을 거예요. 대신 가만히 누워 계셔야 해요.
+
+== hold_them_back | event | adult:constable|fireman|docker | w 7 rest 300
+for keep the crowd back
+if ev:hurt|crash|fire|death
+do go it > act MoveOn 4 > say > act Halt 2 > act MoveOn 6
+a Give them room, please. Back a bit. || 자리 좀 비켜 주세요. 조금만 뒤로요.
+
+== stop_the_cars | event | adult | w 6 rest 300
+for go into the road and stop the traffic
+if ev:crash|hurt cou>50
+do go it > act Halt 8 > act MoveOn 4
+marks deed:help
+a Stop! Stop! There's somebody in the road! || 멈춰요! 멈춰! 길에 사람 있어요!
+
+== after_the_thief | event | adult teen | w 4 rest 400
+for run after the one who did it
+if ev:steal cou>60
+do say > run him > act Winded 5 > say2
+marks respect+4
+a Oi! Come back here! || 야! 거기 서!
+b Too quick for me. || 못 따라잡겠네.
+
+== shield_the_child | event | adult old | w 12 rest 100
+for take your child away from it
+if kids<4 ev:row|hurt|scare|death|fire
+do go family > act TurnsChild 2 > say > leave
+a Come along. Nothing to see. || 가자. 볼 거 없어.
+
+== hide_from_it | event | all | w 6 rest 120
+for get behind something, or behind somebody
+if ev:scare|death|crash fear>30
+do run away > act Cower 8 > act LookRound 2
+a Get down! || 엎드려요!
+
+== film_it | event | adult teen | w 4 rest 300
+for take a picture of it
+if camera ev:fun|odd|splash|crash
+do near it 5 > act Photo 5 > act Nudge 1
+a Did you get that? || 방금 거 찍었어?
+
+== note_the_number | event | adult old | w 4 rest 400
+for write down the number of the car that did it
+if ev:crash|push
+do act LookAt 1 > act WriteDown 6 > say
+a I've got the number. || 차 번호 적어 놨어요.
+
+== clean_it_up | event | adult:keeper|sweeper | w 6 rest 400
+for fetch a broom and clear up what lies about
+if ev:crash|row near:shop<30
+do in shop 5 > go it > act Sweep 14 > back
+
+== laugh_at_it | event | teen adult | w 4 rest 120
+for laugh, and look round for somebody to laugh with
+if ev:fun|odd|splash hum>50
+do act LaughLoud 3 > act Nudge 1 > act Point 2
+a Oh, that's made my day. || 아, 오늘 제일 웃겼다.
+
+== cheer_it | event | all | w 7 rest 90
+for cheer and clap
+if ev:fun|kind
+do act Clap 3 > act Cheer 3 > say
+a Again! Again! || 한 번 더! 한 번 더!
+a Did you see that? || 방금 봤어요?
+
+== ask_her_why | event | adult old child | w 6 rest 200
+for go up to her and ask what that was about
+if hers ev:odd|splash|fun
+do go her > say > ask 12
+marks trust+1
+a Are you all right? What were you doing up there? || 괜찮으세요? 거기서 뭐 하신 거예요?
+row I'm quite all right. || 전 멀쩡해요.
+row- Just passing. || 그냥 지나던 길이에요.
+
+== tell_her_off | event | adult old | w 4 rest 300
+for go up to her and tell her what you think of it
+if hers ev:push|crash|scare|steal agg>45
+do go her > act Angry 2 > say > act HearAngry 3
+marks respect-4
+a You want to watch what you're doing! || 똑바로 좀 하고 다녀요!
+a There are children about! || 애들도 있는데 이게 무슨 짓이에요!
+
+== stand_up_for_her | event talk | adult teen old | w 5 rest 400
+for somebody goes for her: speak up for her
+if hers bond>15
+do go her > face it > say > act Sure 3
+marks liking+2 trust+4
+a Leave her alone. She did nothing wrong. || 그만하세요. 이분 잘못 없어요.
+
+== thank_her | event own | all | w 7 rest 300
+for go up to her and thank her for what she has done
+if hers ev:kind
+do go her > say > act ShakeHands 2
+marks liking+4 trust+3
+a That was good of you. Not everybody would. || 좋은 일 하셨네요. 아무나 못 해요, 그거.
+
+# ================================================================================ of his own accord: he comes to her, and she sees why
+== warn_her | own event | adult old | w 7 rest 500
+for tell her of something ahead that she had better know (ice, a hole, the tide, police)
+if near:sea<60
+do go her > say > act Point 2
+marks trust+4
+a Mind yourself down there, love. Tide's coming in. || 그 아래 조심하세요. 물 들어와요.
+
+== lost_you_are | own | adult old teen | w 8 rest 400
+for she goes in circles: ask whether she is looking for something
+if lost
+do go her > say > ask 12
+marks trust+3
+a You look lost. Can I help? || 길 찾으세요? 도와드릴까요?
+row I am, rather. || 네, 좀 헤매는 중이에요.
+row- Just looking, thank you. || 그냥 둘러보는 거예요, 고마워요.
+
+== you_dropped_this | own | all | w 3 rest 1500
+for you found something of hers: run after her with it
+do run her > act HandOver 2 > say > pay 1
+marks trust+4 liking+3 deed:returned
+a Miss! Miss! You dropped this. || 저기요! 이거 떨어뜨리셨어요.
+
+== want_a_hand | own | adult old | w 5 rest 700
+for ask her for a hand with something heavy or high
+if near:shop<20
+do go her > say > ask 14 > lead shop > act Stoop 3 > act HandsOn 3 > say2
+marks liking+7 debt+6 deed:help
+a You look strong. Could you take the other end of this? || 힘 좀 쓰시게 생겼는데, 이거 반대쪽 좀 들어 주실래요?
+b Bless you. I'd have been there till Tuesday. || 아이고, 고마워요. 혼자 했으면 며칠은 걸렸겠네.
+row Where do you want it? || 어디로 옮길까요?
+row- Sorry, I can't stop. || 미안해요, 제가 좀 바빠서.
+
+== seen_my_dog | own | adult child old | w 4 rest 1200
+for you have lost your dog: ask whether she has seen it
+if dog_lost
+do run her > say > ask 12 > act LookRound 2 > run away
+marks trust+2
+a Have you seen a little brown dog? He's slipped his lead. || 혹시 조그만 갈색 개 못 보셨어요? 줄이 풀려서요.
+row He went that way, I think. || 저쪽으로 간 것 같아요.
+row- I'm afraid not. || 못 봤어요, 미안해요.
+
+== settle_a_bet | own | adult teen old | w 5 rest 700
+for you and your friend disagree about her: ask her which of you is right
+if friend<5 known>0
+do go her > say > ask 12 > act LaughLoud 2 > act Nudge 1
+marks liking+3 mood+6
+a Settle something for us. Was that you, on the clock tower? || 내기 좀 끝내 주세요. 시계탑에 올라간 사람, 본인 맞죠?
+row Guilty. || 네, 저예요.
+row- You must mean somebody else. || 다른 사람이겠죠.
+
+== sell_her_a_ticket | own | adult old:keeper|vicar | w 3 rest 1500
+for sell her a raffle ticket for the lifeboat
+if hour>9
+do go her > say > ask 12 > act HandOver 2 > say2
+marks liking+2
+a Raffle ticket? It's for the lifeboat. || 복권 한 장 어떠세요? 구명보트 기금이에요.
+b Thank you. Every penny goes on the boat. || 고맙습니다. 전부 배에 쓰여요.
+row Go on, then. || 한 장 주세요.
+row- Not today. || 오늘은 됐어요.
+
+== make_room | own | all | w 6 rest 200
+for move up on the bench and pat the place beside you
+if sit
+do act Invite 3 > say
+marks liking+2
+a There's room here, if you like. || 여기 자리 있어요. 앉으세요.
+
+== wants_to_and_does_not | own | all | w 6 rest 400
+for want to speak to her, come half way, and not dare
+if knows cou<45
+do near her 5 > act ShyWave 2 > act Think 2 > back
+
+# ================================================================================ of his own accord, to others: the street lives without her
+== make_it_up | town | all | w 3 rest 900
+for go to {to}, with whom you have quarrelled, and make it up
+if friend<40
+do go friend > act Sorry 2 > act ShakeHands 2 > with friend 15
+marks mood+10
+
+== join_the_music | town | all | w 5 rest 300
+for stop at the music, and put something in the hat
+if near:busker<14
+do near busker 3 > act HearRelaxed 10 > act Coin 2
+
+== dance_there | town | child teen adult | w 3 rest 500
+for dance to the music where you stand
+if near:busker<10 joy>30
+do near busker 3 > act Dance 12 > act LaughLow 2
+
+== treat_a_friend | town | adult old | w 4 rest 900
+for buy your friend a tea or an ice
+if friend<6 near:kiosk<40
+do go kiosk > act Pay 2 > go friend > act HandOver 2 > with friend 20
+marks mood+6
+
+== chase_the_hat | town | adult old | w 3 rest 900
+for the wind has your hat: run after it
+if wind>55
+do act Fright 1 > run spot > act Stoop 2 > act DustOff 2 > back
+a My hat! || 내 모자!
+
+== hold_the_umbrella_for | town | adult teen | w 5 rest 500
+for hold your umbrella over somebody who has none
+if rain>40 umbrella passer<8
+do go passer > say > with passer 25
+marks deed:kindness
+a Room for one more under here. || 같이 쓰고 가세요.
+
+== give_up_the_seat | town | teen adult | w 5 rest 500
+for get up for somebody old
+if sit passer<6
+do act StandUp 1 > act Invite 2 > say > leave
+marks deed:kindness
+a Have my seat. || 여기 앉으세요.
+
+== across_the_road | town | adult teen | w 4 rest 700
+for see somebody old, or a child, across the road
+if near:stop<60 passer<8
+do go passer > say > with passer 14
+marks deed:kindness
+a Shall we go over together? || 같이 건너실까요?
+
+== watch_the_sea | town | all | w 5 rest 300
+for lean at the rail and look at the sea for a while
+if near:rail<20
+do go rail > act Lean 25 > act Breath 1
+
+== shout_to_a_friend | town | all | w 5 rest 200
+for call to a friend across the street, and go over
+if friend<40
+do act Wave 2 > say > go friend > with friend 20
+a Oi! Hello! || 어이! 여기야!
+
+# ================================================= with her, continued (83..95, numbers run through the whole book)
+# temper is fight::temper in hundredths. Contact needs a fresh yes for fondness.
+# shove, slap, fight, arm, hand, hug, cheek belong to the fight bank. say2 here is for a refusal or a step away.
+== turn_and_go | talk | adult old | w 8 rest 0
+for cut the talk short with one sharp sentence and leave
+if temper>0
+do say > leave
+else say2
+a Find someone else to talk to like that. || 그런 식으로 말할 거면 다른 사람 알아봐요.
+b Good. Leave it there. || 그래요. 여기까지 하죠.
+
+== in_her_face | talk | adult old | w 12 rest 0
+for step closer and give her one last warning
+if temper>0
+do near her 1.0 > say > act Halt 1
+else say2
+a Mind how you speak to me. || 말조심해요.
+b Keep your distance, then. || 그럼 거기 있어요.
+
+== shove_her | talk | adult old | w 9 rest 30
+for shove her back after a warning
+if temper>39
+do say > shove
+else say2
+a Back off! || 물러서요!
+b That's far enough. || 거기면 됐어요.
+
+== slap_her | talk | adult old | w 7 rest 30
+for slap her after a warning
+if temper>49
+do say > slap
+else say2
+a You take that back! || 그 말 취소해요!
+b Just go. || 그냥 가요.
+
+== start_a_fight | talk | adult old | w 12 rest 60
+for put up your fists and fight after a warning
+if temper>79
+do say > fight
+else say2
+a You've asked for it. || 참을 만큼 참았어요.
+b Go on. Walk away. || 그래요. 그만 가요.
+
+== back_off | talk | adult old | w 9 rest 0
+for put both hands up and back away from her
+if temper>0
+do say > act BackAway 2 > leave
+else say2
+a All right! I don't want trouble. || 알았어요! 싸우기 싫어요.
+b Let's leave it. || 이쯤 하죠.
+
+== call_a_constable | talk | adult old | w 6 rest 30
+for call {to}, a constable within earshot
+if temper>20
+do say > call constable
+else say2
+a Officer! Over here, please! || 경찰관님! 이쪽으로 와 주세요!
+b She's gone now. || 이제 갔어요.
+
+== blush | talk | adult old | w 7 rest 180
+for blush at her kindness
+if temper<10 bond>4
+do say > act ShyWave 2
+else say2
+a You've made me go quite red. || 얼굴이 다 빨개졌네요.
+b Oh. See you, then. || 아, 그럼 또 봐요.
+
+== give_a_flower | talk | adult old | w 6 rest 900
+for offer her a flower and wait for her answer
+if temper<10 bond>7
+do say > ask 8 > give flower
+else say2
+a I picked this for you. Would you like it? || 드리려고 꺾었어요. 받으실래요?
+b I'll keep it, then. || 그럼 제가 간직할게요.
+row Thank you. It's lovely. || 고마워요. 참 예쁘네요.
+row- No, thank you. || 마음만 받을게요.
+
+== take_her_arm | talk | adult old | w 6 rest 240
+for offer your arm and walk beside her if she accepts
+if temper<10 bond>10
+do say > ask 8 > arm
+else say2
+a Would you care to take my arm? || 팔짱 끼고 걸을까요?
+b That's all right. || 괜찮아요.
+row I'd like that. || 좋아요.
+row- I'd rather walk on my own. || 혼자 걸을게요.
+
+== hug_her | talk | adult old | w 6 rest 300
+for ask for a hug and let her decide
+if temper<10 bond>12
+do say > ask 8 > hug
+else say2
+a Could I give you a hug? || 안아 드려도 될까요?
+b Of course. I'll give you some room. || 알겠어요. 조금 비켜 드릴게요.
+row Yes, come here. || 네, 이리 와요.
+row- No, please don't. || 아니요, 하지 마세요.
+
+== kiss_her_cheek | talk | adult old | w 5 rest 600
+for ask for a kiss on the cheek and wait
+if temper<10 bond>17
+do say > ask 8 > cheek
+else say2
+a May I kiss you on the cheek? || 볼에 입 맞춰도 될까요?
+b All right. I won't. || 알겠어요. 안 할게요.
+row Yes, on the cheek. || 네, 볼에만요.
+row- No, thank you. || 아니요, 괜찮아요.
+
+== stroll_hand_in_hand | talk | adult old | w 5 rest 400
+for offer to walk hand in hand and wait for her answer
+if temper<10 bond>19
+do say > ask 8 > hand
+else say2
+a Shall we hold hands for a bit? || 우리 잠깐 손잡고 걸을까요?
+b I'll let you go. || 그럼 이만 갈게요.
+row Yes, let's. || 네, 그래요.
+row- No, I'd rather not. || 아니요, 그러고 싶지 않아요.

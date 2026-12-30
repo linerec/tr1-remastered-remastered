@@ -1,0 +1,103 @@
+
+[npc roofs_tall]
+name = 키 큰 남자
+
+[npc roofs_short]
+name = 카메라 든 남자
+
+[npc roofs_rock]
+name = 사탕 장수
+
+[npc roofs_woman]
+name = 오락실 앞 여자
+
+[npc roofs_cake]
+name = 제빵사
+
+[npc roofs_hand]
+name = 그물 수선공
+
+[npc roofs_light]
+name = 등대지기
+
+[errand roofs_run]
+title = 지붕을 넘어
+
+[talk roofs_out]
+say = lara: 머리 조심해요! 그거 고치는 데 삼십 년 걸렸다고요.
+do = note 매표소 쪽 문으로 나가 용을 쫓는다.
+
+[talk roofs_surrender]
+say = roofs_tall: 총 치워요! 우린 살인자가 아니오. 자, 이놈의 용 가져가요!
+do = note 용을 떨어뜨렸다. 모터보트는 등대 옆에 있다.
+
+[talk roofs_below]
+say = roofs_tall: 판자길로만 간다면서요!
+say = roofs_short: 지붕은 뭘로 만들겠어요?
+
+[talk roofs_pose]
+say = roofs_short: 모서리 잡아요. 아니, 엄지 좀 치워요.
+
+[talk roofs_photo]
+say = lara: 사진을 찍었어.
+do = note 등대 옆에서 용을 줍는다.
+
+[talk roofs_take]
+prompt = 용 줍기
+do = note 마흔일곱 번째 탁본이다. 등대 옆 기둥에 외투가 걸려 있다.
+
+[talk roofs_paper]
+say = lara: 마흔일곱 번째. 용의 등뼈에 꿰매 놨군. 그럼 저 외투엔 뭐가 있지?
+do = note 배를 매는 기둥에 걸린 외투를 뒤진다.
+
+[talk roofs_ticket]
+prompt = 외투 뒤지기
+do = note 베네치아 오페라 표다. 마흔일곱 번째 탁본을 박물관 조명대로 가져간다.
+
+[talk roofs_venice]
+say = lara: 표가 반쪽이네. 베네치아의 오페라 극장. 오늘부터 딱 삼 주 뒤 저녁이야.
+say = lara: 저쪽엔 사진이 있고 내겐 원본이 있지. 뒤에서 빛을 비춰 보자.
+do = note 박물관 조명대에서 46번 위에 47번을 포갠다.
+
+[talk roofs_heard_kiosk]
+say = roofs_rock: 신사 두 분이요. 지붕 위에요!
+
+[talk roofs_heard_arcade]
+say = roofs_woman: 관람차 지나서요! 방파제 옆 깃발 줄로 올라가요!
+
+[talk roofs_heard_stall]
+say = roofs_cake: 내 웨딩 케이크를 밟았어요. 위아래 두 단을 다!
+
+[talk roofs_heard_net]
+say = roofs_hand: 방파제로 곧장 갔어요! 앞사람은 석탄 미끄럼틀을 타고 내려갔고요!
+
+[talk roofs_heard_mole]
+say = roofs_hand: 등대 아래 모터보트요. 아직 시동이 걸려 있어요!
+
+[talk roofs_nerve]
+say = roofs_tall: 안 돼요. 더는 못 뛰어요.
+say = roofs_short: 그럼 아래를 보지 마요.
+
+[talk roofs_lost_pier]
+do = note 부두를 따라 관람차 쪽으로 간다.
+
+[talk roofs_lost_wheel]
+do = note 오락실을 지나 해안 산책로를 따라 북쪽으로 간다.
+
+[talk roofs_lost_front]
+do = note 깃발 줄을 따라 구명정 보관소로 간다.
+
+[talk roofs_lost_lofts]
+do = note 그물 창고를 지나 방파제 입구로 간다.
+
+[talk roofs_lost_mole]
+do = note 방파제를 따라 등대로 간다.
+
+[talk roofs_early]
+say = roofs_light: 저쪽에서 종소리가 들리면 물살이 종을 당기는 거예요.
+
+[talk roofs_fine]
+say = roofs_light: 날아오신 줄 알았어요. 저 용도 그랬을걸요.
+
+[talk roofs_back]
+say = roofs_light: 부두에서 오실 때 봤어요. 그때도 저 용이 날고 있었죠.

@@ -94,6 +94,7 @@ public:
     int age(uint32_t citizen) const;
     int manner(uint32_t citizen) const;                     // of Korean: 0 -yo, 1 formal, 2 an elder's plain words
     std::wstring name(uint32_t citizen, bool ko) const;
+    const char* place_name(int i) const { return i>=0 && i<places_ ? text(place_[2*i+1]) : ""; }
     std::wstring place(int place, bool ko, bool bare = false) const;    // "the City Library on Library Road", or only the name
     int places() const { return places_; }
 
@@ -134,6 +135,7 @@ public:
     int company(uint32_t citizen, int plan, float hour, With* out, int room) const;     // who walks with him, or is at the same place
 
     // What he says of his own accord. asked: how often she has spoken to him; deep: how far into what is on his mind.
+    bool prepare(uint32_t citizen) const; // warm the compressed pages when Lara turns to someone
     std::wstring say(uint32_t citizen, Say what, bool ko) const;
     std::wstring issue(uint32_t citizen, int days, bool ko) const;
     std::wstring today(int days, bool ko) const;            // empty if nothing is on
@@ -150,7 +152,7 @@ private:
     bool span(uint32_t citizen, int plan, uint32_t& first, int& many) const;
     const char* text(uint32_t at) const { return at < names_ ? name_ + at : ""; }
     std::wstring pick(uint32_t at, bool ko) const;          // two words side by side: English, Korean
-    bool block(uint32_t citizen, std::vector<const char*>& lines, bool ko) const;
+    bool block(uint32_t citizen, const char** lines, bool ko) const;
     int find(const std::wstring& question, const Place* at, int here) const;       // question: in small letters
 
     std::vector<uint8_t> blocks_raw_;                       // the words, packed

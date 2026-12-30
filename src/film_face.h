@@ -9,6 +9,23 @@ using Loud = const uint8_t* (*)(const char* who, const char* words, int* steps);
 constexpr int kJoints = 30, kSkull = 2;                            // of the player's own HEAD_IDLE
 constexpr float kShut = 2.8f, kEyes = 12.8f, kEyesUp = 9.2f;      // the lids' value for closed; degrees the eyes go for a whole `look` and `up`
 
+// The same takes play in both cuts. Count from the take, even across a cut
+// or a seek. The left hand has the book before the head starts up.
+inline bool waking(acting::Pose& p, const films::Playing& play) {
+    if (!play.now) return false;
+    if (play.now->clip == "t_seat_aim") p.lid = kShut;
+    else if (play.now->clip == "fit_reach") {
+        const float t = play.at;
+        const auto ease = [](float x) { return films::eased(x, films::Both); };
+        const auto blink = [&](float start) {
+            const float u = t - start;
+            return ease(u / .18f) * (1 - ease((u - .23f) / .32f));
+        };
+        p.lid = kShut * (1 - ease((t - 1.93f) / .40f) + blink(2.54f) + blink(3.39f));
+    } else return false;
+    return true;
+}
+
 inline acting::Pose face(const films::Shot& s, const std::string& who, float ms, Loud loud) {
     std::vector<acting::Beat> beats;
     acting::Beat b;

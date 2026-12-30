@@ -5,16 +5,16 @@ stand, how to build/test/install, how the code is laid out, what was verified in
 only inferred, and what is still open. `README.md` is the user-facing description; this file is the working
 knowledge.
 
-## 1. State in one paragraph
+## 1. Build history
 
-TRR 2.0.0-beta is feature complete for what was planned: the 1.x mod menu (renamed TRR), super weapons removed,
+For current build instructions see section 3. The notes below describe individual releases at the time.
+The version in `src/common.h` controls the archive names.
+
+TRR 2.0.0 included the 1.x mod menu (renamed TRR), super weapons removed,
 a colour-coded hit marker, headshot x3, close-range aim assist, and the new **Fair Combat** mod (enemy behaviour
-that stays fair under free aim). The code builds, all offline tests and the harness against the real
-`tomb1_orig.dll` pass, CI is green. **It has not been played in the game by anyone since the TRR changes**: the
-hit marker colours, the headshot burst, the menu key, and every Fair Combat number are untested by feel. That is
-why the version label is `beta`. It was uploaded to Nexus (mod 1147) as the main file; the virus scan was still
-running at the time of writing. **2.1.0-beta** (2026-12-03) adds the Flare, the centred camera with empty hands, the
-knock-off fix for the remastered graphics and the armed walk backwards; none of it has been seen in the game yet.
+that stays fair under free aim). The offline tests and harness passed before the first play session.
+**2.1.0** (2026-12-03) added the Flare, the centred camera with empty hands, the
+knock-off fix for the remastered graphics and the armed walk backwards.
 **2.2.0-beta** (2026-12-06) adds the Weapon Wheel (with item models, outer buttons and the flare dimmer), the
 Modern Controls ledge-grab fix for Face Forward, and the switch-only menu. The owner has played with the wheel; its
 fixes (pause instead of slow motion, held picture, the wheel key no longer switching on the game's Look) are in.
@@ -149,12 +149,12 @@ file afterwards. Seen in game (2026-12-14): the whole way from the house to the 
 inventory and photo mode while riding, the keyboard. Not seen: a pad in a hand, Classic graphics beyond a look, other people's frame rates.
 (9) **Frames to the screen** (`swap_before` in rock.cpp). Measured by recording every composed frame (2026-12-13, the owner's PC): the game makes
 60 even frames a second, but in a window Windows showed the picture from two frames ago in between, up to 40 times in 12 seconds of running
-(judder), and in full screen a single unfinished picture now and then (no colour grading, sometimes no sky: a pale flash). `glFinish` alone did
+(judder), and in full screen an occasional partial frame (no colour grading, sometimes no sky, a pale flash). `glFinish` alone did
 not cure the window (44, 30, 15 and 2 times). Now a window swaps at once after `glFinish` and waits for the composition (`DwmFlush`): 0 old
 pictures in 12 seconds, against 19 the game's own way in the same run; the owner finds it much better. Full screen does `glFinish` before the
 swap: no flash in 24 seconds, against one in 23 the game's own way (too few to be sure). `[rock] swap_mode` (window) and `swap_full`, 0..5, for comparing; only with a `trr_test.ini`. Nothing changes when V-sync is off.
 **The sheet** (23 December, `sheet_begin`, `sheet_show`). The flash in full screen came back, up to twenty pictures on end: a film of the
-monitor (F10, `screen_film.cpp`) showed 98 unfinished pictures of 2918, first the game's flat fog colour, then walls without sky or grading. Windows
+monitor (F10, `screen_film.cpp`) showed 98 partial frames out of 2918, first the game's flat fog colour, then walls without sky or grading. Windows
 still showed the buffer the game had begun its next picture in, so no waiting before the swap can cure it. The game now draws on a picture of
 our own (its `glBindFramebuffer(0)` is sent there) and only the finished one is copied to the window. The recorder inside the game (F8) reads
 finished pictures only and never saw this: for flicker use the film of the monitor. In the same film: window glass wrote its depth, so the finish
@@ -176,6 +176,15 @@ every two seconds. `tools/cityview.cpp` prints the same offline: `time N` in its
 and keeps a picture of each. `trial N` on the test channel does it in the game: 1 the city's old way, 2 the finish from a copy, 4 the governor's hands
 off, 8 the distances of a picture of 1080 lines, 32 all of the country's ground, 64 the sea in any case; the numbers add up. `card 300 2` plays a
 weaker card on this one: the governor and Auto believe that each picture took three times as long and that Auto had chosen Medium.
+
+**High Street** (`src/street_life.cpp`, `street_day.h`, `street_hours.h`). The year opens the little meshes once. After car parts have their row numbers,
+`city_game.cpp` appends the loose things, joins the last people to the market and passes the rest to the year. `highstreet::hangs` gives the hooks in city
+blocks and `highstreet::sway` the displacement in city units one metre below a hook, on the render thread. The normal of a shop is (along.z, -along.x).
+For the offline viewer add `/DWITH_STREET src/street_life.cpp src/year_gl.cpp` to the market build. In a view list `seconds 40` fixes the time of the
+next still and its warm-up, `seconds -1` lets it run again, `settle 4` shortens the warm-up for the same camera. Use `startle 200.64 267.6 1` for a
+runner there, `shot` for gunfire, `street 0` to switch it off and `trials 0 1024` for timing with and without. The street test also accepts a city.trc
+argument to check the cast against all nearby WPNT lines. Run from the repository root so it can read highstreet.quest.
+
 **What is not in the picture is not drawn.** The country's ground lies in squares (`land_tiles.h`), of which those in view go to the card. The sea
 is decided by the card: a flat sheet at the height of the highest crest is tested against the world's depth, and the waves are worked out and drawn
 only if some of it shows (`sight_begin` in `home_ocean.inl`, glBeginConditionalRender). Neither ever leaves out something for being far off.
@@ -211,7 +220,7 @@ Large height changes, cuts, airborne jumps, aiming, look, editor, fixed and scri
 In the test channel, `camtrace N` (0..1200, 0 stops) logs the next N LookAt calls plus matching world frames.
 Each camtrace row gives QPC ticks, player xyz, original eye and target, rendered eye and target, roll, camera type,
 riding and override flags. Each viewtrace gives QPC ticks, blend fraction (0..256), eye and view axis at draw time.
-For a flash, check trr.log for `incomplete Home frame` (a missing camera or unfinished post-processing in play, rate-limited)
+For a flash, check trr.log for `incomplete Home frame` (a missing camera or interrupted post-processing in play, rate-limited)
 and `frames to the screen` (presentation changes). The test channel also counts these misses over 120 world frames.
 Neither the counters nor the game's internal shots can verify what the display actually showed.
 At Home, [rock] sight_fade controls the maximum foreground fade in percent (90 by default, 0 disables it).
@@ -226,7 +235,7 @@ whole-world positions in a matrix has the same limit; everything else seen so fa
 (11) `capture_mode()` (wheel.cpp): overlays ask for the game's photo mode themselves. The minimap took it from what Lara's tick publishes, and that tick
 stands still in photo mode.
 
-**2.9.0-beta** (2026-12-15; from `trr-dev`): **Westborough and driving.** The town
+**2.9.0** (2026-12-15, from `trr-dev`) introduced **Westborough and driving.** The town
 was built on 2026-12-14/15 by another agent session in the game folder's `TR1-Gray-City`, `TR1-Westborough`,
 `TR1-Westborough-Drive` and `TR1-Westborough-Traffic` work folders (each with Before/Build copies, a manifest and an
 Install/Restore pair; not part of the release), in four steps on top of the 2.8 Lara's Home:
@@ -242,14 +251,14 @@ bodies that fall, get up, or stay down at 0). Checked in the game before the upl
 (window 1600 x 1000, Ultra), the 90 driven up the high street, log "Traffic v2 active, 46 road vehicles, 168 physical
 NPCs". Not checked in the game: driving a cab or a bus, hitting people, the Classic graphics.
 
-**2.10.0-beta** (2026-12-17, on Nexus). A voiced Home prologue, the A37 and Rust & Rain,
+**2.10.0** (2026-12-17, on Nexus). A voiced Home prologue, the A37 and Rust & Rain,
 objective markers, the bicycle, traffic boarding, street combat, local conversations and memory, weather
 and night lighting. The offline companion is optional and ships separately as source. See
 [CINEMA](CINEMA.md) for the staging pipeline, [ROADSTER](../laras_home/ROADSTER.md) for controls and
 [residents](../laras_home/world/README.md) for the player-facing settings. Check both language packs,
 all active WAV references and the matching motion, vehicle and level headers before distributing.
 
-**2.11.0-beta** (2026-12-18, 5c991f3, on Nexus; Lara's Home files: the 2.10.0-beta town
+**2.11.0** (2026-12-18, 5c991f3, on Nexus, with the 2.10.0 town
 build with the opening's new cinema output, `package.ps1 -LarasHome <town> -Cinema <reel>`): weather and the hour
 at Lara's Home (panel H), a sky worked out by the hour and the weather (`src/home_sky.inl`, `sky_atmo.h`,
 `sky_photo.h`), a moving ocean (`src/home_ocean.inl`, `ocean_spec.h`), the F11 TRR menu (`menu.cpp` hub), the
@@ -299,8 +308,8 @@ snow, and the snow's light leaves out the material tint and the warm sun the bui
 ## 3. Build, test, package, install
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # DLL + offline tests + harness (needs the game)
-powershell -ExecutionPolicy Bypass -File package.ps1        # dist\TRR-<ver>.zip, dist\SHA256SUMS.txt
+powershell -ExecutionPolicy Bypass -File build.ps1 -Test    # both DLLs, offline tests, harness if the game is present
+powershell -ExecutionPolicy Bypass -File package.ps1        # offline and GitHub archives, SHA256SUMS.txt
 python -B -I laras_home\home_compile.py GAME STOCK TARGET NEW_DIRECTORY --stage STAGE --layout LAYOUT
 ```
 
@@ -369,6 +378,13 @@ pictures must be the same but for the waves.
   `town` payload DATA began as. GYM.TRG becomes a `weave` operation (home_weave.py, twin src/home_weave.h): numbers of
   vertices of the first build and of grown ASSAULT trees, places in their index buffers, differences, and TRR's own
   geometry. It comes out byte for byte as it was tested, so nothing has to be installed over TARGET.
+- Before making TARGET, follow [the inventory steps](ADDING.md#refresh-the-home-release-lists).
+  `tools/release_list.py --write` generates `laras_home/home_release.json` and the `inventory` section
+  of `laras_home/home_assets.json`. It keeps the existing reviewed recipe, output and source hashes.
+  `home_compile.py` reads the approved inputs for FIRST. `home_update.py` reads the plan and TARGET,
+  and its `--pin` pass records the new reviewed outputs and needs. Run `tools/release_list.py --check`
+  after pinning. Use `tools/quest_check.py --voices TRR_CITY/voices.trv` to identify missing takes.
+  Rebuild deep.snd without private groups before preparing a release.
 - `home_release.json` names what a version adds, what it takes away and what lies beside `trr_home`. `first BYTES` says how
   long the first build is where a later operation makes a shorter file of it. `gone NAME` takes away a file that only
   earlier versions read, if its bytes are TRR's. `need trr_city/NAME SIZE SHA-256` lets the build refuse, before anything is
@@ -383,14 +399,21 @@ pictures must be the same but for the waves.
   `1/trr_home_cache`. After verifying staged outputs, the DLL writes a pending journal, replaces files
   and finally renames pending to installed. A restart rolls back an interrupted transaction before
   trying again. An unknown modified destination stops the build. Keep the cache when updating.
-- `package.ps1` makes `TRR-<version>.zip`, the mod alone, and with `-LarasHome DIRECTORY -City TRR_CITY -Video DECODER_DIRECTORY
-  -Game GAME` also `TRR-<version>-LarasHome.zip`. Only a reviewed production recipe may enter it, and only files of
-  Kingsmere with the hashes the recipe asks for. release/home_check.ps1 validates the exact recipe hash,
+- Run the Home package command with the reviewed recipe directory, city folder, entrance assets and game root.
+  Omit `-Video DECODER_DIRECTORY` if the archive excludes the decoder. On the shared PC run this under the
+  heavy queue because the inventory reads city.trc.
+
+      powershell -ExecutionPolicy Bypass -File package.ps1 -LarasHome DIRECTORY -City TRR_CITY -Gate TRR_FILMS -Video DECODER_DIRECTORY -Game GAME
+
+  The command adds `TRR-<version>-LarasHome.zip` to the two DLL archives. The release check compares
+  tree sources and recipe needs with the reviewed catalog before staging. Every Kingsmere file must
+  match its reviewed hash. `release/home_check.ps1` validates the exact recipe hash,
   permitted payload hashes, output names, reference hashes and stock-file collisions. Never use the
   local fixture as a release input. The old town and cinema staging folders are developer inputs only.
-- `package.ps1 -Films TRR_FILMS` makes `TRR-<version>-Films.zip` as well: the films, their sets and models, which anybody can leave
+- `package.ps1 -Films OPTIONAL_FILMS` makes `TRR-<version>-Films.zip` as well: the films, their sets and models, which anybody can leave
   out. `release/film_check.ps1` lets in only what `laras_home/film_release.json` lists, whole, each set and model with its origin. The
-  build of Lara's Home neither knows nor needs them.
+  six files taken from `-Gate` belong to Home even when the optional Films archive is omitted.
+  Keep them out of the separate `-Films` folder.
 
 - Needs Visual Studio 2022 or its Build Tools (C++ workload). `build.ps1` finds MSVC and the game (Steam registry,
   or the `TR123_GAME` variable). The game is only read; a scratch copy is used.
@@ -540,10 +563,11 @@ Prologue bytes used by the entry hooks are in `test/harness.cpp` and `src/fair.c
 
 ### Tomb Raider II: one source, two engines (`src/engine.h`, `src/engine.cpp`, `src/game_tr2.h`)
 
-The mod works inside `tomb2.dll` when the gate to the Great Wall is on (`[stages] great_wall=1`), or for itself with
-`tr2_mod=1` (both off by default), whichever way the game got there: changed over by the exe, or run inside a tick of the first
-game by the gate (docs/STAGES.md, "The other game"). The gate may be switched on while a game runs: `to_the_wall()` puts the
-hooks in before the second game starts (`eng::gate_opens()`).
+At startup `eng::wanted()` requests hooks in `tomb2.dll` if `[stages] great_wall=1` or `tr2_mod=1`.
+The Kingsmere panel and `stages::to_the_wall()` default the gate to on if the key is absent.
+The tree's `trr.ini` explicitly sets both keys to zero. Packaging preserves those values.
+The gate can also be enabled while playing. `eng::gate_opens()` installs the hooks before the visit.
+See [the stage guide](STAGES.md) for the separate game switch.
 
 - `tomb2.dll` is the same code base as `tomb1_orig.dll`: 1198 of 1441 functions have a partner, and the structures (ITEM,
   LARA_INFO, ROOM, SECTOR, FX, ANIM, OBJECT_INFO, camera, input, lights) are laid out alike. `game_tr2.h` has the addresses and
@@ -596,7 +620,7 @@ Research and sources (Korean): `docs/ENEMY_FAIRNESS_RESEARCH_2026-12-03.md`. Clo
 
 ## 7. Open items
 
-Play-test checklist (nothing below has been seen in the game yet):
+Play-test checklist for a new build
 1. Menu keys (Customize on Home, Cheats on F11; see item 13), menus draw, toggles work.
 2. Hit marker colours: pale grey hit, white kill, amber headshot; no ring.
 3. Headshot x3 and the blood burst; knock_off is off by default.

@@ -8,8 +8,8 @@
 #include "shortage.h"
 
 // Release version: shown in the menu title and trr.log; package.ps1 reads it for the zip name.
-#define TRMOD_VERSION "4.2.1"
-#define TRMOD_VERSION_W L"4.2.1"
+#define TRMOD_VERSION "5.0.0"
+#define TRMOD_VERSION_W L"5.0.0"
 
 namespace trmod {
 
@@ -52,6 +52,7 @@ struct Mod {
     volatile bool on;           // runtime state
     bool available;             // set by the proxy from init()
     Games games = ONE_GAME;
+    bool third = false;          // checked with tomb3.dll
 };
 
 extern Mod fly_mod;
@@ -140,6 +141,7 @@ void quest_blink();                   // a quarter of a second of black over the
 bool quest_is_dark();                 // nothing is to be seen just now
 bool quest_knows(const char* name);   // as a condition in a .quest file: "campaign", "gate_open", ...
 void quest_set_flag(const char* name, bool on);
+bool quest_finished(int chapter);                       // of the games' own: 0 Peru, 1 Greece, 2 Egypt, 3 the island (GameWorld::finished)
 // quest.cpp: she walks out of Home and the stage stays in memory (stages.cpp): what was asked and told is kept, the
 // barriers' floors are given back; and she comes back. Game thread, Home live, before she goes and after she came.
 // lara_hd.cpp: Lara's outfit with several stages in memory. Game thread.
@@ -151,6 +153,8 @@ int lara_hd_wears();
 // as long as they are not in her hands. over(): her own again; armed: the pistols stay in the holsters.
 void lara_hd_holds(const char* right, const char* left, bool armed);
 void lara_hd_holds_over(bool armed);
+// Her empty hands on a climb: 0 as the game has them, 1 resting (a fist where they cannot close), 3 flat. Drawing thread; hands with something in them stay.
+void lara_hd_hands(int shape);
 // Her braid, which goes by its own rules through a hood and a cape: away for a film's shot, and back. forget(): the level ends under the film.
 void lara_hd_braid(bool there);
 void lara_hd_pack(bool there);       // and the rucksack of the outfit she wears (posture_skin.h)
@@ -163,6 +167,7 @@ void lara_hd_returns();
 void quest_leaves_home();
 void quest_comes_home(bool anew = false);     // anew: Home is loaded, not taken up again
 void quest_prompt(const wchar_t* text);       // the prompt line while another game is on (stage_two.inl); L"": none
+void quest_leaves();                          // another game begins: the voice and the words of a talk stay at Home
 inline std::atomic<bool>& supply_boat() { static std::atomic<bool> goes{false}; return goes; }   // to Natla's island (quest.cpp): no card on its board
 namespace city { double game_loudness(); }     // a test: dB of what the exe itself has played since the last call (city_ears.cpp)
 inline bool& other_game() { static bool on = false; return on; }   // Tomb Raider II is being played inside this one
@@ -177,6 +182,8 @@ bool camera_hook_install();
 // A quest look turns only the view; Lara's movement input stays live. Game thread.
 void camera_look(double x, double y, double z, double seconds);
 void camera_look_cancel();
+bool camera_look_on();
+bool camera_at_shoulder();   // a gun in her hand has the lens (camera.cpp)
 void camera_look_reset();
 void camera_look_pre();
 void camera_look_tick(bool busy);
@@ -273,9 +280,11 @@ struct ModList { Mod* const* mods; int n; };
 inline ModList& mod_list() { static ModList l = {nullptr, 0}; return l; }
 // map.cpp: the map is on screen (any thread); the control phase should hold the game for it (game thread).
 bool map_is_open();
+bool map_talk_target(float& x,float& z);
 void map_click_test(int x,int y);
 void map_walked(int x,int y,int z,int room);     // she has been there, if only between two cuts of a scene: the map knows it. Game thread
 void map_play_test(const char* steps);
+inline bool (*map_apparent)(int32_t& x,int32_t& z)=nullptr;     // where the map is to show her while she is carried somewhere else; false: where she stands
 bool map_render_test(uint32_t* pixels, int w, int h, int target);
 void menu_play_test(const char* steps);                       // menu.cpp: "open, down 2, enter, shot FILE, close"
 bool menu_render_test(uint32_t* pixels, int w, int h);
@@ -463,6 +472,9 @@ inline bool town_editing(){return town_editor()!=0;}
 void input_gate_set(int source, bool on);
 bool input_gate_active();
 void input_gate_let(uint32_t flags);   // of what is held when the gate opens next, this goes on without being let go first
+// While only GATE_TOWN is shut these flags and the axes go through to the game all the same (a talk she walks about in), with look
+// the mouse too; 0: nothing. Ends with the gate, and what is held then goes on.
+void input_gate_pass(uint32_t flags, bool look);
 void input_gate_mute(bool on);     // the poll answers "nothing" and changes nothing (stage_images.cpp)
 void input_gate_tick();   // puts the wrapper into the game's interface table (again); from an overlay thread's timer
 bool game_polling(ULONGLONG within_ms);   // TR1's own code read input that recently (title, inventory, a level)

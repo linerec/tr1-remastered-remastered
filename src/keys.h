@@ -26,7 +26,7 @@ enum Key {
     Enter, Space,               // Enter: also a pad's confirming button. Space: also a pad's jump
     Map, Wheel, Menu, Features, Dash, Torch,     // the mod's own, bind()
     Garage, Lights, Horn, Station, Pager,        // in a vehicle; and what is in her pocket
-    Reset, Click, MouseWheel,
+    Reset, Click, MouseWheel, Signal,  // closed line only
     Count
 };
 enum Device { Xbox, PlayStation, Switch, Keyboard };

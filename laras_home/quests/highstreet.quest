@@ -1,0 +1,928 @@
+; Three Minutes Slow. The length of a word is counted in English, on both cards.
+[quest]
+level = 0
+
+[npc slow_joyce]
+citizen = Joyce Rawlings
+name = Joyce Rawlings
+look = 1.5
+reach = 0
+
+[npc slow_coat]
+looks = man 128
+name = The man in the long coat
+look = 0
+reach = 0
+
+[npc slow_nan]
+looks = woman 94
+name = Nell
+reach = 0
+
+[npc slow_sid]
+looks = man 17
+name = Sid
+reach = 0
+
+[npc slow_one]
+looks = woman 135
+name = A shopper
+reach = 0
+
+[npc slow_two]
+looks = man 312
+name = A shopper
+reach = 0
+
+[errand slow]
+secret = yes
+npc = slow_joyce
+title = Three Minutes Slow
+steps = slow_card slow_glass slow_brass slow_bread slow_red slow_wait slow_leave slow_run slow_breath slow_choice slow_done
+
+; Joyce keeps the shop. Her brother has no dialogue prompt on the walk.
+[occasion slow_counter]
+title = Closing time
+cast = slow_joyce 17.22 761.65 115 read
+dates = 12-01..12-31
+hours = 16..24
+when = !seen slow_card
+
+[occasion slow_open]
+title = The key in the sill
+cast = slow_joyce 17.22 761.65 115 read
+when = seen slow_card, !seen slow_leave
+
+[occasion slow_street]
+title = Two regulars
+cast = slow_nan 19.42 759.05 -64 papers
+cast = slow_sid 18.93 762.91 -118 wait
+when = seen slow_card, !slow_race, !seen slow_breath
+
+[occasion slow_queue]
+title = Room for one
+cast = slow_one 17.13 732.16 80 wait
+cast = slow_two 18.19 732.37 -103 listen
+when = seen slow_leave, !slow_stopped
+
+[occasion slow_rail]
+title = A rest on Bankside
+cast = slow_coat -8.68 721.88 6 rail
+when = slow_stopped, !slow_back
+
+[occasion slow_return]
+title = Lost Property
+cast = slow_joyce 17.22 761.65 115 wait
+when = slow_back, !seen slow_done
+
+[occasion slow_together]
+title = The second key
+cast = slow_coat 17.01 762.31 158 stand
+when = slow_him, !seen slow_done
+
+[occasion slow_bench]
+title = The evening shift
+cast = slow_joyce 17.22 761.65 115 work
+when = seen slow_done
+hours = 16..21
+
+[occasion slow_partner]
+title = The other pair of hands
+cast = slow_coat 17.01 762.31 -119 work
+when = seen slow_done, slow_him
+hours = 16..21
+
+[occasion slow_later]
+title = Passing the window
+cast = slow_nan 19.42 759.05 -64 papers
+cast = slow_sid 18.93 762.91 -118 listen
+days = tue fri sun
+when = seen slow_done
+hours = 16..21
+
+[prop slow_light]
+model = nod_lantern
+at = 16.96 761.96 -119 1800
+scale = .68
+light = 3.8 1.3
+when = slow_told, seen slow_done, is lamps
+
+; Two lamps on the rail at Bankside, where the errand ends.
+[prop slow_lamp_day]
+model = lamp_quay
+at = -10.7 722.5 6
+when = !is lamps
+
+[prop slow_lamp_day2]
+model = lamp_quay
+at = -5.3 722.5 6
+when = !is lamps
+
+[prop slow_lamp]
+model = lamp_quay
+at = -10.7 722.5 6
+light = 9 2.4 1690
+when = is lamps
+
+[prop slow_lamp2]
+model = lamp_quay
+at = -5.3 722.5 6
+light = 9 2.4 1690
+when = is lamps
+
+; All marks are pavement heights. The clues keep the journal on the card, not on the solution.
+[zone slow_lost]
+area = 17.32 762.28 18.32 763.23
+pin = 2136
+
+[zone slow_maps]
+area = 19 755 20.14 756.34
+pin = 2534
+
+[zone slow_tide]
+area = 18.43 757.24 19.84 758.84
+pin = 2459
+
+[zone slow_keys]
+area = 18.31 759.07 19.37 760.02
+pin = 2382
+
+[zone slow_studio]
+area = 17.98 760.47 19.12 761.44
+pin = 2288
+
+[zone slow_milk]
+area = 16.58 763.73 17.61 764.64
+pin = 1988
+
+[zone slow_red]
+area = 15.69 765.23 16.93 766.09
+pin = 1814
+
+[zone slow_gallery]
+area = 14.98 766.73 15.57 767.71
+pin = 1603
+
+[zone slow_pub]
+area = 25.13 754.91 26.36 755.97
+pin = 2537
+
+[zone slow_star]
+area = 24.97 756.45 26.02 757.75
+pin = 2494
+
+[zone slow_cakes]
+area = 24.51 758.02 25.38 759.55
+pin = 2426
+
+[zone slow_watch]
+area = 19 755 20.14 756.34
+pin = 2534
+
+[zone slow_canvas]
+area = 18.35 755.11 18.72 756.51
+pin = 2530
+
+[zone slow_awning]
+area = 25.84 758.24 26.16 759.18
+pin = 2429
+
+[zone slow_ash]
+area = 18.05 760.21 18.93 761.26
+pin = 2304
+
+[zone slow_cut]
+area = 18.74 746.55 19.68 748.43
+pin = 2560
+
+[zone slow_finish]
+area = -10.23 721.07 -7.63 722.49
+pin = 2560
+
+[zone slow_quiet]
+area = -10.08 721.24 -9.32 722.47
+pin = 2560
+
+[zone slow_speak]
+area = -7.96 721.56 -6.86 722.68
+pin = 2560
+
+; The little brass bush goes through the wood. Nobody has to break into a shop.
+[talk slow_rain]
+on = enter slow_lost
+captions = yes
+once = yes
+when = !seen slow_card, is date 12-01..12-31, is hour 16..24, is lamps, is rain, !is riding
+say = lara: Stand still, would you? Every umbrella's taking the minute hand with it.
+
+[talk slow_dry]
+on = enter slow_lost
+captions = yes
+once = yes
+when = !seen slow_card, is date 12-01..12-31, is hour 16..24, is lamps, !is rain, !is riding
+say = lara: That's odd. One price ticket short.
+
+[talk slow_card]
+on = use slow_lost
+once = yes
+when = is date 12-01..12-31, is hour 16..24, is lamps, !is riding
+camera = none
+prompt = Look at the one without a price
+say = lara: How much for the little one by the blue jar?
+say = slow_joyce (shrug): Anything else in the window.
+say = lara: They all agree with my watch. That one's three minutes slow.
+say = slow_joyce (sure): To the second. Since March.
+say = lara: That's a very good clock.
+say = slow_joyce (warm): Oh, do come in. Nobody ever gets that far.
+say = slow_joyce (sad): My brother Kit made ships' clocks. Left that on my step in March. Nobody's seen him since.
+say = lara: On a single winding?
+say = slow_joyce (point): Thirty hours. See the keyhole in the sill? Every evening I pull the blind. Every morning there's a fresh scratch.
+say = lara: Have you tried leaving the blind up?
+say = slow_joyce (tired): Once. It stopped.
+say = slow_joyce (hand): This came with it. The maker's rhyme. We used to do these on the backs of bills.
+say = slow_joyce (note): The boatman's pint behind frosted ...\nThe ship's wheel bright with polished ...
+say = slow_joyce (note): A little oven, loaves of ...\nThe chemist bottles sunsets ...
+say = lara: A colon. A plus sign. Little boxes for the figures.
+say = slow_joyce (think): Count the letters you put in. Start at the harbour. Read the boards uphill, both sides.
+say = lara: Your thumb's got a little ladder on it.
+say = slow_joyce (calm): A file does that. Mind the step.
+do = set slow_puzzle
+do = note Read uphill · What hides the boatman's drink? Look again here for the card
+
+[watch slow_hint]
+when = slow_puzzle
+seconds = 90
+over = slow_help
+
+[talk slow_again]
+on = use slow_lost
+when = slow_puzzle
+camera = none
+prompt = Read the card again
+say = -: The boatman's pint behind frosted ...\nThe ship's wheel bright with polished ...
+say = -: A little oven, loaves of ...\nThe chemist bottles sunsets ...
+say = -: From the harbour up. Count the letters.\n[  ] : [  ][  ]  +  [  ]
+
+[talk slow_second_map]
+on = use slow_maps
+when = slow_puzzle, slow_wrong, !seen slow_map
+prompt = Unfold the old town map
+do = set slow_help
+do = play slow_map
+
+[talk slow_map]
+on = use slow_maps
+when = slow_puzzle
+once = yes
+camera = none
+prompt = Unfold the old town map
+say = lara: Mapstone Maps. No verse about maps. What's this in the margin?
+say = lara: A pencil line from the clocks to Bankside. Straight down past the postbox, this side of Old Bridge. Cuts out the dogleg by the pub.
+say = lara: Three minutes. Someone's run it.
+do = set slow_wrong
+do = set slow_map
+do = note Short cut · Pass the red postbox on the clock shop side of Old Bridge
+
+[talk slow_glass]
+on = use slow_pub
+where = slow_lost
+when = slow_puzzle
+once = yes
+camera = none
+prompt = What hides the boatman's drink?
+say = lara: The Ferryman. You can see the landlord's head and absolutely no evidence of a sale.
+say = lara: Frosted glass. Five.
+do = note The ship's wheel bright with polished ...
+
+[talk slow_brass]
+on = use slow_tide
+where = slow_lost
+when = slow_puzzle, seen slow_glass
+once = yes
+camera = none
+prompt = The ship's wheel ...
+say = lara: Tide Tables. A ship's wheel and enough brass to keep a boy miserable for a week.
+say = lara: Glass, brass. Five again.
+do = note A little oven, loaves of ...
+
+[talk slow_bread]
+on = use slow_cakes
+where = slow_lost
+when = slow_puzzle, seen slow_brass
+once = yes
+camera = none
+prompt = A little oven ...
+say = lara: Le Petit Four. Bread. Five. I'm beginning to suspect the next one's five.
+say = lara: And that's a very nice twist.
+do = note The chemist bottles sunsets ...
+
+[talk slow_red]
+on = use slow_red
+where = slow_lost
+when = slow_puzzle, seen slow_bread
+once = yes
+camera = none
+prompt = What colour is the sunset?
+say = lara: Bright's Pharmacy. That great bottle of red. Three.
+say = lara: Five, five, five, three. Five to six by the little clock. Add three.
+say = lara: Two minutes to six. Back to the first line, I think. I'll watch the pub from the maps.
+do = clear slow_puzzle
+do = clear slow_wrong
+do = clear slow_help
+do = note Stand by Mapstone Maps at 17:55 · Wait there for The Ferryman
+
+; First try and second try share one count across the street. A repeat at the same glass counts.
+[talk slow_no_pub]
+on = use slow_pub
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: He can take us across. We still have to go uphill.
+do = set slow_wrong
+
+[talk slow_retry_pub]
+on = use slow_pub
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: We have the glass. Try the windows above it.
+do = set slow_help
+
+[talk slow_no_tide]
+on = use slow_tide
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: A ship without its boatman. Try the other side first.
+do = set slow_wrong
+
+[talk slow_retry_tide]
+on = use slow_tide
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Count from the pub. No skipping a line.
+do = set slow_help
+
+[talk slow_no_cakes]
+on = use slow_cakes
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Tempting. I ought to earn my tea first.
+do = set slow_wrong
+
+[talk slow_retry_cakes]
+on = use slow_cakes
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Best read from the water up. Even for a bun.
+do = set slow_help
+
+[talk slow_no_red]
+on = use slow_red
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: A chemist. Rather near the end of the prescription.
+do = set slow_wrong
+
+[talk slow_retry_red]
+on = use slow_red
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Back down towards the water, I think.
+do = set slow_help
+
+[talk slow_no_maps]
+on = use slow_maps
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: The pencil goes downhill. The verse goes up.
+do = set slow_wrong
+
+[talk slow_retry_maps]
+on = use slow_maps
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: The answer is in the next few windows.
+do = set slow_help
+
+[talk slow_no_keys]
+on = use slow_keys
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Papworth Pianos. Plenty of keys. Wrong sort of lock.
+do = set slow_wrong
+
+[talk slow_retry_keys]
+on = use slow_keys
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: A rhyme, yes. No need to set it to music.
+do = set slow_help
+
+[talk slow_no_studio]
+on = use slow_studio
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Linden Studio. That telescope would save a good deal of walking.
+do = set slow_wrong
+
+[talk slow_retry_studio]
+on = use slow_studio
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Try the glass on the other side as well.
+do = set slow_help
+
+[talk slow_no_milk]
+on = use slow_milk
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Fernley Dairy. One of those apples is nearly red. The card did say bottled.
+do = set slow_wrong
+
+[talk slow_retry_milk]
+on = use slow_milk
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Fruit in crates. Look for the bottle past here.
+do = set slow_help
+
+[talk slow_no_star]
+on = use slow_star
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Star of Bengal. Two places laid. Both glasses quite clear.
+do = set slow_wrong
+
+[talk slow_retry_star]
+on = use slow_star
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Look either side of this one.
+do = set slow_help
+
+[talk slow_no_gallery]
+on = use slow_gallery
+when = slow_puzzle, !slow_wrong
+camera = none
+prompt = Try this window
+say = lara: Gallery on the Walls. I think I passed the last line just now.
+do = set slow_wrong
+
+[talk slow_retry_gallery]
+on = use slow_gallery
+when = slow_puzzle, slow_wrong
+camera = none
+prompt = Try this window
+say = lara: The red bottle is as high as we go.
+do = set slow_help
+
+; The news seller can go on helping if Lara gets just one line and goes away.
+[talk slow_tip_glass]
+on = hear slow_nan
+ear = 20
+when = slow_help, slow_puzzle, !seen slow_glass, !is riding
+once = yes
+say = slow_nan (point): The Ferryman, love. Opposite the maps. Try seeing your pint through that bottom pane.
+
+[talk slow_tip_brass]
+on = hear slow_nan
+ear = 20
+when = slow_help, slow_puzzle, seen slow_glass, !seen slow_brass, !is riding
+once = yes
+say = slow_nan (point): Tide Tables, by the white post. He does the brass on a Tuesday.
+
+[talk slow_tip_bread]
+on = hear slow_nan
+ear = 20
+when = slow_help, slow_puzzle, seen slow_brass, !seen slow_bread, !is riding
+once = yes
+say = slow_nan (point): Le Petit Four. Look under the striped awning across the road. You can smell it from here.
+
+[talk slow_tip_red]
+on = hear slow_nan
+ear = 20
+when = slow_help, slow_puzzle, seen slow_bread, !seen slow_red, !is riding
+once = yes
+say = slow_nan (point): Bright's Pharmacy, just past the dairy. Big red bottle. You can't miss it.
+
+; Leave a few minutes for coming out of the wait fade. Each place has its own entry latch.
+[talk slow_wait]
+on = enter slow_watch
+when = seen slow_red, is hour 17.91666..18, !is riding
+once = yes
+captions = yes
+at_once = yes
+prompt = Wait by the maps at 17:55
+say = lara: There. Over the frosting. One hat left on the peg.
+do = note Stay by the maps · The long coat leaves at 17:58
+
+[talk slow_leave]
+on = enter slow_maps
+when = seen slow_wait, is hour 17.96666..18.05, !is riding
+once = yes
+captions = yes
+at_once = yes
+prompt = Watch The Ferryman at 17:58
+say = lara: Long coat. If I can see his face in the glass, he can see mine.
+do = set slow_tail
+do = note Follow on foot · Slip under the awnings. Keep out of the light and off his heels
+
+[watch slow_eyes]
+when = slow_tail, !slow_wound
+seen_by = slow_coat 13 lit
+windows = slow_pub slow_star slow_cakes slow_maps slow_tide slow_keys slow_studio slow_lost slow_milk slow_red slow_gallery
+shade = slow_canvas slow_awning
+over = slow_seen
+title = Out of the light
+
+; Each first point is also his place on loading. He stops to look, even if Lara hangs back.
+[walk slow_cake]
+npc = slow_coat
+when = slow_tail
+way = 26.41 755.63 25.93 756.38 25.38 757.6 24.96 759.05
+waits = 24
+pause = 19 80 glass
+pace = hurry slow_seen
+over = slow_cake
+
+[walk slow_panes]
+npc = slow_coat
+when = slow_cake
+way = 24.96 759.05 24.39 760.53 23.27 761.47 21.36 761.8 19.22 761.12 17.87 761.15
+waits = 17
+pause = 24 -107 glass
+pace = hurry slow_seen
+over = slow_panes
+
+[walk slow_round]
+npc = slow_coat
+when = slow_panes
+way = 17.87 761.15 17.63 762.29 16.87 764.08 15.86 765.88
+waits = 17
+pause = 17 152
+pace = hurry slow_seen
+over = slow_round
+
+[walk slow_wind]
+npc = slow_coat
+when = slow_round
+way = 15.86 765.88 16.65 764.38 17.01 762.31
+waits = 17
+pause = 2 -119
+pace = hurry slow_seen
+over = slow_sill
+
+[walk slow_turn]
+npc = slow_coat
+when = slow_sill
+way = 17.01 762.31
+waits = 14
+pause = 16 -119
+over = slow_wound
+
+[talk slow_wet]
+on = auto
+captions = yes
+when = slow_tail, is rain, !slow_cake, is near slow_coat 21
+say = lara: These cobbles are better mirrors than the ones at home.
+
+[talk slow_window]
+on = auto
+captions = yes
+when = slow_cake, !slow_panes, is near slow_coat 15, !slow_seen
+say = lara: He's looking at the far side of the street. Through this one.
+
+[talk slow_name]
+on = hear slow_sid
+ear = 14
+when = slow_cake, !slow_round, is near slow_coat 14, !is riding
+once = yes
+say = slow_sid (wave): Evening, Miss Croft. Lara! It's Sid!
+say = lara: Very good, Sid. Now let him guess the address.
+
+[talk slow_ash]
+on = auto
+captions = yes
+when = slow_panes, !slow_round, is near slow_coat 17
+say = lara: He's dropped his cigarette end at the studio. And he's turning round.
+
+[talk slow_pickup]
+on = use slow_ash
+when = slow_panes, !seen slow_done
+once = yes
+camera = none
+prompt = Pick up the dog-end
+say = lara: Never lit. Teeth marks all round the filter.
+say = lara: Something to do with his mouth.
+
+[talk slow_spotted]
+on = auto
+captions = yes
+when = slow_seen, slow_tail, is near slow_coat 21
+say = slow_coat (round): Oh. Excuse me.
+say = lara: Well done, Croft. He's put quite a turn of speed on.
+do = note He saw you · Less time on the run to Bankside
+
+[talk slow_key]
+on = auto
+captions = yes
+when = slow_sill, !slow_wound, is near slow_coat 14
+say = lara: Back at the sill. Listen.
+say = -: A faint ratchet. A pause. One more click.
+say = lara: You don't need a key to put the time right. He's leaving it slow.
+
+[occasion slow_sill]
+title = One last turn
+cast = slow_coat 17.01 762.31 -119 wait
+when = slow_wound, !seen slow_run
+
+[talk slow_run]
+on = auto
+where = slow_coat
+when = slow_wound, is near slow_coat 14, !is riding
+captions = yes
+at_once = yes
+prompt = Follow the long coat
+say = lara: He's off. Old Bridge, then right along the quay.
+do = clear slow_tail
+do = set slow_race
+do = note On foot · Old Bridge, then right along Bankside. Get there in time to hear him
+
+; He skirts the pub. The pencil goes straight from the shop to the postbox.
+[walk slow_bank]
+npc = slow_coat
+when = slow_race
+way = 17.01 762.31 18.27 762.38 23.34 760.15 24.38 757.66 25.65 754.22 24.06 752.94 19.68 751.59 19.3 748.54
+way = 18.72 742.14 17.69 731.3 17.65 729.7 17.59 728.8 17.25 725.57 16.51 724.31 10.56 723.04 5.44 722.88
+way = 1.39 722.57 -3.79 721.81 -6.19 721.35 -8.68 721.88
+waits = 0
+pace = hurry
+over = slow_stopped
+
+[watch slow_clock]
+when = slow_race, !slow_seen, !slow_here
+seconds = 100
+over = slow_late
+title = Bankside
+
+[watch slow_fast]
+when = slow_race, slow_seen, !slow_here
+seconds = 72
+over = slow_late
+title = Bankside · Head start
+
+[watch slow_detour]
+when = slow_map, slow_race, !slow_cut, !slow_here
+seconds = 14
+over = slow_detour
+
+[talk slow_short]
+on = enter slow_cut
+when = slow_map, slow_race, !slow_detour, !slow_late, !slow_here, !is riding
+once = yes
+do = set slow_cut
+
+[talk slow_pencil]
+on = auto
+when = slow_cut, slow_race, !slow_here
+captions = yes
+say = lara: The pencil line. Straight past the postbox. That buys me a few seconds.
+
+[watch slow_extra]
+when = slow_race, slow_cut, slow_late, !slow_here
+seconds = 16
+over = slow_missed
+title = By the short cut
+
+[talk slow_ride]
+on = auto
+captions = yes
+at_once = yes
+when = slow_race, is riding, !slow_here
+say = lara: So much for hearing him over that.
+do = set slow_late
+do = set slow_missed
+
+[talk slow_directions]
+on = auto
+when = slow_race, slow_map, !slow_detour, !slow_here, !slow_cut
+captions = yes
+say = lara: Forget the pub. The red postbox, straight down.
+
+[talk slow_corner]
+on = hear slow_one
+ear = 15
+once = yes
+when = slow_race, !slow_here
+say = slow_one (hand): After you.
+say = slow_two (shrug): I've just said, after you.
+say = lara: Thank you both.
+
+[talk slow_made]
+on = enter slow_finish
+when = slow_race, !is riding, !slow_late, !slow_here
+once = yes
+captions = yes
+at_once = yes
+say = lara: The rail. I'll let him get his breath back.
+do = set slow_here
+do = set slow_early
+
+[talk slow_saved]
+on = enter slow_finish
+when = slow_race, !is riding, slow_late, slow_cut, !slow_missed, !slow_here
+once = yes
+captions = yes
+at_once = yes
+say = lara: Just. Thank you, Mapstone.
+do = set slow_here
+do = set slow_early
+
+[talk slow_lost_him]
+on = enter slow_finish
+when = slow_race, !is riding, !slow_here
+captions = yes
+at_once = yes
+say = lara: Whatever he was saying, I'll have to ask.
+do = set slow_here
+
+[talk slow_reverse]
+on = auto
+when = slow_here, !slow_stopped, slow_map, !is riding
+captions = yes
+say = lara: Three minutes in pencil. I wonder which way he was running.
+say = lara: It's uphill going home.
+
+; The clock buys a line. Neither the clock nor getting within reach stops his walk.
+[talk slow_early]
+on = use slow_finish
+when = slow_here, slow_early, slow_stopped, !seen slow_breath, !is riding
+prompt = Hear him out
+camera = none
+say = slow_coat (breath): Ladies and gentlemen, there's been a small... No. There's been a very large mistake.
+say = lara: How large?
+do = play slow_breath
+
+[talk slow_breath]
+on = use slow_finish
+where = slow_finish
+when = slow_stopped, slow_here, !is riding
+once = yes
+camera = none
+prompt = Bankside · Let him stop
+say = slow_coat (breath): You can stop running. I have.
+say = lara: How very considerate. Kit, isn't it?
+say = slow_coat (nod): I come here to practise. You can get quite a crowd of gulls.
+say = lara: An after-dinner speech?
+say = slow_coat (sad): The one I gave in March. Forty years of keeping time at sea. They brought out my first clock.
+say = slow_coat (think): Chap from the paper asked who'd taught me. I said, 'Nobody.' Got a lovely round of applause.
+say = lara: And Joyce had to put her hands together.
+say = slow_coat (frozen): How did you know?
+say = lara: A file leaves a little ladder. On the thumb that holds the wheel while you cut the teeth.
+say = slow_coat (sorry): She made the clock. I made the box.
+say = lara: And the verse. She called it the maker's.
+say = slow_coat (warm): Her writing. She set me that walk when I was sixteen. I unloaded fish till six. Dad locked the workshop on the stroke.
+say = lara: From this rail to your door. Three minutes at a run.
+say = slow_coat (warm): So she put it back three minutes for me.
+say = slow_coat (calm): Every day I heard six down here. Every day I got to hear it again, inside, with my apron on.
+say = slow_coat (sad): I've been lodging over the boatyard since March. Every night I get as far as the keyhole.
+say = lara: You wind her clock. She pulls the blind for you. You're both terribly polite.
+say = slow_coat (nervous): What will you tell her?
+do = clear slow_race
+do = note Choose at the rail · East to tell Joyce, west to keep his confidence, by Kit to send him in
+
+[zone slow_middle]
+area = -9.12 721.24 -8.14 722.45
+pin = 2560
+
+[talk slow_tell]
+on = use slow_speak
+when = seen slow_breath, !slow_back
+camera = none
+prompt = Tell Joyce on his behalf
+say = lara: I'll tell her exactly what you said.
+say = slow_coat (breath): Leave out the gulls.
+do = set slow_told
+do = set slow_back
+do = play slow_choice
+
+[talk slow_keep]
+on = use slow_quiet
+when = seen slow_breath, !slow_back
+camera = none
+prompt = Keep his confidence
+say = lara: Nothing. You may have to move your rehearsals indoors. It's getting cold.
+say = slow_coat (warm): I'll put it in the paper. I know the chap.
+do = set slow_kept
+do = set slow_back
+do = play slow_choice
+
+[talk slow_insist]
+on = use slow_middle
+when = seen slow_breath, !slow_back
+camera = none
+prompt = Have Kit say it himself
+say = lara: I shall tell her you're coming in. You can save me the trouble by getting there first.
+say = slow_coat (nervous): What if she's shut?
+say = lara: You've got three minutes.
+do = set slow_him
+do = set slow_back
+do = play slow_choice
+
+[talk slow_choice]
+on = auto
+where = slow_middle
+when = slow_back
+prompt = Choose at the rail
+do = note Back to Lost Property · The clock beside the blue jar
+
+[talk slow_light]
+on = use slow_lost
+when = slow_told, !seen slow_done
+camera = none
+prompt = Tell Joyce
+say = lara: Kit's alive. He winds it. He said, 'She made the clock. I made the box.'
+say = slow_joyce (sad): It is a beautiful box.
+say = lara: Shall I pull the blind?
+say = slow_joyce (warm): Halfway. Put that other lamp on, would you? He's making a terrible mess of my paintwork.
+do = set slow_closed
+do = play slow_done
+
+[talk slow_paper]
+on = use slow_lost
+when = slow_kept, !seen slow_done
+camera = none
+prompt = Return the card quietly
+say = lara: Your card. I'm afraid I can't give you a name.
+say = slow_joyce (think): It was the time I asked you to find, dear.
+say = -: Joyce turns the card over. A small clock is drawn there. Two signatures.
+say = slow_joyce (point): Put it there. Price side out.
+say = lara: It says, 'Not for sale.'
+say = slow_joyce (warm): That's the price.
+do = set slow_closed
+do = play slow_done
+
+[talk slow_door]
+on = use slow_lost
+when = slow_him, !seen slow_done
+camera = none
+prompt = Hold the door for Kit
+say = -: For once the bell over the door rings before the clock.
+say = slow_coat (sorry): Joyce. I said nobody taught me. You were sitting there. I'm sorry.
+say = slow_joyce (tired): I was clapping, Kit. I'd started before you finished the sentence.
+say = slow_coat (sad): I saw.
+say = -: She puts the minute hand forward three minutes.
+say = slow_coat (nervous): No more allowance, then?
+say = slow_joyce (hand): You don't need it. You're in. Here. Hold the wheel.
+say = lara: Mind your thumb.
+do = set slow_closed
+do = play slow_done
+
+[talk slow_done]
+on = auto
+where = slow_lost
+when = slow_closed
+prompt = Back to Lost Property
+do = befriend slow_joyce
+do = note Done · Three Minutes Slow
+
+; They can be heard on later visits, even if the first evening was spent elsewhere.
+[talk slow_half]
+on = hear slow_nan
+when = seen slow_done, slow_told, is lamps
+ear = 8
+once = yes
+say = slow_nan (point): Two lamps now. You can see the keyhole from here.
+say = slow_sid: He still misses first go.
+
+[talk slow_print]
+on = hear slow_nan
+when = seen slow_done, slow_kept
+ear = 8
+once = yes
+say = slow_nan (note): Correction. For 'self-taught', read 'taught by Joyce Rawlings'.
+say = slow_sid: He's paid for the whole page. That's all there is on it.
+
+[talk slow_six]
+on = hear slow_nan
+when = seen slow_done, slow_him
+ear = 8
+once = yes
+say = slow_nan (think): They all strike together now. I missed my bus.
+say = slow_sid: Try the one at the station. That'll give you till Thursday.

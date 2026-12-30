@@ -3,6 +3,7 @@
 // value seen for the current level, and clamp to that while the mod is on.
 #include "common.h"
 #include "engine.h"
+#include "own_things.h" // JOY account
 
 namespace trmod {
 namespace tr1 = both;
@@ -36,6 +37,27 @@ bool air_init() {
 
 }  // namespace
 
-Mod air_mod = {"air", "Infinite Oxygen", air_init, top_up, nullptr, nullptr, false, false, BOTH_GAMES};
+// JOY account. Only share a breath the engine actually took. Surface refill, saves, and the
+// infinite-air switch continue to use the native scale, even when the menu option is disabled.
+int account::air_before(){
+    if(!bottle || air_mod.on)return 0;
+    __try {
+        const auto p=tr1::lara_info();
+        if(p && *reinterpret_cast<int16_t*>(p+tr1::INFO_WATER_STATUS)==1)
+            return *reinterpret_cast<int16_t*>(p+tr1::INFO_AIR);
+    } __except(EXCEPTION_EXECUTE_HANDLER){}
+    return 0;
+}
+void account::air_after(int before){
+    static Breath breath;
+    if(before<=0){breath.extra=false;return;}
+    __try {
+        auto p=tr1::lara_info();
+        if(p)breath.assist(before,*reinterpret_cast<int16_t*>(p+tr1::INFO_AIR),
+                           *reinterpret_cast<int16_t*>(p+tr1::INFO_WATER_STATUS)==1);
+    } __except(EXCEPTION_EXECUTE_HANDLER){}
+}
+
+Mod air_mod = {"air", "Infinite Oxygen", air_init, top_up, nullptr, nullptr, false, false, BOTH_GAMES, true};
 
 }  // namespace trmod

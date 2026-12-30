@@ -23,6 +23,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "lamp.h"
+#include "city_game.h" // BANG
 #include "engine.h"
 #include "fair_math.h"
 
@@ -176,6 +178,13 @@ int item_index(const uint8_t* it) {
 int32_t rd32(const uint8_t* p, uint32_t off) { return *reinterpret_cast<const int32_t*>(p + off); }
 int16_t rd16(const uint8_t* p, uint32_t off) { return *reinterpret_cast<const int16_t*>(p + off); }
 
+int lamp_reaction(uint8_t* it,int index=-1){
+    if(!lamp::link().flinch || !it)return 0;
+    if(index<0)index=item_index(it);
+    if(index<0)return 0;
+    return lamp::link().flinch(it,index,is_boss(rd16(it,tr1::ITEM_OBJECT)));
+}
+
 bool take_token(int idx) {
     int free_slot = -1, used = 0;
     for (int i = 0; i < 4; ++i) {
@@ -225,6 +234,13 @@ void notice_filter(uint8_t* item, uint8_t* ai) {
 
 void __fastcall ai_info_hook(uint8_t* item, uint8_t* ai) {
     g_orig_ai(item, ai);
+    if (lamp_reaction(item)==1) {
+        auto& angle=*reinterpret_cast<int16_t*>(ai+tr1::AI_ANGLE);
+        angle=angle>0?-12000:12000; // let its own head tracking look away
+        *reinterpret_cast<int32_t*>(ai+tr1::AI_AHEAD)=1;
+        *reinterpret_cast<int32_t*>(ai+::tr1::AI_BITE)=0;
+        return;
+    }
     if (!enabled()) return;
     __try { notice_filter(item, ai); } __except (EXCEPTION_EXECUTE_HANDLER) { fail("AIInfo"); }
 }
@@ -251,16 +267,19 @@ int shot_filter(uint8_t* item, int d2, int miss_d2) {
 }
 
 bool __fastcall shot_hook(uint8_t* item, int d2, int32_t* gun, int16_t dmg) {
+    if (lamp_reaction(item)==1) return false;
     int use = d2;
     if (enabled()) {
         __try { use = shot_filter(item, d2, ::tr1::SHOT_MISS_DIST2); } __except (EXCEPTION_EXECUTE_HANDLER) { fail("ShotLara"); use = d2; }
     }
+    city::level_shot(item); // BANG. The return value only tells us whether it hit.
     return g_orig_shot(item, use, gun, dmg);
 }
 
 // The second game does not fire at all at who is too far, so a shot that is to miss keeps its distance and gets an unlucky
 // throw of the game's own dice: it fires, and the bullet strikes beside her.
 int __fastcall shot_two_hook(uint8_t* item, uint8_t* ai, int32_t* gun, int16_t turn, int dmg) {
+    if (lamp_reaction(item)==1) return 0;
     if (enabled()) {
         __try {
             const uint8_t* cr = *reinterpret_cast<uint8_t**>(item + tr1::ITEM_CREATURE);
@@ -299,6 +318,7 @@ bool hurt_filter(int dmg, uint8_t* attacker, int* idx) {
 }
 
 int __fastcall hurt_hook(int dmg, int alt, unsigned time, char flag, uint8_t* attacker) {
+    if (dmg>0 && lamp_reaction(attacker)==1) return 0;
     int idx = -1;
     if (enabled()) {
         __try {
@@ -360,7 +380,7 @@ void shape_move(uint8_t* it, int idx, const Snap& s) {
 }
 
 int64_t __fastcall anim_hook(int16_t n, int16_t turn, int16_t tilt) {
-    if (!enabled() || n < 0 || n >= kMaxItems) return g_orig_anim(n, turn, tilt);
+    if ((!enabled() && !lamp::link().flinch) || n < 0 || n >= kMaxItems) return g_orig_anim(n, turn, tilt);
     uint8_t* it = nullptr;
     Snap s = {};
     bool have = false;
@@ -368,7 +388,13 @@ int64_t __fastcall anim_hook(int16_t n, int16_t turn, int16_t tilt) {
         uint8_t* items = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_ITEMS_PTR);
         if (items) { it = items + static_cast<size_t>(n) * tr1::ITEM_STRIDE; have = snap_before(it, &s); }
     } __except (EXCEPTION_EXECUTE_HANDLER) { fail("CreatureAnimation"); have = false; }
+    const int reaction=have ? lamp_reaction(it,n) : 0;
+    if (reaction==1) return 1;
     const int64_t r = g_orig_anim(n, turn, tilt);
+    if (reaction==2 && r && s.room==rd16(it,tr1::ITEM_ROOM) && std::abs(rd32(it,tr1::ITEM_POS_Y)-s.y)<64) {
+        auto p=reinterpret_cast<int32_t*>(it+tr1::ITEM_POS_X);
+        p[0]-=(p[0]-s.x)/3; p[2]-=(p[2]-s.z)/3;
+    }
     if (have && r && enabled()) {
         __try { shape_move(it, n, s); } __except (EXCEPTION_EXECUTE_HANDLER) { fail("CreatureAnimation"); }
     }
@@ -415,7 +441,7 @@ double num(const wchar_t* key, const wchar_t* def, double lo, double hi) {
 }
 
 bool fair_init() {
-    if (!cfg_int(L"fair", L"enabled", 1)) return false;
+    const bool combat = cfg_int(L"fair", L"enabled", 1)!=0;
     wchar_t pname[24];
     cfg_str(L"fair", L"preset", L"standard", pname, 24);
     const Preset* pre = &kPresets[2];
@@ -470,6 +496,7 @@ bool fair_init() {
         log("fair: hooks: AIInfo %s, CreatureAnimation %s, ShotLara %s, DamageLara %s", a ? "ok" : "NOT in place",
             m ? "ok" : "NOT in place", s ? "ok" : "NOT in place", h ? "ok" : "NOT in place");
     }
+    if (!combat) return false;
     if (!g_orig_ai && !g_orig_anim && !g_orig_shot && !g_orig_hurt) return false;
     // A hook that is not in place leaves its rules off.
     if (!g_orig_ai) g_c.notice = 0;

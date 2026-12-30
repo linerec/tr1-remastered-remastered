@@ -731,7 +731,8 @@ void journeys() {
     g_start = 5;
     g_running = true;
     run(5);
-    check(level() == 0 && place()[0] >> 10 == 220, "home_first=1: from Qualopec she comes home (%s)", where().c_str());
+    check(level() == 0 && place()[0] >> 10 == 151 && place()[2] >> 10 == 60, "home_first=1: from Qualopec she comes home down the hill (%s)", where().c_str());
+    say("the book: %ls\n", trmod::stages::region_done("peru", false).c_str());
     g_home_first = 0;
     // the menu's own ways
     start(6);

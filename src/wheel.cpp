@@ -31,6 +31,8 @@
 // bottom corners (with 2+ slots in the gaps between two slots, so a flick toward a slot does not end on one) and are
 // reached by pushing the pointer past the ring (kReach); near a slot's middle the slot wins. (Give Weapons / Give
 // Items, cheats, moved to the cheat menu, F11.)
+#include "own_things.h" // JOY tide
+#include "tide_tables.h" // JOY tide
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -39,8 +41,14 @@
 #include <initializer_list>
 #include <vector>
 
+#include "lamp.h"
+#include "stage_link.h"
 #include "common.h"
+#include "beacon.h" // JOY beacon
+#include "account.h" // JOY account
+#include "shore_life.h" // JOY flats
 #include "engine.h"
+#include "hook.h"
 #include "keys.h"
 #include "menu_words.h"
 #include "model.h"
@@ -59,7 +67,7 @@ void wheel_key(bool down, bool can);
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr int kMaxSlots = 12;
+constexpr int kMaxSlots = 15;
 constexpr int kButtonBase = 100;   // wheel_target(): kButtonBase + button for an outer button
 constexpr double kReach = 1.3;     // pointer this far out (1 = the ring's rim) reaches the outer buttons
 constexpr double kPtrMax = 1.6;    // how far out the pointer goes (1 without outer buttons)
@@ -67,7 +75,7 @@ constexpr double kProtect = 12.0 * kPi / 180.0;   // this close to a slot's midd
 constexpr ULONGLONG kStaleMs = 400;  // the mouse hook lets everything through when the drawing thread stops ticking
 constexpr ULONGLONG kGameStaleMs = 1000;   // and the game runs on (the wheel closes) when it stops for this long
 
-enum Kind { K_PISTOLS, K_SHOTGUN, K_MAGNUMS, K_UZIS, K_SMALL_MEDI, K_LARGE_MEDI, K_FLARE,
+enum Kind { K_PISTOLS, K_SHOTGUN, K_MAGNUMS, K_UZIS, K_SMALL_MEDI, K_LARGE_MEDI, K_FLARE, K_LAMP, K_HOOK, K_THINGS, K_TABLES,
             K_HARPOON, K_M16, K_GRENADE, K_FLARES, K_COUNT };   // (from K_HARPOON on only in the second game)
 struct KindDef {
     const wchar_t* key;     // name in [wheel] slots
@@ -85,6 +93,10 @@ const KindDef kKinds[K_COUNT] = {
     {L"small_medi", L"Small Medipack", L"Small Medi", tr1::HOTKEY_SMALL_MEDI, {::tr1::O_MEDI_OPTION, ::tr2::O_MEDI_OPTION}, 0},
     {L"large_medi", L"Large Medipack", L"Large Medi", tr1::HOTKEY_LARGE_MEDI, {::tr1::O_BIGMEDI_OPTION, ::tr2::O_BIGMEDI_OPTION}, 0},
     {L"flare", L"Flashlight", L"Flashlight", -1, {0, 0}, 0},
+    {L"lamp", L"Lamp of the 23:47", L"Lamp", -1, {0, 0}, 0},
+    {L"hook", L"Line thrower", L"Hook", -1, {0, 0}, 0},
+    {L"things", L"Things found", L"Things found", -1, {0, 0}, 0},
+    {L"tables", L"Tide Tables", L"Tides", -1, {0,0}, 0}, // JOY tide
     {L"harpoon", L"Harpoon Gun", L"Harpoon", ::tr2::HOTKEY_HARPOON, {0, ::tr2::O_HARPOON_OPTION}, ::tr2::GUN_HARPOON},
     {L"m16", L"M16", L"M16", ::tr2::HOTKEY_M16, {0, ::tr2::O_M16_OPTION}, ::tr2::GUN_M16},
     {L"grenade", L"Grenade Launcher", L"Grenades", ::tr2::HOTKEY_GRENADE, {0, ::tr2::O_GRENADE_OPTION}, ::tr2::GUN_GRENADE},
@@ -92,7 +104,7 @@ const KindDef kKinds[K_COUNT] = {
 };
 // The second game's magnums are automatic pistols.
 const wchar_t* name_of(int kind) { return kind == K_MAGNUMS && eng::two() ? L"Automatic Pistols" : kKinds[kind].name; }
-const wchar_t* label_of(int kind) { return kind == K_MAGNUMS && eng::two() ? L"Automatics" : kKinds[kind].label; }
+const wchar_t* label_of(int kind) { if (kind==K_TABLES && quest_in_korean()) return L"\uc870\uc11d\ud45c"; if (kind == K_THINGS) return city::stage::ring().label(); return kind == K_MAGNUMS && eng::two() ? L"Automatics" : kKinds[kind].label; }
 
 enum Button { B_FAST_SWAP, B_CROSSHAIR, B_COUNT };
 struct ButtonDef {
@@ -112,7 +124,7 @@ struct ModelView { const wchar_t* file; float yaw, pitch; };
 const ModelView kModelViews[K_COUNT] = {
     {L"GUN_OPTION", 0.0f, 0.9f},      {L"SHOTGUN_OPTION", 0.0f, 0.35f}, {L"MAGNUM_OPTION", 0.0f, 0.9f},
     {L"UZI_OPTION", 0.0f, 0.9f},      {L"MEDI_OPTION", 0.0f, 1.0f},     {L"BIGMEDI_OPTION", 3.1416f, 0.3f},
-    {nullptr, 0.0f, 0.0f},            {L"HARPOON_OPTION", 1.5708f, 0.35f}, {L"M16_OPTION", 1.5708f, 0.35f},
+    {nullptr, 0.0f, 0.0f}, {nullptr, 0.f, 0.f}, {nullptr, 0.f, 0.f}, {nullptr, 0.f, 0.f}, {nullptr, 0.f, 0.f}, {L"HARPOON_OPTION", 1.5708f, 0.35f}, {L"M16_OPTION", 1.5708f, 0.35f},
     {L"ROCKET_OPTION", 0.0f, 0.35f},  {L"FLAREBOX_OPTION", 0.0f, 0.6f},
 };
 // The second game's pistols and automatics lie a quarter turn from the first one's in their files.
@@ -205,6 +217,10 @@ void publish() {
         const KindDef& k = kKinds[g_kind[i]];
         SlotState& s = v.s[i];
         if (g_kind[i] == K_FLARE) { s.have = v.flare_on; s.infinite = true; continue; }
+        if (g_kind[i]==K_TABLES) { s.have=account::tables && tide::paintBook; continue; }
+        if (g_kind[i] == K_THINGS) { s.have = !eng::two() && city::stage::ring().held != 0; continue; }
+        if (g_kind[i] == K_LAMP) { s.have = lamp::link().have; s.active = lamp::link().selected; continue; }
+        if (g_kind[i] == K_HOOK) { s.count = hook::link().metres; s.have = s.count > 0; s.active = hook::link().selected; continue; }
         if (!k.option) continue;                 // (a gun of the other game)
         const int carried = request(k.option);
         s.have = carried > 0;
@@ -265,6 +281,7 @@ int64_t __fastcall control_hook(int ticks, int demo) {
     hold = hold || map_hold;
     if (!hold) {
         g_held = false;
+        if (!demo && hook::link().pace) ticks = hook::link().pace(ticks);
         if (eng::two()) return g_orig_control(ticks, demo);
         const StageHooks& stage = stage_hooks();
         if (stage.before) shortage::spare(shortage::Stage, [&] { stage.before(demo); });
@@ -438,6 +455,10 @@ void apply(int target) {
     }
     if (target < 0 || target >= g_n) return;
     const int kind = g_kind[target];
+    if (kind == K_THINGS) { city::stage::ring().turn(1); return; }
+    if (kind == K_LAMP) { lamp::link().equip = true; return; }
+    if (kind == K_HOOK || kKinds[kind].gun || kind == K_FLARES) lamp::link().stow = true;
+    if (kind == K_HOOK) { hook::link().equip = true; return; }
     if (kind == K_FLARE) {
         if (flare_mod.available && flare_mod.on) flare_press_key();
         log("wheel: flare%s", flare_mod.available && flare_mod.on ? "" : " (the Flare mod is off: nothing)");
@@ -817,6 +838,9 @@ void text(const wchar_t* s, HFONT font, int cx, int cy, COLORREF col) {
 }
 
 void slot_count_text(int kind, const SlotState& s, bool flare_on, wchar_t* out, size_t n) {
+    if (kind == K_THINGS || kind==K_TABLES) { *out = 0; return; }
+    if (kind == K_LAMP) { wcscpy_s(out, n, s.active ? L"Lit" : L""); return; }
+    if (kind == K_HOOK) { swprintf_s(out, n, L"%d m", s.count); return; }
     if (kind == K_FLARE) {
         if (flare_on) swprintf_s(out, n, L"%d%%", flare_brightness());
         else wcscpy_s(out, n, L"off");
@@ -855,7 +879,16 @@ void centre_text(const View& v, int hl, wchar_t* title, wchar_t* sub, wchar_t* h
     }
     const int kind = g_kind[g_vis[hl]];
     const SlotState& s = v.s[g_vis[hl]];
+    if (kind==K_TABLES) {
+        wcscpy_s(title,n,g_korean ? L"\uc870\uc11d\ud45c" : L"Tide Tables");
+        wcscpy_s(sub,n,g_korean ? L"\ud0b9\uc2a4\ubbf8\uc5b4\ud56d 1997" : L"Kingsmere 1997");
+        wcscpy_s(hint,n,g_korean ? L"\ub193\uc544\uc11c \ud3bc\uce58\uae30" : L"Let go to read");
+        return;
+    }
+    if (kind == K_THINGS) { city::stage::ring().show(title, sub, hint, n); return; }
     wcscpy_s(title, n, name_of(kind));
+    if (kind == K_LAMP) { wcscpy_s(sub, n, L"Station Square, 23:47"); wcscpy_s(hint, n, s.active ? L"Hold Action to raise" : L"Carry at hip"); return; }
+    if (kind == K_HOOK) { wcscpy_s(sub, n, L"Kingsmere lifeboat, 1911"); wcscpy_s(hint, n, s.active ? L"Let go to stow" : L"Hold Look to aim"); return; }
     if (kind == K_FLARE) {
         wcscpy_s(sub, n, v.flare_on ? L"On her chest" : L"Off in Features");
         if (v.flare_on) swprintf_s(hint, n, L"Turn the wheel: %d%%", flare_brightness());
@@ -971,7 +1004,10 @@ void paint(const View& v, int hl, double px, double py, int spin_slot) {
         slot_count_text(kind, s, v.flare_on, cnt, 24);
         if (pictures) {   // picture above, the name and the count below it
             const float my = cy - d * 0.048f * tight();
-            if (kind == K_FLARE) flare_glow(cx, my, static_cast<float>(models().icon_size), v.flare_on);
+            if (kind == K_LAMP) text(L"23:47", g_f_label, int(cx), int(my), RGB(179,221,238));
+            else if (kind == K_THINGS) text(L"\u25ce", g_f_label, int(cx), int(my), RGB(235,194,115));
+            else if (kind == K_HOOK) text(L"\u2693", g_f_label, int(cx), int(my), RGB(235,194,115));
+            else if (kind == K_FLARE) flare_glow(cx, my, static_cast<float>(models().icon_size), v.flare_on);
             else if (has_model(kind) && k != spin_slot && !models().icon[kind].empty())
                 blit(models().icon[kind], models().icon_size, cx, my, s.have ? 1.f : 0.35f);
             text(label_of(kind), g_f_label, static_cast<int>(cx), static_cast<int>(cy + d * (g_many ? 0.037f : 0.052f)), name_col);
@@ -1007,6 +1043,14 @@ void paint(const View& v, int hl, double px, double py, int spin_slot) {
     wchar_t title[64], sub[96], hint[64];
     centre_text(v, hl, title, sub, hint, 64);
     const int c = static_cast<int>(cxw), cy = static_cast<int>(cyw);
+    wchar_t balance[32];account::format(balance,account::money()); // JOY account
+    text(balance,g_f_count,c,cy-d*98/1000,RGB(242,210,145));
+    if (unsigned bits=shore::kept.load()) { // JOY flats
+        int list[12],found=0;
+        for(int i=0;i<12;i++) if(bits&(1u<<i)) list[found++]=i;
+        auto& shell=shore::shells[list[(GetTickCount64()/2200)%found]];
+        text(g_korean ? shell.ko : shell.en,g_f_count,c,cy+d*112/1000,RGB(184,221,218));
+    }
     text(title, g_f_title, c, cy - d * 40 / 1000, hl >= 0 ? RGB(240, 200, 110) : RGB(180, 192, 198));
     text(sub, g_f_sub, c, cy + d * 16 / 1000, RGB(205, 205, 210));
     text(hint, g_f_sub, c, cy + d * 66 / 1000, RGB(150, 160, 168));
@@ -1024,6 +1068,11 @@ volatile ULONGLONG g_camera_mouse_until = 0;
 bool g_wheel_thread_started = false;
 
 LRESULT CALLBACK mouse_hook(int code, WPARAM w, LPARAM l) {
+    if (code==HC_ACTION && w==WM_MOUSEWHEEL && beacon::scope_open() && game_focused() &&
+        GetTickCount64()<g_camera_mouse_until) { // JOY beacon
+        beacon::wheel()+=static_cast<short>(HIWORD(reinterpret_cast<const MSLLHOOKSTRUCT*>(l)->mouseData))/WHEEL_DELTA;
+        return 1;
+    }
     if (code == HC_ACTION && g_open && GetTickCount64() - g_tick_ms < kStaleMs) {
         const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
         if (w == WM_MOUSEMOVE) {
@@ -1133,6 +1182,7 @@ int rest_icons(int d) {
 }
 
 keys::Pad g_pad;
+#include "tide_ring.inl" // JOY tide
 constexpr ULONGLONG kSpinFrameMs = 33;   // the pointed-at model is drawn again at most this often (about 30 a second)
 ULONGLONG g_spin_drawn = 0;
 
@@ -1159,7 +1209,9 @@ void tick() {
     const bool can = !town_editing() && wheel_mod.on && g_n > 0 && game_focused() && !menu_is_open() && !map_is_open() &&
                      now - g_level_ms < 300;
     const bool was = g_open;
-    wheel_key(down, can);
+    if (!g_open || !can) leaf=-1;
+    if (leaf<0) wheel_key(down,can);
+    else if (!reading(down)) g_open=false;
     if (g_open && !was) {
         if (by_back) keys::taken();
         g_open_ms = now;
@@ -1180,6 +1232,7 @@ void tick() {
     POINT o = {0, 0};
     ClientToScreen(g_game, &o);
     const int cw = cr.right - cr.left, ch = cr.bottom - cr.top;
+    if (leaf>=0) { show_table(o,cw,ch); return; }
     const int d = ring_size(cw, ch);
     if (!ensure_surface(d)) { hide(); return; }
     const int icon = rest_icons(d);
@@ -1196,6 +1249,10 @@ void tick() {
     const double pr = std::sqrt(px * px + py * py);
     uint64_t sig = 1469598103934665603ull;
     auto mix = [&](uint64_t x) { sig = (sig ^ x) * 1099511628211ull; };
+    if (hl >= 0 && hl < g_vn && g_kind[g_vis[hl]] == K_THINGS) {
+        city::stage::ring().turn(int(notches));
+        mix(unsigned(city::stage::ring().cursor.load()));
+    }
     mix(static_cast<uint64_t>(d));
     mix(static_cast<uint64_t>(hl + 1));
     if (pr > 0.14) mix(static_cast<uint64_t>(std::atan2(px, -py) * 90.0 + 1000.0));   // the pointer mark, 2 degree steps
@@ -1294,6 +1351,10 @@ void read_slots() {
         if (kind < 0) { log("wheel: unknown slot '%ls' in [wheel] slots, skipped", t); continue; }
         if (kind < K_HARPOON) g_kind[g_n++] = kind;
     }
+    if (lamp::link().test && g_n && g_n < kMaxSlots && std::find(g_kind, g_kind + g_n, K_LAMP) == g_kind + g_n) g_kind[g_n++] = K_LAMP;
+    if (g_n && g_n < kMaxSlots && std::find(g_kind, g_kind + g_n, K_THINGS) == g_kind + g_n) g_kind[g_n++] = K_THINGS;
+    if (g_n && g_n < kMaxSlots && std::find(g_kind,g_kind+g_n,K_TABLES)==g_kind+g_n) g_kind[g_n++]=K_TABLES;
+    if (hook::link().control && g_n && g_n < kMaxSlots && std::find(g_kind, g_kind + g_n, K_HOOK) == g_kind + g_n) g_kind[g_n++] = K_HOOK;
 }
 // The second game's own, when the mod goes along into it (engine.h): only what she carries is shown. The guns behind the last
 // gun, the flares behind them.
@@ -1448,8 +1509,13 @@ void wheel_key(bool down, bool can) {
     } else if (!down) {
         const double px = g_px, py = g_py;
         const int sel = wheel_target(px, py);
-        g_open = false;
         const int slot = sel >= 0 && sel < g_vn ? g_vis[sel] : -1;
+        if (slot>=0 && g_kind[slot]==K_TABLES && tide::paintBook && account::tables) {
+            leaf=0; printedLeaf=-1; g_key_prev=false;
+            InterlockedExchange(&g_notches,0);
+            return;
+        }
+        g_open=false;
         log("wheel: released, pointer (%.2f, %.2f) -> %ls; %ld mouse movements kept from the game", px, py,
             sel >= kButtonBase ? kButtons[sel - kButtonBase].name : (slot >= 0 ? kKinds[g_kind[slot]].key : L"nothing"),
             g_moves);

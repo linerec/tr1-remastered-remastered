@@ -24,6 +24,7 @@ import meshes
 import paint
 import plan
 import survey
+import yard
 import trg
 import trlev
 from assetlib.readers import patch_drv_sizes
@@ -164,7 +165,10 @@ class Land:
             c = self.f.h[(x-X0)*SUB:(x-X0)*SUB+3, (z-Z0)*SUB:(z-Z0)*SUB+3]
             low = c.min()
             cover = self.cover[(x-X0)*SUB:(x-X0)*SUB+2, (z-Z0)*SUB:(z-Z0)*SUB+2]
-            if cover.all() and x < 71 or low < plan.SEA-230 or x+1 > plan.coast_x(z+.5)-.6 and z > 247:
+            edge = plan.coast_x(z+.5)-.6 if z > 247 else 1e6
+            if z >= plan.BEND:
+                edge = max(plan.WALL_X, edge)
+            if cover.all() and x < 71 or low < plan.SEA-230 or x+1 > edge:
                 continue
             ok[x, z] = r
         return ok
@@ -680,11 +684,12 @@ class Land:
                 rec[k], rec[k+1] = heap.keep(heap.ix[rec[k]:rec[k]+rec[k+1]]) if rec[k+1] else (heap.at, 0)
             t.append(REC.pack(*rec))
         rooms.append(dict(sky, r44=b''.join(t)))
+        # The classic hill samples the original heap. Its indices still belong to the old room table.
+        self.classic_meshes()
         hd['rooms'], hd['amb'] = rooms, b''.join(amb)+hd['amb'][order[-1]:]
         hd['nsec'] = len(hd['amb'])//24
         hd['cnt1c'] = sum(r['m'] for r in rooms)
         hd['blob'] = heap.blob()
-        self.classic_meshes()
         assert len(L.floordata) < 65536
         phd = trlev.write_tr1(L)
         (out/'GYM.PHD').write_bytes(phd)
@@ -821,7 +826,9 @@ class Land:
         X, Z = plan.grid()
         old = np.pad(self.cover, ((0, 1), (0, 1)), mode='edge')
         sea = (Z > 247) & (X > plan.coast_x(Z)+.6) | (Z >= 128) & (Z <= 247) & (X > 178) & ~old | (Z < 128) & (X > 151) & ~old
-        h = np.where(sea & (h > -5100), -5100, h).astype('<i2')
+        sea |= (Z >= plan.NORTH) & (X > plan.WALL_X)
+        bed = np.where(Z >= plan.NORTH, self.f.h, -5100)
+        h = np.where(sea, np.minimum(h, bed), h).astype('<i2')
         self.kind[sea] = KIND['water']
         for x, z in [*self.floors, *(k for k, v in self.bars.items() if v)]:                 # a house, a wall, a trunk: the block keeps its own floor
             if 0 <= (x-X0)*SUB+1 < h.shape[0] and 0 <= (z-Z0)*SUB+1 < h.shape[1]:
@@ -835,7 +842,7 @@ class Land:
                     own = 2560-q.sectors[a*q.nz+b][3]*256
                     if abs(own-int(h[i+1, j+1])) > 560 or np.ptp(self.f.h[i:i+3, j:j+3]) > 620:                              # a bench, a lamp, a trunk: the block keeps its own floor
                         h[i+1, j+1] = -32768
-        more = b''.join(tag+struct.pack('<I', len(data))+data for tag, data in life.parts(self))+join.part(self)
+        more = b''.join(tag+struct.pack('<I', len(data))+data for tag, data in life.parts(self))+join.part(self)+yard.part()
         (out/'GYM.LND').write_bytes(struct.pack('<4siiiiiI', b'LND1', X0, Z0, *h.shape, SUB, phd)+bytes(bits)+h.tobytes()+self.kind.tobytes()+more)
 
     def kinds(self):
@@ -888,7 +895,7 @@ class Land:
 
 def steps(land, out):
     """All of a build, in order. Whoever runs it otherwise than main() takes this list."""
-    return [lambda: noon.turn(land), land.lychgate, land.garden, land.forecourt, *([lambda: gate.build(land)] if GATE else []), land.rooms,
+    return [lambda: noon.turn(land), land.lychgate, lambda: yard.open_plots(land), land.garden, land.forecourt, *([lambda: gate.build(land)] if GATE else []), land.rooms,
             lambda: dress.before(land), lambda: dress.dress(land), land.sea, land.ground, land.kinds, land.ground_sectors, land.beach_sectors,
             land.doors, land.portals, land.items, lambda: land.write(out)]
 

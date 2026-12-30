@@ -2,7 +2,7 @@
 // The animation supplies the targets. Integrate free limbs once per control
 // tick, then solve contact on the final pose, including the hand markers.
 #pragma once
-#include "posture.h"
+#include "joint_limits.h"
 namespace trmod { namespace filmcontact {
 using namespace posture;
 
@@ -95,6 +95,43 @@ inline float clear(Joint* j) {
     }
     return maxDepth;
 }
+inline Mat blend_turn(Mat a, Mat b, float t) {
+    using namespace street::blend_detail;
+    return quatToMat(slerpQuat(matToQuat(a),matToQuat(b),t));
+}
+inline float degrees(Mat m) {
+    return std::acos(joint_limits::bound((m.x.x+m.y.y+m.z.z-1)*.5f,-1,1))/joint_limits::degree;
+}
+// The fifteen-piece rig has no moving clavicle. Leave a little room
+// before the arm meets the ear, and stop a backward reach at the shoulder.
+inline float shoulder(V local) {
+    const float back=soft((-local.z/std::fmax(.001f,std::hypot(local.x,local.z))-.45f)/.5f);
+    return 172.f-105.f*back;
+}
+inline void limits(Joint* j) {
+    const Mat chest=square(j[Chest].r);
+    const float neck=degrees(chest.inv()*j[Head].r);
+    if (neck>80) j[Head].r=blend_turn(chest,j[Head].r,80/neck);
+    joint_limits::mend(j);
+    for (int k : {ArmR,ArmL}) {
+        Joint* a=j+k;
+        const V u=unit(a[1].p-a->p);
+        const float lift=std::acos(joint_limits::bound(dot(u,chest.y),-1,1))/joint_limits::degree;
+        const float cap=shoulder(chest.inv()*u);
+        if (lift<=cap) continue;
+        const Mat r=spin(unit(cross(u,chest.y),chest.x),(lift-cap)*joint_limits::degree);
+        for (int n=0;n<3;++n) {
+            a[n].r=r*a[n].r;
+            a[n].p=a->p+r*(a[n].p-a->p);
+        }
+    }
+}
+// Always write the result, even when the collision pass did nothing.
+// Gravity, retargeting, collar and hand contact can all change the hinge.
+inline void finish(Joint* j) {
+    clear(j);
+    limits(j);
+}
 struct Particle {
     V p{}, v{};
     void fall(V target,float spring,float dt) {
@@ -113,11 +150,12 @@ struct Rest {
         last=time;
         for (int k=0;k<2;++k) {
             Joint* a=j+(k ? ArmL : ArmR);
+            const float free=k ? 1.f : 1.f-reaching;
+            if (free<=0) continue;
             const V s=a[0].p, e=a[1].p, w=a[2].p;
             const float b=norm(e-s),c=norm(w-e);
-            const float free=k ? 1.f : 1.f-reaching;
             Particle &u=elbow[k], &v=wrist[k];
-            if (reset || free<.001f) { u={e,{}}; v={w,{}}; }
+            if (reset) { u={e,{}}; v={w,{}}; }
             for (int t=0;t<steps;++t) {
                 const V was=u.p, old=v.p;
                 u.fall(e,145,dt); v.fall(w,105,dt);
@@ -132,7 +170,7 @@ struct Rest {
                 }
                 if(dt>0) { u.v=(u.p-was)*(1.f/dt); v.v=(v.p-old)*(1.f/dt); }
             }
-            if (free>0) fit(a,e+(u.p-e)*free,w+(v.p-w)*free);
+            fit(a,e+(u.p-e)*free,w+(v.p-w)*free);
         }
     }
 };

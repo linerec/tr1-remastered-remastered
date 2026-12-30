@@ -490,12 +490,12 @@ Sheet sheet_of(const View& v) {
         }
         act(L"{updown}", L"Choose"); act(L"{enter}", L"Switch"); act(L"{reset}", L"Recommended", KEY_R); act(L"{back}", L"Done", KEY_ESC);
     } else if (v.screen == S_CHEATS) {
-        s.title = W(v.roads ? L"Driving checkpoints" : L"Cheats");
-        s.under = W(v.roads ? L"Keep your ride. On foot, start in a Wendover." : L"never saved");
+        s.title = W(v.cheat_page == 2 ? L"Driving checkpoints" : v.cheat_page == 1 ? L"Places in Kingsmere" : L"Cheats");
+        s.under = W(v.cheat_page == 2 ? L"Keep your ride. On foot, start in a Wendover." : v.cheat_page == 1 ? L"On foot. The gates behind you open as well." : L"never saved");
         s.about_lines = 0;
         s.accent = look::Red;
         s.at = s.anchor = v.cheat_sel;
-        bool parted = false;
+        bool parted = v.cheat_page == 1;
         for (int i = 0; i < v.cheat_n; ++i) {
             const Cheat& h = v.c[i];
             Row r;
@@ -503,12 +503,13 @@ Sheet sheet_of(const View& v) {
             r.kind = h.action ? 6 : 0;
             r.on = h.on;
             r.value = h.action ? W(h.button ? h.button : L"GIVE") : L"";
-            if (h.action && !parted && i) { r.group = L" "; parted = true; }
+            if (h.group) r.group = W(h.group);
+            else if (h.action && !parted && i) { r.group = L" "; parted = true; }
             r.what = HIT_CHEAT;
             r.index = i;
             s.rows.push_back(r);
         }
-        act(L"{updown}", L"Choose"); act(L"{enter}", v.roads ? L"Drive" : L"Do it"); act(L"{back}", L"Back", KEY_ESC); act(L"{menu}", L"Close", KEY_CHEATS);
+        act(L"{updown}", L"Choose"); act(L"{enter}", v.cheat_page == 2 ? L"Drive" : v.cheat_page == 1 ? L"Go" : L"Do it"); act(L"{back}", L"Back", KEY_ESC); act(L"{menu}", L"Close", KEY_CHEATS);
     } else {
         static const wchar_t* const name[] = {L"Graphics", L"World", L"Weather and time", L"AI companion", L"Kingsmere", L"Films"};
         s.title = W(name[v.rock_panel >= 0 && v.rock_panel < 6 ? v.rock_panel : 0]);

@@ -1,0 +1,537 @@
+; Bell Weather. Fixed views across the gallery look east. Six and seven are
+; separate, adjacent catches so the player chooses by walking along the rail.
+[quest]
+level = 0
+
+[npc line_verger]
+citizen = yes
+name = The verger
+
+[zone line_portrait]
+area = 42.94 44.92 43.99 45.48
+height = -1590 -1030
+
+[zone line_case]
+area = 42.83 44.28 43.99 44.92
+height = -1590 -1030
+
+[zone line_roll]
+area = 42.94 43.85 43.99 44.28
+height = -1590 -1030
+
+[zone line_six]
+area = 42.83 44.601 43.99 44.92
+height = -1590 -1030
+
+[zone line_seven]
+area = 42.83 44.28 43.99 44.601
+height = -1590 -1030
+
+[zone line_library]
+area = 42.3 47.03 44.7 48.6
+height = -1770 -1070
+
+[zone line_talk]
+area = 149.9 63.6 153 66.48
+
+[zone line_gate]
+area = 117.1 78.1 119.9 80.95
+height = -2750 -1980
+
+[zone line_organ]
+area = 116 83 117 84
+height = -3320 -3010
+
+[zone line_rest]
+area = 111 83 112 84
+height = -6260 -6030
+
+[zone line_landing]
+area = 113 81 114 82
+height = -9440 -9070
+
+[zone line_window]
+area = 112 81 113.88 82.12
+height = -9580 -7890
+
+[zone line_south]
+area = 110 76.1 115.9 80.99
+height = -3550 -1890
+
+[zone line_nave]
+area = 115 79.6 124 85.4
+height = -8640 -5690
+
+[zone line_clockface]
+area = 71 44.9 80 48.8
+height = -2450 940
+
+[zone line_bow]
+area = 124 80 127.4 84.9
+height = -7850 -5760
+
+[talk line_thirteen]
+on = auto
+when = line_extra, !line_owned
+captions = yes
+say = lara: Eleven, twelve… Thirteen? St Bride's. Someone's up there.
+say = winston: The museum key's on a string up there, Madam. I fancy someone's caught the wrong string.
+
+; Whoever has taken the thrower in an earlier game finds the gallery shut again, and the bell as talkative.
+[talk line_thirteen_again]
+on = auto
+when = line_extra, line_owned, prologue, !called, !museum_seen
+captions = yes
+once = yes
+say = lara: Thirteen again. St Bride's.
+say = winston: I shut the gallery for the dusting, Madam. The lever in the tower is, I regret, still the only way in.
+
+[talk line_door]
+on = use line_library
+when = !line_owned
+camera = none
+prompt = Read the brass plate
+say = -: Museum. For admission, pull the lever at the top of St Bride's. For complaints, see the verger.
+say = lara: I remember the string. I don't remember it being quite that long.
+
+[talk line_getkey]
+on = use line_talk
+when = !line_owned, !line_little
+npc = winston
+camera = over_npc
+prompt = Ask Winston about the little key
+say = lara: Winston, do you still have that key on your watch chain?
+say = winston: The one for the lifeboat case? Hold this, please.
+say = -: He unhooks the watch and gives her the chain.
+say = lara: I only need the key.
+say = winston: You said that about the front door. I found it in a trout.
+do = set line_little
+do = note The little key fits the case. The lever at St Bride's opens the gallery.
+
+[talk line_verge]
+on = enter line_gate
+when = !line_owned
+once = yes
+captions = yes
+say = line_verger: I said a short pull. The bell's had thirteen and your museum door's still shut, I bet.
+say = lara: Shall I go up?
+say = line_verger: Mind the organ. My husband went up the keys and came down the pedals.
+
+[talk line_console]
+on = enter line_organ
+when = !line_owned
+once = yes
+captions = yes
+say = lara: Two clean handprints on the gallery. And a third. He did have trouble.
+
+[talk line_breath]
+on = enter line_rest
+when = !line_owned
+once = yes
+captions = yes
+say = lara: Someone's left a saucer here. Just the size of my elbow.
+
+[talk line_switch]
+on = enter line_landing
+when = !line_owned
+once = yes
+captions = yes
+say = lara: I know that knot. He used to tie my shoelaces like that. The lever on the east wall.
+
+[talk line_card]
+on = use line_case
+when = !line_owned, !line_little, !line_read
+camera = view 43.36 -1924 44.6 look 43.87 -1870 44.6
+prompt = Read the lifeboat card
+say = -: Line thrower, Kingsmere lifeboat, 1911. Saved forty-one. In working order. Please do not.
+say = lara: A keyhole for Winston. And two catches for the rest of us.
+say = -: How many went to sea? Six to port. Seven to starboard. The crew photograph is to the left.
+do = set line_read
+do = note Six by the photograph, seven by the list. Winston has the key.
+
+[talk line_photo]
+on = use line_portrait
+camera = view 43.61 -1967 45.02 look 43.95 -1956 45.01
+prompt = Look closely at the crew
+say = lara: Six oilskins. And a seventh pair of boots. Who took this?
+say = -: In pencil. “All seven of us came back in our socks. Nell took the plate. We gave our boots away.”
+do = set line_photo_seen
+
+[talk line_list]
+on = use line_roll
+camera = view 43.63 -1910 44.19 look 43.95 -1890 44.19
+prompt = Read the scratched name
+say = lara: Forty-one. Someone's scratched out Nell Fenn.
+say = -: A pinhole in each corner of a little slip. “She rowed us home. Put her with the crew.”
+say = lara: They pulled her out and she took an oar. Both lists, surely.
+do = set line_nell
+
+[talk line_wrong]
+on = use line_six
+when = line_read, !line_owned, !line_little
+camera = none
+prompt = Port catch · Six
+say = -: A short, polite click. The catch springs back.
+say = lara: I've counted faces. Let's try feet.
+
+[talk line_right]
+on = use line_seven
+when = line_read, !line_owned, !line_little
+camera = view 43.57 -1914 44.52 look 43.89 -1904 44.6
+prompt = Starboard catch · Seven
+say = lara: Seven. There's a place in the boat for the photographer.
+say = -: The brass tongue drops. Under the barrel, a bit of stocking darned into the sling.
+do = set line_release
+do = play line_take
+
+[talk line_key]
+on = use line_case
+when = line_little, !line_owned
+camera = view 43.57 -1890 44.56 look 43.89 -1895 44.6
+prompt = Turn Winston's little key
+say = -: Line thrower, Kingsmere lifeboat, 1911. Saved forty-one. In working order. Please do not.
+say = lara: Oh, Winston. You've oiled it.
+do = set line_release
+do = play line_take
+
+[talk line_take]
+on = auto
+when = line_release, !line_owned
+camera = view 43.57 -1930 44.48 look 43.88 -1908 44.6
+say = lara: I'll leave a receipt. “Out on service.”
+say = lara: Twenty-two metres. From the south window at St Bride's, that ought to reach the eaves.
+do = set line_owned
+do = note Out on service · St Bride's south window or the coach house clock
+
+[talk line_receipt]
+on = use line_case
+when = line_owned
+camera = view 43.55 -1910 44.6 look 43.92 -1900 44.6
+prompt = Read Lara's receipt
+say = -: Out on service. If required, ring once. P.S. Nell Fenn goes on both lists. L.C.
+
+[talk line_practice]
+on = enter line_south
+when = line_ready, !line_rang
+once = yes
+captions = yes
+say = lara: The little wheel over the window. Then the slate roof, the clock and back for the brass ring.
+
+[talk line_out]
+on = enter line_window
+when = line_ready, !line_rang
+once = yes
+captions = yes
+say = lara: The little wheel at the top of the right-hand opening. I can put a line through there.
+
+; The two openings in church.py are view portals, with no floor-sector door.
+; On the lower ledge only, a cut down the outside of the tower. The landing on
+; grass is checked by set_down. The lever one step higher keeps its own Action.
+[zone line_sill]
+area = 112.04 81.04 112.98 81.99
+height = -8370 -8040
+
+[talk line_lower]
+on = use line_sill
+when = line_ready, line_sheave
+camera = view 112.26 -10760 80.38 look 112.26 -11139 80.94
+prompt = Pay out through the south window
+say = lara: Seventeen metres and a little to spare. Mind the roses.
+do = fade out 380
+do = put lara 112.26 79.56 -2304 86
+do = fade in 440 on
+do = look 118 80 -5888 2.4
+
+[talk line_first]
+on = auto
+when = line_owned, line_fired, !line_rang
+captions = yes
+say = lara: That little kick. Just like starting the mower.
+
+[talk line_ridge]
+on = enter line_nave
+when = line_owned
+once = yes
+captions = yes
+say = lara: Down there it's a church. Up here it's a ship. Look at the bow over the altar.
+
+[talk line_east]
+on = enter line_bow
+when = line_owned
+once = yes
+captions = yes
+say = lara: And there are the white cliffs. I never knew how close they were.
+do = look 112.26 80.79 -9790 2.5
+
+[talk line_roof]
+on = enter line_clockface
+when = line_owned
+once = yes
+captions = yes
+say = lara: Four faces, and the same time on all of them. Winston must have been up here.
+do = look 112.26 80.79 -9790 3
+
+[talk line_slates]
+on = auto
+when = line_slate_roof, !line_clock_roof, !line_rang
+captions = yes
+say = lara: There's the coach house clock. Perhaps from up there I can see both hands.
+
+[talk line_both]
+on = auto
+when = line_clock_roof, line_slate_roof, !line_rang
+captions = yes
+say = lara: Both roofs. Now, one pull on that brass ring under the south window.
+
+[talk line_answer]
+on = auto
+when = line_rang, !line_thanks
+captions = yes
+say = winston: One stroke, Madam. Shall I send help?
+say = lara: Two dry pairs of socks, please. And a pencil.
+say = winston: I have put her name back already. Both lists.
+say = lara: Look at the roofs of Kingsmere. I could go all the way to Tide Tables without crossing a road.
+do = set line_thanks
+
+; Two catches apiece, in either order. A bite is remembered even on a walk
+; before the conversation. The five rewards only change hands in person.
+[npc line_sails]
+looks = woman 162
+name = Dora Nett
+reach = 0
+
+[npc line_docker]
+looks = docker 274
+name = Glyn Keel
+reach = 0
+
+[npc line_tuner]
+looks = man 147
+name = Clive Papworth
+reach = 0
+
+[npc line_jack]
+looks = oldman 115
+name = Walter Tranter
+reach = 0
+
+[occasion line_store]
+title = Measuring the tide
+cast = line_sails 18.63 758.16 87 work
+when = line_owned, !line_rope, line_near_rope
+
+[occasion line_yard]
+title = Quay shift
+cast = line_docker 289.42 759.74 -95 wait 2560
+when = line_owned, !line_winch, line_near_winch
+
+[occasion line_shop]
+title = The tuner at the door
+cast = line_tuner 18.44 759.5 100 listen
+when = line_owned, !line_felt, line_near_felt
+
+[occasion line_shoes]
+title = Up at the gallery
+cast = line_jack 15.1 767.06 121 stand
+when = line_owned, !line_chalk, line_near_chalk
+
+; The man in the coat is Kit. His hours remain those of highstreet.quest.
+; After the shop closes he answers through the letter slot.
+[zone line_tide]
+area = 18.38 757.36 20.1 758.87
+pin = 2459
+
+[zone line_quay]
+area = 288.98 758.35 290.8 760.84
+pin = 2560
+
+[zone line_piano]
+area = 18.28 759 20.01 760.22
+pin = 2382
+
+[zone line_jacks]
+area = 14.9 766.55 16.53 768.2
+pin = 1603
+
+[zone line_twins]
+area = 16.88 761.83 18.58 763.33
+pin = 2136
+
+[errand line_soundings]
+npc = line_sails
+secret = yes
+title = A fathom to spare
+steps = line_measure line_splice
+
+[talk line_measure]
+on = use line_tide
+when = line_owned, !line_rope
+once = yes
+camera = none
+prompt = Show the splice to the chandler
+say = line_sails: My dad made that splice. I'd know it in the dark. He left a lump for your thumb.
+say = lara: How much can I get on this drum?
+say = line_sails: Let's see how it lays. Catch the stone above Mapstone Maps, then the eaves over the milk bottles up the hill. Either end first.
+say = lara: And if it bunches?
+say = line_sails: Well, that's why I picked two shops with nice wide pavements.
+do = note Catch high at Mapstone Maps and the milk bottles. Back to Tide Tables.
+
+[talk line_maps_hit]
+on = auto
+when = seen line_measure, line_maps, !line_milk, !line_rope
+captions = yes
+say = lara: Neat as a bobbin. Now up past the clocks to the milk bottles.
+
+[talk line_milk_hit]
+on = auto
+when = seen line_measure, line_milk, !line_maps, !line_rope
+captions = yes
+say = lara: There's the lump. Mapstone Maps next, downhill.
+
+[talk line_splice]
+on = use line_tide
+when = seen line_measure, line_maps, line_milk, !line_rope
+camera = none
+prompt = Let Dora feel the last turn
+say = line_sails: Room for eight more metres if we take the heart out. Here, I've a hollow braid.
+say = lara: Leave me the lump, will you?
+say = line_sails: I couldn't do it any other way.
+do = set line_rope
+do = note Thirty metres · Glyn works beside the green crane at Ocean Quay
+
+[errand line_shifts]
+npc = line_docker
+secret = yes
+title = Changing shifts
+steps = line_shift line_speed
+
+[talk line_shift]
+on = use line_quay
+when = line_owned, !line_winch
+once = yes
+camera = none
+prompt = Ask the driver about the ratchet
+say = line_docker: That pawl's missing every other tooth. Can you hear it?
+say = lara: Only when I stop listening to you.
+say = line_docker: Fair. Try the crossbars on my green crane and the blue one along the quay. I want to hear it coming and going.
+do = note Ocean Quay · Catch high on green and blue, then speak to Glyn
+
+[talk line_tick]
+on = auto
+when = seen line_shift, line_green, !line_blue, !line_winch
+captions = yes
+say = lara: Tick, nothing, tick. The blue one's further out to sea.
+
+[talk line_speed]
+on = use line_quay
+when = seen line_shift, line_green, line_blue, !line_winch
+camera = none
+prompt = Wind the drum for Glyn
+say = line_docker: Two little springs under the pawl. One's been on holiday since Easter.
+say = -: He doubles the spring and fits a taller gear.
+say = lara: That's quick. How do you get down from your cab?
+say = line_docker: Very slowly. I've got tea.
+do = set line_winch
+do = note Fast winch · Clive at Papworth Pianos knows about noise
+
+[errand line_soft]
+npc = line_tuner
+secret = yes
+title = The rest between notes
+steps = line_listen line_hush
+
+[talk line_listen]
+on = use line_piano
+when = line_owned, !line_felt
+once = yes
+camera = none
+prompt = Let Clive hear the iron
+say = line_tuner: Would you play the pub for me?
+say = lara: Is it in tune?
+say = line_tuner: Let's find out. A catch above my pianos and another above the pub across the street, down a little. Listen after it bites.
+do = note Two echoes · Papworth Pianos and the pub across the street
+
+[talk line_echo]
+on = auto
+when = seen line_listen, line_pub, line_keys, !line_felt
+captions = yes
+say = lara: The very same little rattle. It's coming from the hinge.
+
+[talk line_hush]
+on = use line_piano
+when = seen line_listen, line_pub, line_keys, !line_felt
+camera = none
+prompt = Ask about the aftersound
+say = line_tuner: A piano has eighty-eight perfectly good reasons to make a noise. A hinge hasn't one.
+say = -: Felt at each hinge. Four little rubber shoes.
+say = lara: Do you do boots?
+do = set line_felt
+do = note Quiet grapnel · Walter is outside the gallery up the hill
+
+[errand line_dust]
+npc = line_jack
+secret = yes
+title = White cuffs
+steps = line_slate line_chalkbag
+
+[talk line_slate]
+on = use line_jacks
+when = line_owned, !line_chalk
+once = yes
+camera = none
+prompt = Compare hands with Walter
+say = line_jack: Smooth palms. How do you stay up there?
+say = lara: I try not to think about it.
+say = line_jack: Hang your iron above the gallery, then above the star sign across and down the hill. See which leaves your hands worse.
+do = note Catch high on the gallery and the star sign. Show Walter your hands.
+
+[talk line_white]
+on = auto
+when = seen line_slate, line_star, line_gallery, !line_chalk
+captions = yes
+say = lara: White dust. The gallery's been pointed. The star's as slick as a fish.
+
+[talk line_chalkbag]
+on = use line_jacks
+when = seen line_slate, line_star, line_gallery, !line_chalk
+camera = none
+prompt = Hold out both hands
+say = line_jack: Here. Rub a pinch in before it rains. Keep the bag under your coat.
+say = lara: Does it wash out?
+say = line_jack: After thirty years? I'll let you know.
+do = set line_chalk
+do = note Climbing chalk · Ask at Lost Property once the clocks agree
+
+[errand line_watch]
+npc = slow_coat
+secret = yes
+title = A knot that tells the time
+steps = line_watchmaker line_knot
+
+[talk line_watchmaker]
+on = use line_twins
+when = seen slow_done, line_owned, !line_tied
+once = yes
+camera = none
+prompt = Ask Kit about the sailor's knot
+say = slow_coat: I used to moor ships' clocks. You can't screw a clock to a bulkhead if you want it to keep time.
+say = lara: And if you wanted it three minutes slow?
+say = slow_coat: You'd ask my sister. Try a pull over the shop and a low one by the rail at Bankside. I need to see the twist it puts in the line.
+do = note Lost Property roof and Bankside rail · Come back to Kit
+
+[talk line_twist]
+on = auto
+when = seen line_watchmaker, line_rail, line_clock, !line_tied
+captions = yes
+say = lara: The line's turned twice. The little brass eye hasn't turned at all.
+
+[talk line_knot]
+on = use line_twins
+when = seen slow_done, seen line_watchmaker, line_rail, line_clock, !line_tied
+camera = none
+prompt = Hold the line for Kit
+say = slow_coat: Eye through the bight, twice round the rail. Now pull the loose end.
+say = lara: It's holding.
+say = slow_coat: Till morning. When Joyce opens up, she'll want her rail back.
+do = set line_tied
+do = note A line of your own · Tie off at a rail or bollard until morning

@@ -65,9 +65,15 @@ struct File {
         _fseeki64(f, 0, SEEK_END);
         const long long n = _ftelli64(f);
         _fseeki64(f, 0, SEEK_SET);
-        const bool sized = n > 32 && n < 1ll << 31;
-        if (sized) raw.resize(size_t(n));
-        const bool ok = sized && fread(raw.data(), 1, raw.size(), f) == raw.size();
+        constexpr long long limit = 1ll << 31; // JOY net
+        if (n <= 32 || n >= limit) {
+            fclose(f);
+            raw.clear();
+            why = "size " + std::to_string(n) + " bytes, limit " + std::to_string(limit) + " bytes";
+            return false;
+        }
+        raw.resize(size_t(n));
+        const bool ok = fread(raw.data(), 1, raw.size(), f) == raw.size();
         fclose(f);
         if (!ok || memcmp(raw.data(), "TRCITY01", 8)) { why = "not a city"; raw.clear(); return false; }
         uint32_t h[6];

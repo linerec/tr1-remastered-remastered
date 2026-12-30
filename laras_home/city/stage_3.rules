@@ -1,0 +1,34 @@
+# reach start kc_storm/neck_kc_shed
+# reach goal kc_storm/neck_kc_coats
+# The middle tide is the old keeper's setting.
+enter kc_storm first : level kc_water -2.4 ; level k3_tide -2.4 ; beast inspector 1
+enter kc_storm if !penned & !gate3 : beast fish 1
+use sw_pen if level kc_drain k3_tide >= -2.5 & level kc_drain k3_tide <= -2.3 & !penned : set penned ; work k3_net 1 ; calm fish
+take sluice : work k3_return 1
+use sw_keeper if !did sw_keeper needs sluice : work k3_wheel 1 ; level kc_water 3.1 ; level k3_tide 3.1 ; work k3_head 1 ; beast brolly 1 2 3
+use sw_head if !dog & level kc_drain k3_tide > 3 needs sluice : work k3_lock 1 for 6
+use sw_dog if !dog & level kc_drain k3_tide > 3 needs sluice : set dog ; work k3_lock 1 ; work k3_link 1 ; work k3_float 1
+use st_boxkey if dog & level kc_storm kc_water > 3 needs sluice : set keyfree
+use sw_keeper if dog & !draining needs boxkey : set draining ; level kc_water -7.9 ; level k3_tide -7.9 ; work k3_float 0 ; work k3_relief 1
+use sw_rack if draining & level kc_storm kc_water > -7.89 needs boxkey : set unlatched
+use sw_intake if draining & !unlatched : work k3_grill1 1 for 5.8
+use sw_bleed if draining & !unlatched : work k3_grill2 1 for 6.2
+use sw_bypass if draining & level kc_drain k3_tide < -7.8 needs boxkey : set unlatched ; work k3_grill1 1 ; work k3_grill2 1
+use sw_box if unlatched & level kc_storm kc_water < -7.8 needs boxkey : work k3_box 1
+use st_token3 if did sw_box & level kc_storm kc_water < -7.8 needs boxkey : set drybox
+take token3 : level kc_water 3.1 ; level k3_tide 3.1 ; work k3_float 1 ; work k3_tray 1 ; shut k3_relief
+use sw_east3 needs token3 : work k3_stop 1 for 9
+use sg_3 if did sw_box needs token3 : work kg_3 1 ; gate 3 ; calm fish ; calm brolly
+
+# The waiting line. Nobody here is a target.
+when gate4 : set turned4 ; work k3_shaft 1
+when gate5 : set turned5 ; work k3_shelter 1
+when gate4 & gate5 : work k3_throat 1
+enter kc_throat if five & !inspector : beast inspector 1 ; lamps kc_throat 0
+use sw_west : work k3_west 1 for 9 ; work k3_scale0 1 ; work k3_scale1 0
+use sw_east : work k3_east 1 for 9 ; work k3_scale2 1 ; work k3_scale1 1
+use sw_litw : lamps kc_throat 1
+use sw_lite : lamps kc_throat 1
+# Keep the signal interaction in the clerk story so its train, ticket and quiet mode agree.
+when green : work k3_red 1 ; work k3_green 1 ; lamps kc_wait 1 ; lamps kc_throat 1
+

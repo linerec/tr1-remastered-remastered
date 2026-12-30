@@ -7,6 +7,7 @@
 #include "common.h"
 #include "engine.h"
 #include "dash_input.h"
+#include "stride.h" // JOY stride
 #include "keys.h"
 #include "testctl.h"
 
@@ -23,8 +24,8 @@ struct DashTick {
     float acc = 0.f;
 };
 DashTick& dash_tick() {
-    static DashTick state[2];
-    return state[eng::two() ? 1 : 0];
+    static DashTick state[3];
+    return state[eng::index()];
 }
 
 bool dash_init() {
@@ -65,6 +66,7 @@ int ground_state() {
 void dash_pre() {
     DashTick& tick = dash_tick();
     tick.held = tick.borrowed = false;
+    if (!eng::three()) stride::link().dash = 1; // JOY stride
     if (!dash_mod.on || town_editing() || menu_is_open() || input_gate_active() ||
         (!testctl::background_window() && !game_focused()) || !down(g_vk)) return;
     __try {
@@ -79,6 +81,7 @@ void dash_pre() {
             tick.borrowed = true;
         }
         tick.held = true;
+        if (!eng::three()) stride::link().dash = g_speed; // JOY stride
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         dash_mod.on = false;
         log("dash: access violation reading movement; disabling");
@@ -88,7 +91,7 @@ void dash_pre() {
 void dash_post() {
     DashTick& tick = dash_tick();
     __try {
-        if (tick.held && dash_mod.on && ground_state() == tr1::ST_RUN) {
+        if (tick.held && dash_mod.on && ground_state() == tr1::ST_RUN && (eng::three() || eng::two() || !stride::link().single)) { // JOY stride
             tick.acc += g_speed - 1.f;  // fractional factors alternate between 0 and 1 extra steps
             const int n = static_cast<int>(tick.acc);
             tick.acc -= static_cast<float>(n);
@@ -106,6 +109,6 @@ void dash_post() {
 
 }  // namespace
 
-Mod dash_mod = {"dash", "Dash (hold Shift)", dash_init, dash_pre, dash_post, nullptr, false, false, BOTH_ON_FOOT};
+Mod dash_mod = {"dash", "Dash (hold Shift)", dash_init, dash_pre, dash_post, nullptr, false, false, BOTH_ON_FOOT, true};
 
 }  // namespace trmod

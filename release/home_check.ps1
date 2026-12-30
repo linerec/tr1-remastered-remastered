@@ -32,7 +32,7 @@ function Assert-HomeRecipe([string]$Folder, [string]$Catalog) {
             if ($info.prior.($Matches[1]) -cnotcontains $Matches[2]) { throw "Unknown prior file $line" }
         } elseif ($line -cmatch '^gone (\S+)$') {
             if ($info.gone -cnotcontains $Matches[1] -or $info.files.($Matches[1])) { throw "Unexpected removal $line" }
-        } elseif ($line -cmatch '^need ((?:trr_city|trr_films/models|trr_films/sets/[a-z0-9_]+)/[a-z0-9_.]+) [1-9][0-9]* ([a-f0-9]{64})$') {
+        } elseif ($line -cmatch '^need (trr_city/sea/(?:answer|call|coin|knock|visit|whale)\.ogg|(?:trr_city|trr_films/models|trr_films/sets/[a-z0-9_]+)/[a-z0-9_.]+) [1-9][0-9]* ([a-f0-9]{64})$') {
             if ($info.needs.($Matches[1]) -cne $Matches[2]) { throw "Unreviewed companion file $line" }
         } elseif ($line -cnotmatch '^(TRRH1|done|end|(word|copy|vertices|frames|tile|layer|repeat|rider|grips|pages|objects|rooms|meshes|scene|dds|nav|lighting|estate|first|town|weave|delta)( [0-9]+){1,10})$') {
             throw 'Malformed Home recipe'

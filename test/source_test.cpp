@@ -22,11 +22,7 @@ static int look(const std::wstring& folder, const wchar_t* name, bool say) {
     return lines;
 }
 int main() {
-    wchar_t me[MAX_PATH];
-    GetModuleFileNameW(nullptr, me, MAX_PATH);              // build\source_test.exe
-    std::wstring root = me;
-    for (int k = 0; k < 2; ++k) root.erase(root.find_last_of(L'\\'));
-    const std::wstring src = root + L"\\src\\";
+    const std::wstring src = L"src\\";  // The runner starts each test at the tree root.
     int files = 0, bad = 0;
     for (const wchar_t* kind : {L"*.cpp", L"*.h", L"*.inl"}) {
         WIN32_FIND_DATAW d;

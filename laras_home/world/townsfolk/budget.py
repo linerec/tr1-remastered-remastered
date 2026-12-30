@@ -8,7 +8,8 @@ Real seconds here (time.time), never the town's clock. The counts outlive a rest
 import time
 
 FREE, PLAN, CHEAP, DEAR = 'free', 'plan', 'cheap', 'dear'
-LIMITS = {FREE: (0, 0), PLAN: (40_000, 160_000), CHEAP: (90_000, 400_000), DEAR: (30_000, 120_000)}     # tokens an hour, a day; 0 none
+# Tokens an hour, a day; 0 none. One exchange of an open talk (live.py) counts about 1,500: its cached part a tenth.
+LIMITS = {FREE: (0, 0), PLAN: (300_000, 1_500_000), CHEAP: (240_000, 1_200_000), DEAR: (90_000, 400_000)}
 SMALL_MODELS = ('haiku', 'flash', 'mini', 'nano', 'lite', 'small', '8b', '4b', '3b')
 OK, LOW, SPENT, RESTING, OFF = 'ok', 'low', 'spent', 'resting', 'off'
 WORDS = {OK: ('ready', '여유 있음'), LOW: ('running low', '얼마 안 남음'), SPENT: ('spent: people answer by themselves', '한도 소진, 준비된 대답으로 진행'), RESTING: ('resting: the service is slow or away', '연결 불안정, 잠시 쉼'), OFF: ('no model connected', 'AI 연결 없음')}

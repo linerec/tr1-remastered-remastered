@@ -417,4 +417,4 @@ B | And? || 그래서요?
 A | Nobody asked to see the heater. || 히터 보여 달라는 사람은 없었대요.
 == car_mind | spouse car_saw a>30
 A | You looked at that car longer than you've looked at me all week. || 이번 주에 나 본 시간보다 그 차 본 시간이 더 길겠어요.
-B | You don't come past at ten miles an hour. || 당신은 그렇게 천천히 안 지나가잖아요.
+B | You don't come past at ten miles an hour. || 그렇게 천천히 안 지나가잖아요.

@@ -1,0 +1,185 @@
+# name | compiler options | extra sources and libraries | seconds per run
+account_test | /O2 | src/account.cpp src/account_game.cpp src/account_garage.cpp src/vehicle_garage.cpp src/vehicle_damage.cpp src/vehicle_def.cpp src/exchange.cpp src/quest_script.cpp | 55
+hook_test | /O2 |  | 90
+stage_test | /O2 | src/stage.cpp src/stage_rules.cpp src/city_closed.cpp | 90
+lamp_test | /O2 | src/quest_script.cpp | 90
+home_parts_test |  |  | 90
+selfbuild_test |  | src/selfbuild.cpp src/sha256.cpp src/model.cpp | 90
+sha256_test |  | src/sha256.cpp | 90
+report_test |  | src/report.cpp src/update_net.cpp | 90
+update_test |  | src/update_core.cpp | 90
+facing_logic_test | /DMOVES_OFFLINE | src/facing.cpp src/lara_moves.cpp | 90
+lara_moves_test | /O2 | src/lara_moves.cpp | 90
+grab_aim_logic_test |  | src/grab.cpp src/aim.cpp | 90
+aimfire_test |  | src/aimfire.cpp | 90
+fair_test |  | src/fair.cpp | 90
+air_fire_test |  | src/featherfall.cpp src/jump.cpp src/fireproof.cpp | 90
+kofont_test |  | src/kofont.cpp | 90
+camera_test |  | src/camera.cpp src/gaze.cpp | 90
+sea_tale_test |  |  | 90
+sea_voice_test | /O2 | src/vorbis.c | 20
+city_under_test |  |  | 90
+city_deep_test | /Isrc |  | 90
+beasts_test | /O2 | src/beasts.cpp | 90
+city_closed_test | /O2 | src/city_closed.cpp src/city_wild.cpp | 90
+city_deep_folk_test | /O2 | src/city_deep_folk.cpp | 90
+city_deep_changes_test | /O2 /Isrc | src/city_deep.cpp src/city_deep_folk.cpp | 90
+city_deep_breath_test | /O2 /Isrc | src/city_deep.cpp src/city_deep_folk.cpp src/city_deep_sound.cpp src/city_tube.cpp | 90
+city_wild_test | /O2 /DCITY_CLIMB_TEST | src/city_wild.cpp src/city_climb.cpp | 90
+rooms_test |  |  | 90
+rooms_games_test | /O2 |  | 90
+rooms_offer_test |  |  | 90
+parlour_test | /O2 |  | 30
+rooms_eye_test |  |  | 90
+rooms_care_test |  |  | 90
+rooms_press_test |  | src/city_rooms_press.cpp src/city_press.cpp src/city_fame.cpp src/city_citizens.cpp src/citytape.cpp src/exchange.cpp src/year.cpp | 90
+rooms_grand_test |  | src/city_rooms_grand.cpp src/city_rooms_sovereign.cpp | 90
+rooms_rail_test | /O2 |  | 90
+rooms_trade_test |  | src/city_rooms_trade_film.cpp | 90
+noslide_hitfx_test |  | src/noslide.cpp src/hitfx.cpp src/god.cpp src/headshot.cpp | 90
+headshot_test |  | src/hitfx.cpp src/headshot.cpp | 90
+giveall_test |  | src/giveall.cpp | 90
+flare_test |  | src/flare.cpp | 90
+wheel_test |  | src/wheel.cpp src/model.cpp src/keys.cpp src/menu_words.cpp | 90
+model_test |  | src/model.cpp | 90
+film_pictures_test |  | src/model.cpp | 90
+relief_test |  | src/relief.cpp src/model.cpp | 90
+map_test |  | src/map.cpp src/map_core.cpp src/map_plan.cpp src/map_names.cpp src/keys.cpp | 90
+keys_test | /DTRR_KEYS_PAD_TEST | src/keys.cpp | 90
+hud_test |  | src/hud.cpp src/keys.cpp src/look.cpp src/quest_ui.cpp | 90
+menu_test |  | src/menu.cpp src/menu_draw.cpp src/gate.cpp src/ai_panel.cpp src/film_panel.cpp src/keys.cpp src/look.cpp src/hud.cpp src/menu_words.cpp src/update_net.cpp | 90
+region_book_test |  | src/region_book.cpp | 90
+quest_test |  | src/quest_script.cpp src/quest_ui.cpp src/keys.cpp src/look.cpp src/hud.cpp | 90
+main_line_test | /O2 | src/quest_script.cpp | 90
+film_test |  |  | 90
+film_rigs_test |  | src/film_rigs.cpp | 90
+film_braid_test |  |  | 90
+film_contact_test |  |  | 90
+film_home_test |  |  | 90
+outbreak_test |  |  | 90
+hand_contact_test |  |  | 90
+home_yard_test |  |  | 30
+world_contacts_test |  |  | 90
+home_furniture_test |  |  | 90
+house_doors_test |  |  | 90
+scene_skip_test |  | src/quest_script.cpp src/quest_ui.cpp src/gate.cpp src/keys.cpp src/look.cpp src/hud.cpp | 90
+sound_test | /F4194304 | src/sound_mix.cpp src/vorbis.c src/engine_voice.cpp src/vehicle_audio.cpp test/sound_runtime.cpp | 90
+bike_test |  | src/bike_sim.cpp src/engine_voice.cpp | 90
+boat_test | /O2 | src/boat_sim.cpp | 30
+seaplane_test | /O2 | src/seaplane_sim.cpp src/boat_sim.cpp | 30
+home_archive_test |  |  | 90
+trek_test |  | src/trek.cpp src/region_book.cpp | 30
+stage_saves_test |  | src/region_book.cpp src/trek.cpp | 90
+hook_kept_test |  |  | 90
+kept_test |  |  | 90
+shortage_test |  |  | 90
+storyboard_test |  |  | 90
+swap_test |  |  | 90
+governor_test |  |  | 90
+land_tiles_test |  |  | 90
+mist_volume_test |  |  | 90
+trg_size_test |  |  | 90
+snow_tracks_test |  |  | 90
+weather_test |  |  | 90
+country_life_test |  |  | 90
+strip_test | /O2 | src/strip.cpp src/plane.cpp src/plane_flight.cpp | 20
+venice_test | /O2 | | 10
+country_floor_test |  |  | 90
+wide_tex_test |  |  | 90
+spar_test |  |  | 90
+traffic_test |  |  | 90
+balance_response_test |  |  | 90
+contact_ik_test |  |  | 90
+two_rider_test |  |  | 90
+motion_match_test |  |  | 90
+vehicle_exchange_test |  |  | 90
+driver_response_test |  |  | 90
+pace_test |  | src/vehicle_def.cpp src/vehicle_sim.cpp src/vehicle_damage.cpp src/bike_sim.cpp | 90
+vehicle_files_test |  | src/vehicle_def.cpp | 90
+grip_test |  |  | 90
+prop_physics_test |  |  | 90
+locomotion_test |  |  | 90
+interaction_test |  |  | 90
+wait_hour_test |  | src/quest_script.cpp | 90
+year_leap_test |  | src/year.cpp | 90
+skip_drive_test |  |  | 90
+boarding_test |  |  | 90
+action_key_test |  |  | 90
+encounter_test |  |  | 90
+street_pose_test |  |  | 90
+fall_test |  |  | 90
+residents_test |  |  | 90
+resident_actions_test |  |  | 90
+cycle_test |  | src/bike_sim.cpp | 90
+testctl_test |  |  | 90
+exchange_test |  | src/exchange.cpp | 90
+citytape_test |  | src/citytape.cpp src/exchange.cpp | 90
+teletext_test |  | src/teletext.cpp src/exchange.cpp | 90
+source_test |  |  | 90
+stop_board_test |  |  | 90
+machine_synth_test |  | src/machine_synth.cpp src/exchange.cpp | 90
+speech_test |  | src/speech.cpp src/sha256.cpp src/vorbis.c | 90
+stages_test |  |  | 90
+sky_test |  |  | 90
+almanac_test |  |  | 90
+year_test |  |  | 90
+city_fame_test |  | src/city_fame.cpp src/city_citizens.cpp | 90
+city_press_test |  | src/city_press.cpp src/city_fame.cpp src/city_citizens.cpp src/citytape.cpp src/exchange.cpp src/year.cpp | 90
+city_nods_test |  | src/city_nods.cpp | 90
+city_climb_test | /DCITY_CLIMB_TEST | src/city_climb.cpp | 90
+ladder_test | /O2 /DCITY_CLIMB_TEST /DHER_OVER /DHER_STRIDE /external:Ilib\jolt /external:W0 | src/city_physics.cpp src/city_climb.cpp build/jolt.lib | 60
+city_edge_test |  | src/city_world.cpp | 90
+city_market_test |  |  | 90
+street_life_test | /O2 | src/street_life.cpp | 90
+deck_test |  | src/home_decks.cpp | 90
+home_tone_test |  |  | 90
+city_sound_test |  | src/city_mix.cpp src/city_sound.cpp src/city_hum.cpp src/swash.cpp | 90
+film_sound_test |  | src/film_sound.cpp src/vorbis.c | 90
+film_words_test |  | src/film_words.cpp src/look.cpp src/hud.cpp src/keys.cpp | 90
+city_traffic_test | /O2 | src/city_traffic.cpp src/city_net.cpp src/city_walkers.cpp | 90
+city_passing_test | /O2 | src/city_hum.cpp | 15
+city_crowd_test |  | src/city_citizens.cpp src/city_walkers.cpp src/city_traffic.cpp src/city_net.cpp | 90
+crowd_pose_test |  |  | 90
+posture_test |  |  | 90
+city_citizens_test |  | src/city_citizens.cpp src/city_walkers.cpp src/city_traffic.cpp src/city_net.cpp | 90
+city_dialogue_test |  | src/city_dialogue.cpp | 90
+city_thought_test |  | src/city_thought.cpp src/city_fame.cpp src/city_mind.cpp src/city_mind_news.cpp src/city_mind_act.cpp src/city_will.cpp src/city_fight_stub_will.cpp src/city_odd.cpp src/city_focus.cpp src/city_mind_tell.cpp src/city_citizens.cpp src/city_walkers.cpp src/city_traffic.cpp src/city_net.cpp | 90
+city_small_test |  | src/city_small.cpp src/city_mind.cpp src/city_mind_news.cpp src/city_mind_act.cpp src/city_will.cpp src/city_fight_stub_will.cpp src/city_odd.cpp src/city_focus.cpp src/city_mind_tell.cpp src/city_citizens.cpp src/city_walkers.cpp src/city_traffic.cpp src/city_net.cpp | 90
+city_focus_test | /O2 /Isrc /DNOMINMAX | src/city_odd.cpp src/city_focus.cpp | 90
+city_mind_test |  | src/city_mind.cpp src/city_mind_news.cpp src/city_mind_act.cpp src/city_will.cpp src/city_fight_stub_will.cpp src/city_odd.cpp src/city_focus.cpp src/city_mind_tell.cpp src/city_citizens.cpp src/city_walkers.cpp src/city_traffic.cpp src/city_net.cpp | 90
+city_trifle_test |  | src/city_trifle.cpp src/city_small.cpp src/city_watch.cpp src/city_mind.cpp src/city_mind_news.cpp src/city_mind_act.cpp src/city_will.cpp src/city_fight_stub_will.cpp src/city_odd.cpp src/city_focus.cpp src/city_mind_tell.cpp src/city_citizens.cpp src/city_walkers.cpp src/city_traffic.cpp src/city_net.cpp | 90
+city_physics_test | /external:Ilib\jolt /external:W0 | src/city_physics.cpp build/jolt.lib | 90
+city_shot_test | /external:Ilib\jolt /external:W0 | src/city_physics.cpp build/jolt.lib | 90
+ocean_test |  |  | 90
+remote_mouse_test |  |  | 90
+vehicle_test |  | src/vehicle_def.cpp src/vehicle_sim.cpp src/vehicle_damage.cpp src/vehicle_audio.cpp | 90
+garage_test |  | src/vehicle_def.cpp src/vehicle_damage.cpp src/vehicle_garage.cpp | 90
+vehicle_integration_test |  | src/vehicle_def.cpp src/vehicle_sim.cpp src/vehicle_damage.cpp src/vehicle_audio.cpp src/vehicle_garage.cpp src/vehicle_pool.cpp | 90
+population_probe_test | /O2 | src/population.cpp src/vehicle_def.cpp src/vehicle_sim.cpp src/vehicle_damage.cpp src/vehicle_garage.cpp src/vehicle_pool.cpp | 90
+shore_test | /O2 | src/shore_life.cpp src/flats.cpp | 45
+steady_test | /O2 | src/shore_life.cpp src/flats.cpp src/city_beach.cpp src/city_citizens.cpp src/city_traffic.cpp src/city_net.cpp src/city_walkers.cpp | 58
+swash_test | /O2 | src/swash.cpp | 60
+beach_day_test | /O2 | src/shore_life.cpp src/flats.cpp src/city_beach.cpp | 90
+city_beach_test | /O2 | src/city_beach.cpp | 90
+city_deep_line_test | /O2 /Isrc | src/city_deep.cpp src/city_deep_folk.cpp | 90
+city_loose_test | /O2 /external:Ilib\jolt /external:W0 | src/city_physics.cpp build/jolt.lib | 90
+city_tube_test | /O2 /Isrc | src/city_tube.cpp src/city_deep.cpp | 90
+overlap_test | | | 90
+city_indoor_test |  | src/city_mind.cpp src/city_mind_news.cpp src/city_mind_act.cpp src/city_will.cpp src/city_fight_stub_will.cpp src/city_odd.cpp src/city_focus.cpp src/city_mind_tell.cpp src/city_citizens.cpp src/city_walkers.cpp src/city_traffic.cpp src/city_net.cpp | 90
+stage_three_test | /O2 /DSTAGE_BOX /DNOMINMAX | src/engine.cpp src/camera.cpp src/gaze.cpp src/air.cpp src/god.cpp src/featherfall.cpp src/weapon.cpp src/dash.cpp src/sha256.cpp src/stages.cpp src/trek.cpp src/film_loop.cpp src/stage_gate.cpp src/stage_saves.cpp src/region_book.cpp src/stage_view.cpp | 45
+lock_test | /O2 | | 30
+dive_test | /O2 /DNOMINMAX | | 30
+ropeway_test | /O2 | | 30
+chamber_test | /O2 /DNOMINMAX | src/chamber_sim.cpp | 30
+rescue_test | /O2 | src/rescue_sim.cpp | 15
+hill_test | /O2 /DCITY_CLIMB_TEST /DHER_STRIDE /D_CRT_SECURE_NO_WARNINGS /external:Ilib\jolt /external:W0 | src/city_physics.cpp src/city_climb.cpp src/city_net.cpp src/vehicle_def.cpp src/vehicle_sim.cpp src/vehicle_damage.cpp src/bike_sim.cpp build/jolt.lib | 55
+grace_test | /O2 | | 60
+beacon_test | /O2 | | 30
+hill_line_test | /O2 | | 30
+zip_test | /O2 | src/zip.cpp | 30
+hill_look_test | /O2 /DNOMINMAX | src/hill_look.cpp | 15
+litter_test | /O2 /DNOMINMAX | src/litter.cpp | 15
+bloom_test | /O2 /DNOMINMAX | | 30
+tide_test | /O2 | src/boat_sim.cpp | 30
+gaze_test | /O2 |  | 3
+spar_pose_test | /O2 |  | 3

@@ -1,0 +1,58 @@
+[npc cable_wilf]
+name = 윌프 애커스
+
+[npc cable_rita]
+name = 리타 모스
+
+[npc cable_des]
+name = 데스 켈러허
+
+[occasion cable_park_place]
+title = 딱 한 여름만
+
+[occasion cable_isle_place]
+title = 노란 선
+
+[occasion cable_pier_place]
+title = 다섯 시 차
+
+[talk cable_roof_prints]
+prompt = 윌프와 이야기하기
+say = cable_wilf: 열두 번 캐빈 지붕에 부츠 자국이 있습디다.
+say = lara: 작은 거요?
+say = cable_wilf: 아주 작은 거요. 안이든 위든 사백팔십 킬로까지는 버팁니다. 아가씨가 찾아볼 것 없게 내가 찾아봤소.
+
+[talk cable_why]
+prompt = 윌프와 이야기하기
+say = lara: 언제 멈춰요?
+say = cable_wilf: 안 멈춥니다. 그냥 걸어 들어가면 돼요.
+say = cable_wilf: 정원 축제 때 딱 한 여름 쓰려고 세운 거요. 그런데 철거할 돈이 아무한테도 없었지.
+say = cable_wilf: 끌 엄두도 아무도 못 내고. 다시 안 돌지도 모르거든.
+say = lara: 구 년째네요. 타 보신 적은 있어요?
+say = cable_wilf: 어이구, 천만에.
+do = note 축제 케이블카는 멈추지 않는다 · 공원, 마켓 홀, 부두
+
+[talk cable_round_again]
+prompt = 윌프와 이야기하기
+say = cable_wilf: 부두까지 사 분이오. 발밑 조심하고. 저건 사람 봐 가며 가지 않으니까.
+
+[talk cable_string]
+prompt = 리타와 이야기하기
+say = cable_rita: 노란 선에 서 있어요, 아가씨. 캐빈이 오게 두면 돼요.
+say = lara: 문 하나가 끈으로 묶여서 열려 있던데요.
+say = cable_rita: 여덟 번요. 제가 그랬어요. 엄마가 여든하나인데, 얼굴에 바람 맞는 걸 좋아하셔서요.
+say = cable_rita: 못 본 걸로 해 줘요.
+
+[talk cable_handle]
+prompt = 리타와 이야기하기
+say = cable_rita: 문은 저절로 닫혀요. 바람 쐬고 싶으면 손잡이가 있고요. 저라면 웬만해선 안 열지만.
+
+[talk cable_five]
+prompt = 데스와 이야기하기
+say = lara: 요금은 누구한테 내요?
+say = cable_des: 88년엔 공짜였어요. 그 뒤로 달라졌다는 말은 못 들었고요.
+say = cable_des: 다섯 시에 타세요. 해가 대성당 뒤로 들어오면 온 도시가 금빛이 돼요. 엉뚱한 여자한테 청혼하는 사람도 봤어요.
+
+[talk cable_waltz]
+prompt = 데스와 이야기하기
+say = cable_des: 테이프가 저거 하나뿐이에요. 일주일이면 지긋지긋하고, 일 년이면 따라 흥얼거려요.

@@ -9,9 +9,28 @@
 
 #include "../src/common.h"
 #include "../src/game_tr1.h"
+#include "../src/torch.h"
+#include "../src/own_things.h"
+#include "../src/city_physics.h"
+#include "../src/country_floor.h"
 
 namespace trmod {
 uint8_t* g_base = nullptr;
+namespace country { const Field& field() { static Field f; return f; } }
+namespace city {
+int rooms_here() { return -1; }
+float rooms_seen(const float[3], const float[3]) { return 1; }
+}
+namespace cityphys {
+bool ready() { return true; }
+Ray ray(const float* from, const float* to, unsigned) {
+    Ray r;
+    r.hit = true;
+    r.t = 1200.f/(to[0]-from[0]);
+    r.normal[0] = -1;
+    return r;
+}
+}
 void log(const char* fmt, ...) {
     va_list a;
     va_start(a, fmt);
@@ -150,6 +169,39 @@ int main() {
     put<int32_t>(g_base, tr1::RVA_DYN_COUNT, tr1::DYN_MAX);
     flare_tick();
     check(lights() == tr1::DYN_MAX, "full dynamic light list does not overflow");
+
+    memset(g_lara + tr1::ITEM_JOINT_MATRICES + tr1::JOINT_TORSO * tr1::JOINT_STRIDE, 0, sizeof m);
+    lara_at(1000, 0, 510000, 0x4000);
+    tick();
+    const auto beam = torch::read();
+    check(torch::burning && beam.wall[0]==-1 && std::fabs(beam.wall[3]-1200)<1 &&
+          lights()==0, "the town stops at the wall without an engine bounce");
+    account::halogen=true;
+    tick();
+    check(torch::read().halogen && torch::carried==1,"the purchase takes effect while F is on");
+    const auto strap = torch::read();
+    torch::grip.held=true;
+    torch::grip.hand[0]=295; torch::grip.hand[1]=-496; torch::grip.hand[2]=140;
+    tick();
+    const auto hand = torch::read();
+    check(std::fabs(hand.source[0]-hand.way[0]*84-1295)<1 &&
+          std::fabs(hand.source[2]-hand.way[2]*84-510140)<1,"the lens follows the measured palm");
+    torch::grip.held=false;
+    tick();
+    check(std::fabs(torch::read().source[0]-strap.source[0])<1,"the strap takes over with busy hands");
+    put<int32_t>(g_base,tr1::RVA_CAMERA_TARGET_X,3000); // horizontal along +X
+    lara_at(-30000,0,1000,0x4000);
+    tick();
+    check(flashlight_state(&st) && st.range==19530 && !torch::burning,"45 m away from the town");
+    lara_at(-10000,0,1000,0x4000);
+    tick();
+    check(flashlight_state(&st) && st.range>11700 && st.range<12300,"long beam stops at distant wall");
+    account::halogen=false;
+    tick();
+    check(flashlight_state(&st) && st.range==4340 && torch::carried<0,"10 m before purchase");
+    flare_press_key();
+    tick();
+    check(!torch::burning, "F leaves no town light");
 
     printf("\nRESULT: %s (%d failed)\n", g_fail ? "FAIL" : "ALL PASS", g_fail);
     return g_fail ? 1 : 0;

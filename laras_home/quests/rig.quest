@@ -1,0 +1,306 @@
+; "Four pulls". A man comes up out of the harbour who cannot have been in it: the lifeboat, an old pressure chamber and a ballroom
+; under the sea tell where he was and who would go back the way he came. The line, the valves, the dive and the leap are the
+; engine's (src/rig.h); this file tells why.
+[quest]
+level = 0
+
+; ------------------------------------------------------------------------------------------------ forty-two
+[talk rig_rockets]
+on = auto
+when = venice_paid, !rig_call, is hour 18..28
+camera = none
+captions = yes
+at_once = yes
+say = lara: Two green rockets. That's the lifeboat. In this?
+do = set rig_call
+do = note The lifeboat is out · The slip by the fish quay
+
+[npc rig_walt]
+looks = docker 21
+name = Walt Pettifer, head launcher
+bears = brisk
+look = 6
+
+[npc rig_hester]
+looks = woman 94
+name = Hester Rudd, coxswain
+bears = brisk
+look = 5
+
+[npc rig_will]
+looks = man 147
+name = Will Rudd
+bears = tired
+look = 3
+
+[npc rig_doctor]
+looks = man 128
+name = Dr Farrow
+bears = tired
+look = 4
+
+[npc rig_cuthbert]
+looks = oldman 115
+name = Cuthbert Lowe
+bears = old
+look = 4
+
+[zone rig_quay]
+area = 162.0 606.0 167.5 612.5
+
+[occasion rig_quay_place]
+title = The sea is over the slip
+cast = rig_walt 163.62 608.94 80 stand
+when = rig_call, !rig_card
+
+[occasion rig_hood_place]
+title = Out of the water
+cast = rig_hester 164.27 609.80 60 kneel
+cast = rig_doctor 164.98 609.92 250 stand
+cast = rig_cuthbert 163.96 610.12 160 stand
+when = rig_line, !rig_school
+
+[talk rig_slip]
+on = auto
+when = rig_call, !rig_slip_told, !rig_line, is near rig_walt 14
+camera = none
+where = rig_quay
+captions = yes
+at_once = yes
+say = rig_walt: She can't come up! It's breaking right over the foot of the slip! There's a man in her, and he's bad!
+say = lara: Can you get a line to her?
+say = rig_walt: By hand? Four times! What we want is the gun from nineteen-eleven, and some madam's got it in a glass case!
+say = lara: She's got it on her belt.
+say = rig_walt: Then over the boat and into the wind, miss! Let it blow back across her!
+do = set rig_slip_told
+do = note Shoot the line over the lifeboat, a little into the wind
+
+[talk rig_hood]
+on = auto
+when = rig_line, !rig_card
+camera = none
+where = rig_quay
+captions = yes
+at_once = yes
+say = rig_hester: Hanging on the marker buoy, he was. In a diver's suit. Hold his head. I'll have the hood.
+say = rig_hester: Oh, you daft beggar. It's Will. It's my brother.
+say = lara: He can't straighten his arms.
+say = rig_hester: He's in Aberdeen. Nine weeks. He writes every Friday. This week he sent his love to the dog.
+say = lara: And?
+say = rig_hester: We haven't got a dog.
+do = set rig_card
+
+[talk rig_bends]
+on = auto
+when = rig_card, !rig_school
+camera = none
+where = rig_quay
+captions = yes
+at_once = yes
+say = rig_doctor: Joints locked. Skin like marble. It looks like the bends, and it can't be. You get that at forty fathoms. This harbour has five.
+say = rig_cuthbert: Then he didn't get it in the harbour, did he? I've a chamber. It wants four hands, and this pair shakes.
+say = lara: I've a pair that doesn't.
+do = set rig_school
+do = note The closed diving school on Shipley Wharf · Take the valves
+
+[talk rig_walt_again]
+on = talk rig_walt
+when = rig_slip_told, !rig_line
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Walt Pettifer
+say = rig_walt: Not at her, miss! Over her! She's been hit enough for one night!
+
+; ------------------------------------------------------------------------------------------------ the bends, in five fathoms
+[zone rig_chamber]
+area = 131.25 612.92 134.30 615.76
+
+[talk rig_valves]
+on = enter rig_chamber
+when = rig_school, !rig_valves_told
+camera = none
+where = rig_chamber
+captions = yes
+at_once = yes
+say = rig_cuthbert: Left lets it out, right lets it in. Too fast and he'll shout. Too slow and he'll sleep, and I don't want him asleep.
+say = lara: How do I hear him?
+say = rig_cuthbert: You don't. It's an inch of steel. He knocks, like on a line. One: are you there? So you knock one back.
+say = rig_cuthbert: Four, he wants to come up. Everybody wants to come up. Take him down.
+do = set rig_valves_told
+
+[talk rig_stop_first]
+on = auto
+when = rig_stop_1, !rig_told_1
+camera = none
+where = rig_chamber
+captions = yes
+at_once = yes
+say = rig_will: Two gentlemen. Lovely manners. They didn't need a week for a photograph, miss. They were hiring.
+say = lara: How many did they ask?
+say = rig_will: Eleven. I'm the one who said yes.
+do = set rig_told_1
+
+[talk rig_stop_second]
+on = auto
+when = rig_stop_2, !rig_told_2
+camera = none
+where = rig_chamber
+captions = yes
+at_once = yes
+say = rig_will: It's a rig. It's on no chart. It stands over a liner, and she went down with the man who owned her.
+say = rig_will: They've had her room by room. It's his cabin they can't find.
+do = set rig_told_2
+
+[talk rig_stop_third]
+on = auto
+when = rig_stop_3, !rig_told_3
+camera = none
+where = rig_chamber
+captions = yes
+at_once = yes
+say = rig_will: They put me in the gas store. There was a man in there already. In a robe. He never once raised his voice.
+say = rig_will: When the plane came there was room for one, out on the float. He gave me it.
+do = set rig_told_3
+
+[talk rig_stop_fourth]
+on = auto
+when = rig_stop_4, !rig_told_4
+camera = none
+where = rig_chamber
+captions = yes
+at_once = yes
+say = lara: You'd been down that same day.
+say = rig_will: Down in the morning, up in the air by night. Two hours on a strut. Over the harbour my hands stopped being mine.
+say = rig_will: My bag went first, off the pier head. It's all in there, what they buy and when they come for it.
+do = set rig_told_4
+
+[talk rig_straight]
+on = auto
+when = rig_up, !rig_pier
+camera = none
+where = rig_chamber
+captions = yes
+at_once = yes
+say = rig_cuthbert: There. Straight as a die. Don't wave them about, lad, they're new.
+say = lara: What's off the pier head?
+say = rig_cuthbert: The ballroom. January fifty-three the sea took it off the pier with the lamps still lit, and sat it down whole. On its side.
+say = lara: How deep?
+say = rig_cuthbert: Nine fathoms. You've twenty minutes at slack water. Take a light. Take air, if Dora Nett'll sell you any. And knock, if you meet anybody.
+do = set rig_pier
+do = note Off the pier head · Dive to the ballroom of 1901
+
+; ------------------------------------------------------------------------------------------------ the ballroom
+[talk rig_notes]
+on = auto
+when = rig_bag, !rig_ninth, !is swimming
+camera = none
+captions = yes
+at_once = yes
+say = lara: Delivery notes. Forty bottles of breathing gas, thirty loaves, one sack of post. Somebody writes home for all of them.
+say = lara: Shipley Wharf, every ninth night. The last one was a week ago last Friday.
+say = lara: Tonight, then.
+do = set rig_ninth
+do = note By boat, in the dark · Amos Tull at the lock
+
+; ------------------------------------------------------------------------------------------------ the ninth night
+[zone rig_by_amos]
+area = 296.5 814.5 301 818.5
+pin = 2521
+
+[talk rig_dark_lock]
+on = auto
+when = rig_ninth, !rig_dark, is near venice_amos 130
+camera = none
+where = rig_by_amos
+captions = yes
+at_once = yes
+say = venice_amos: No lamps, no horn, and I never saw you. Nineteen seconds. You know.
+say = lara: How long does it stay on the water?
+say = venice_amos: Eleven minutes, last time. I had it down as a heron.
+say = lara: With two engines?
+say = venice_amos: I don't like to interfere.
+do = set rig_dark
+do = note Off Shipley Wharf · Lay the boat beside the float, and jump
+
+[talk rig_missed]
+on = auto
+when = rig_late_1, !rig_float
+camera = none
+captions = yes
+at_once = yes
+say = lara: It's turning. It wants another run at it. So do I.
+
+; ------------------------------------------------------------------------------------------------ home again
+[errand rig]
+npc = rig_hester
+secret = yes
+title = Four pulls
+steps = rig_rockets rig_slip rig_hood rig_bends rig_valves rig_stop_first rig_stop_second rig_stop_third rig_stop_fourth rig_straight rig_notes rig_dark_lock rig_board rig_beads
+
+[occasion rig_home_place]
+title = Saved forty-two
+cast = rig_hester 163.62 608.94 80 stand
+cast = rig_will 164.60 609.80 95 sit
+when = rig_done
+
+[talk rig_back]
+on = auto
+when = rig_done, !rig_home
+camera = none
+captions = yes
+at_once = yes
+say = lara: Dry land, dry boots, and nobody shooting. It won't last.
+do = note Hester Rudd · The lifeboat house
+
+[talk rig_board]
+on = talk rig_hester
+when = rig_done, !rig_home
+camera = none
+where = rig_quay
+captions = yes
+at_once = yes
+prompt = Talk to Hester Rudd
+say = rig_hester: They've changed the board. Saved forty-two. The sign writer rang up to ask if it was a mistake.
+say = lara: Was it?
+say = rig_hester: Several. The harbour's paid a reward, and the crew's voted you half of it. Don't argue. They were sober.
+say = rig_hester: He's on the bollard. He won't come in. He's got something for you, and he wants to ask you first.
+do = pay 700
+do = note Seven hundred pounds · Will Rudd is on the quay
+do = set rig_home
+do = record rig
+
+[talk rig_beads]
+on = talk rig_will
+when = rig_home, !rig_counted
+camera = none
+where = rig_quay
+captions = yes
+at_once = yes
+prompt = Sit with Will Rudd
+say = rig_will: The man in the robe. Did he come up?
+say = lara: No.
+say = rig_will: No.
+say = rig_will: He put this in my hand, out on the float. I've counted it every night. A hundred and seven.
+say = lara: There ought to be a hundred and eight.
+say = rig_will: Then somebody's got the other one.
+do = set rig_counted
+do = note A hundred and seven wooden beads · Somebody in the mountains has the last
+
+[talk rig_will_again]
+on = talk rig_will
+when = rig_counted
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Will Rudd
+say = rig_will: We've got a dog now. Hester says somebody had to look after the postcard.
+
+[talk rig_hester_again]
+on = talk rig_hester
+when = rig_home
+camera = none
+captions = yes
+at_once = yes
+prompt = Talk to Hester Rudd
+say = rig_hester: First Sunday of the month we practise. Bring the gun. Mind the windows.

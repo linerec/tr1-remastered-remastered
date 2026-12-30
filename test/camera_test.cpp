@@ -14,6 +14,7 @@
 
 #include "../src/common.h"
 #include "../src/game_tr1.h"
+#include "../src/gaze.h"
 
 namespace trmod {
 uint8_t* g_base = nullptr;
@@ -26,11 +27,15 @@ void log(const char* fmt, ...) {
     va_end(a);
 }
 static const wchar_t* g_side_cfg = L"left";
-static bool g_center_cfg = true;
+static bool g_center_cfg = true, g_close_cfg = false;
 int cfg_int(const wchar_t*, const wchar_t* key, int def) {
+    if (!wcscmp(key, L"close")) return g_close_cfg;                  // the close lens has a chapter of its own, the last
     return wcscmp(key, L"center_unarmed") == 0 ? int(g_center_cfg) : def;
 }
 void camera_look_test_step(double seconds);
+void cfg_set_int(const wchar_t*, const wchar_t*, int) {}
+bool input_gate_active() { return false; }
+namespace pause { bool busy() { return false; } }
 void cfg_str(const wchar_t* sec, const wchar_t* key, const wchar_t* def, wchar_t* out, int n) {
     if (wcscmp(sec, L"aimmode") == 0 && wcscmp(key, L"blend_ms") == 0) { wcscpy_s(out, n, L"0"); return; }  // no blend
     if (wcscmp(sec, L"camera") == 0 && wcscmp(key, L"side") == 0) { wcscpy_s(out, n, g_side_cfg); return; }
@@ -43,8 +48,9 @@ bool editor_camera(int*, int*, int*, int*, int*, int*) { return false; }
 namespace film_home { bool camera(int*, int*, int*, int*, int*, int*) { return false; } }
 namespace city { bool rooms_camera(int*, int*, int*, int*, int*, int*) { return false; } }
 namespace city { bool bus_camera(int*, int*, int*, int*, int*, int*) { return false; } }
+namespace city { namespace playground { bool camera(int&, int&, int&, int&, int&, int&) { return false; } } }
 bool editor_active() { return false; }
-namespace city { void eye(int, int, int, int&, int&, int&) {} }
+namespace city { void eye(const double[3], int&, int&, int&, int&, int&, int&) {} }
 static bool g_riding = false;
 bool bike_riding() { return g_riding; }
 static bool g_camera_held = false, g_mouse_held = false;
@@ -407,7 +413,7 @@ int main() {
         check(arm.length>1300 && arm.length<=1318.21,"only ease back after sustained clearance");
         check(arm.sample(0,0,30000,0,0,-3400)==1, "teleport discards old camera clearance");
     }
-    g_base = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x430000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    g_base = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x500000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
     stub(tr1::RVA_GET_FLOOR, reinterpret_cast<void*>(&fake_get_floor));
     stub(tr1::RVA_GET_HEIGHT, reinterpret_cast<void*>(&fake_height));
     stub(tr1::RVA_GET_CEILING, reinterpret_cast<void*>(&fake_ceiling));
@@ -452,7 +458,7 @@ int main() {
     check(std::fabs(w.screen_x - 0.22) < 0.01, "she is still at 0.22 (not pushed to the middle)");
     check(std::abs(aim_view_offset()) <= 2, "the aim direction did not move");
 
-    printf("3. A wall 120 to her right: no room to shift; the view turns a little (eased, max_turn 15), she slides in\n");
+    printf("3. A wall 120 to her right: no room to shift; the camera looks over her shoulder, the view never turns\n");
     g_wall_x = 120.0;
     View t0 = frame();
     check(std::abs(aim_view_offset()) <= 2, "no sudden turn on the first frame (the aim never jumps)");
@@ -462,11 +468,10 @@ int main() {
     printf("    after ~0.4 s: camera %.0f right, %.0f back; at %.3f of the width; view offset %.1f deg\n", t.side, t.back,
            t.screen_x, deg(aim_view_offset()));
     check(std::fabs(t.side) < 1.0, "no sideways shift");
-    check(std::fabs(t.back - 197.0) < 10.0, "camera at back_min (200)");
-    check(std::fabs(deg(aim_view_offset()) - 15.0) < 0.5, "the view turned right by max_turn (15 deg), no more");
-    check(t.screen_x > 0.25 && t.screen_x < 0.42, "she is still left of the middle");
+    check(t.back > 350.0, "the camera keeps its distance to look over her");
+    check(std::abs(aim_view_offset()) <= 2, "the view still points where the mouse does");
 
-    printf("4. The wall goes away: the shift grows back smoothly and the view turns back\n");
+    printf("4. The wall goes away: the shift grows back smoothly\n");
     g_wall_x = 1e9;
     Sleep(40);
     View g1 = frame();
@@ -585,6 +590,23 @@ int main() {
 
     printf("9. Quest orbit, collision, continuity and movement reference\n");
     test_orbit(lara);
+
+    printf("10. The close lens\n");
+    g_side_cfg = L"left"; g_close_cfg = true; g_aiming = false; g_riding = false; g_ceiling = -4096; g_wall_x = g_wall_z = 1e9; g_back_wall = -1e9; g_portal = g_low_room = g_thin_wall = g_no_pivot = false;
+    check(camera_mod.init(), "re-init"); camera_mod.on = true;
+    int& clock = *reinterpret_cast<int*>(g_base + tr1::RVA_LEVEL_TIMER);
+    const auto rest = [&] { View v{}; for (int i = 0; i < 60; ++i) { ++clock; Sleep(i % 2 ? 0 : 16); v = frame(); } return v; };   // (a wall lets go of the lens by the real clock)
+    const auto stand = [&](int z) { put<int32_t>(lara, tr1::ITEM_POS_Z, z); };
+    {
+        const View v = rest(); printf("    camera %.0f right, %.0f back; at %.3f of the width\n", v.side, v.back, v.screen_x);
+        check(std::fabs(v.screen_x - .41) < .012, "she stands a little left of the middle"); check(v.side > 60 && v.side < 420, "the lens is beside her"); check(v.back > 560 && v.back < 760, "and close");
+        check(std::fabs(v.fwd[0]) < .01, "it looks where the mouse looks");
+        double worst = 0, was = v.cam[2]; for (int i = 1; i <= 60; ++i) { ++clock; stand(47 * i); const View a = frame(-1, 0, 47 * i); if (i > 20) worst = (std::max)(worst, std::fabs(a.cam[2] - was - 47)); was = a.cam[2]; }
+        check(worst < 1.6, "running, the lens moves as evenly as she does"); printf("    unevenness %.2f units a tick\n", worst); const View b = frame(-1, 0, 47 * 60); check(std::fabs(b.cam[2] - was) < 1.1, "a second picture of the same tick is the same picture"); stand(0);
+        g_wall_x = 90; const View w = rest(); printf("    beside a wall: %.0f right; at %.3f\n", w.side, w.screen_x); check(w.cam[0] < 90, "a wall at her right hand is not looked through"); check(std::fabs(w.fwd[0]) < .01, "and turns nothing"); g_wall_x = 1e9;
+        const View again = rest(); check(std::fabs(again.screen_x - v.screen_x) < .01 && std::fabs(again.back - v.back) < 12, "and it comes back to its place");
+        g_aiming = true; rest(); const View a = rest(); check(std::fabs(a.screen_x - .22) < .012 && a.back < 460, "with a gun raised it is the aiming lens"); g_aiming = false;
+    }
 
     printf(g_fail ? "\n%d FAILED\n" : "\nALL PASS\n", g_fail);
     return g_fail ? 1 : 0;

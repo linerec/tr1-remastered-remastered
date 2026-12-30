@@ -277,13 +277,154 @@ def market(k):
     if not fine:
         return
     r = np.random.default_rng(1874)
+    import market_paint as mpaint
     signs = ('FRUIT', 'CHEESE', 'FISH', 'FLOWERS', 'MEAT', 'BREAD', 'EGGS', 'TEA', 'BOOKS', 'WOOL', 'SWEETS', 'POTS')
+    enamel = (rgb(22, 54, 42), rgb(82, 24, 28), rgb(24, 38, 66), rgb(44, 52, 34))
+
+    def hflat(x0, z0, x1, z1, y, cell, mat='goods', bulge=0., n=2):
+        n = n if bulge else 1
+        gx, gz = np.meshgrid(np.linspace(x0, x1, n+1), np.linspace(z0, z1, n+1), indexing='ij')
+        s, t = (gx-x0)/(x1-x0), (gz-z0)/(z1-z0)
+        g = np.stack([gx, y+bulge*(1-(2*s-1)**2)*(1-(2*t-1)**2), gz], -1)
+        uv = np.stack([cell[0]+(cell[2]-cell[0])*s, cell[3]-(cell[3]-cell[1])*t], -1)
+        k.sheet(g, mat, flip=True, smooth=bool(bulge), uv=uv, ao=.9)
+
+    def hcrate(x, y, z, w, d, cell, mat='goods', tilt=8.):
+        with k.at(x, y, z, tilt=tilt):
+            k.boxes([(-w/2, 0, d/2-.018, w/2, .09, d/2), (-w/2, 0, -d/2, w/2, .10, -d/2+.018),
+                     (-w/2, 0, -d/2, -w/2+.018, .095, d/2), (w/2-.018, 0, -d/2, w/2, .095, d/2)], 'planks', 'd')
+            hflat(-w/2+.02, -d/2+.02, w/2-.02, d/2-.02, .078, cell, mat, bulge=.035, n=3)
+
+    def dress_hall_stall(trade):
+        white = (G, rgb(236, 236, 230))
+        oak = ('oak', rgb(186, 148, 102))
+        if trade == 'FRUIT':
+            cells = [mpaint.uv('apple'), mpaint.uv('orange'), mpaint.uv('russet'), mpaint.uv('strawberry'), mpaint.uv('plum', 0, 1, 2), mpaint.uv('lemon', 1, 2)]
+            for i in range(6):
+                hcrate(-1.26+.505*(i % 6), 1.03, .58, .46, .52, cells[i], tilt=10.)
+            for i in range(4):
+                hcrate(-1.12+.75*i, 1.12, -.15, .64, .54, cells[(i+2) % 6], tilt=10.)
+            k.box(-1.55, 1.02, -.92, 1.55, 1.12, -.55, ('cloth', rgb(28, 72, 42)), 'd')
+        elif trade == 'CHEESE':
+            k.box(-1.55, 1.02, -1.05, 1.55, 1.04, 1.05, ('cloth', rgb(234, 230, 220)), 'd')
+            k.box(-1.45, 1.04, .08, 1.45, 1.07, .96, oak, 'd')
+            hflat(-1.40, .12, -.06, .92, 1.076, mpaint.uv('cheese', 3, 2), bulge=.02, n=3)
+            hflat(.06, .12, 1.40, .92, 1.076, mpaint.uv('cheese', 3, 2), bulge=.02, n=3)
+            for i, (cx, cr, ch, cc) in enumerate(((-1.05, .17, .12, rgb(220, 186, 118)), (-.48, .15, .11, rgb(228, 142, 46)),
+                                                  (.08, .13, .14, rgb(212, 206, 184)), (.62, .16, .10, rgb(232, 204, 132)), (1.12, .14, .09, rgb(238, 232, 214)))):
+                k.lathe([(cr, 1.04), (cr, 1.04+ch), (0, 1.04+ch+.005)], 12, ('cloth', cc), (cx, 0, -.42), cap=False)
+        elif trade == 'FISH':
+            with k.at(0, 1.04, .92, tilt=9):
+                k.box(-1.60, 0, -1.80, 1.60, .06, 0, white, 'd')
+                k.box(-1.60, .06, -.03, 1.60, .12, 0, ('chrome', rgb(206, 212, 218)), 'd')
+                for i in range(4):
+                    x0 = -1.54+i*.77
+                    bed = mpaint.uv('ice', 0 if i < 2 else 1, 1, 2)
+                    hflat(x0, -1.72, x0+.73, -.90, .078, bed, bulge=.03, n=3)
+                    hflat(x0, -.86, x0+.73, -.06, .078, bed, bulge=.03, n=3)
+        elif trade == 'FLOWERS':
+            pots = (('metal', rgb(156, 160, 164)), (G, rgb(34, 68, 44)), (G, rgb(30, 32, 34)))
+            for j, z in enumerate((-.65, .05, .68)):
+                for i in range(5):
+                    x = -1.24+.62*i+(j % 2)*.08
+                    k.lathe([(.09, 1.02), (.13, 1.32), (.14, 1.33), (.12, 1.32)], 8, pots[(i+j) % 3], (x, 0, z), cap=False)
+                    for a in (0, 60, 120):
+                        ca, sa = math.cos(math.radians(a))*.22, math.sin(math.radians(a))*.22
+                        t0 = .5*((i+j) % 2)
+                        k.quads([[(x-ca, 1.24, z-sa), (x+ca, 1.24, z+sa), (x+ca, 1.78, z+sa), (x-ca, 1.78, z-sa)]], 'flowers',
+                                uv=[[(t0, 0.), (t0+.5, 0.), (t0+.5, 1.), (t0, 1.)]], n=[(0, .9, .3)]*4, two=True)
+        elif trade == 'MEAT':
+            k.box(-1.60, 1.02, -1.05, 1.60, 1.08, 1.05, white, 'd')
+            k.box(-1.56, 1.08, 1.02, 1.56, 1.24, 1.06, ('chrome', rgb(202, 208, 212)), 'd')
+            for i in range(4):
+                x0 = -1.48+i*.74
+                c_uv = mpaint.uv('fish', i % 2, 2)
+                k.box(x0, 1.08, -.78, x0+.68, 1.13, .88, ('chrome', rgb(214, 218, 220)), 'd')
+                hflat(x0+.03, -.74, x0+.65, .04, 1.14, c_uv, bulge=.028, n=3)
+                hflat(x0+.03, .08, x0+.65, .84, 1.14, mpaint.uv('fish', (i+1) % 2, 2), bulge=.028, n=3)
+        elif trade == 'BREAD':
+            k.box(-1.58, 1.02, -1.05, 1.58, 1.04, 1.05, ('cloth', rgb(236, 228, 210)), 'd')
+            for i in range(4):
+                hcrate(-1.14+.76*i, 1.04, .46, .66, .66, mpaint.uv('bread', 2 if i % 2 == 0 else 3, 2), tilt=8.)
+            for i in range(4):
+                hcrate(-1.14+.76*i, 1.14, -.42, .66, .58, mpaint.uv('bread', 3 if i % 2 == 0 else 2, 2), tilt=10.)
+        elif trade == 'EGGS':
+            k.box(-1.55, 1.02, -1.00, 1.55, 1.04, 1.00, ('cloth', rgb(224, 214, 194)), 'd')
+            for j, z in enumerate((-.42, .42)):
+                for i in range(4):
+                    x = -1.14+.76*i
+                    st = 2+(i+j) % 3
+                    k.box(x-.30, 1.04, z-.30, x+.30, 1.04+.07*st, z+.30, ('cloth', rgb(164, 158, 148)), 'd')
+                    hflat(x-.29, z-.29, x+.29, z+.29, 1.04+.07*st+.004, mpaint.uv('fish', 2, 2), bulge=.014, n=2)
+            for i in range(6):
+                k.lathe([(.05, 1.04), (.052, 1.18), (.042, 1.21), (0, 1.22)], 8, (G, rgb(196, 134, 34) if i % 2 else rgb(118, 46, 28)), (-1.25+.50*i, 0, .92), cap=False)
+        elif trade == 'TEA':
+            k.box(-1.55, 1.02, -1.00, 1.55, 1.04, 1.00, ('cloth', rgb(38, 62, 50)), 'd')
+            k.box(-1.50, 1.04, -.90, 1.50, 1.22, -.20, oak, 'd')
+            cad = ((G, rgb(164, 32, 34)), (G, rgb(24, 68, 50)), (G, rgb(28, 46, 86)), ('gilt', rgb(206, 164, 66)))
+            for row, (y, z) in enumerate(((1.22, -.55), (1.04, .22), (1.04, .72))):
+                for i in range(7):
+                    x = -1.26+.42*i
+                    k.lathe([(.09, y), (.095, y+.24), (.085, y+.26), (.098, y+.28), (0, y+.29)], 10, cad[(i+row) % 4], (x, 0, z), cap=False)
+                    k.box(x-.06, y+.08, z+.092, x+.06, y+.17, z+.098, ('gilt', rgb(228, 198, 118)))
+        elif trade == 'BOOKS':
+            k.box(-1.55, 1.02, -1.00, 1.55, 1.04, 1.00, ('cloth', rgb(92, 40, 42)), 'd')
+            for row, (y, z) in enumerate(((1.05, -.25), (1.34, -.68))):
+                k.box(-1.50, y-.02, z-.22, 1.50, y, z+.04, oak)
+                for i in range(4):
+                    x0 = -1.44+.73*i
+                    cell = mpaint.uv('spines' if (i+row) % 2 == 0 else 'hardbacks', (i+row) % 2, 1, 2)
+                    k.quads([[(x0, y, z+.02), (x0+.68, y, z+.02), (x0+.68, y+.26, z+.02), (x0, y+.26, z+.02)]], 'wares',
+                            uv=[[(cell[0], cell[1]), (cell[2], cell[1]), (cell[2], cell[3]), (cell[0], cell[3])]])
+                    k.box(x0, y, z-.20, x0+.68, y+.24, z+.015, ('cloth', rgb(206, 196, 174)), 'df')
+            for i in range(6):
+                x = -1.25+.50*i
+                k.box(x-.18, 1.04, .32, x+.18, 1.15, .82, ('cloth', rgb(214, 206, 188)), 'd')
+                hflat(x-.185, .315, x+.185, .825, 1.154, mpaint.uv('covers', (i*2) % 9, 3), 'wares')
+        elif trade == 'WOOL':
+            k.box(-1.55, 1.02, -1.00, 1.55, 1.04, 1.00, ('cloth', rgb(56, 56, 66)), 'd')
+            u = mpaint.uv('knit')
+            w = (u[2]-u[0])/4
+            cols = (rgb(112, 36, 40), rgb(172, 158, 126), rgb(48, 72, 92), rgb(56, 86, 62))
+            for i in range(6):
+                x = -1.25+.50*i
+                for j in range(4):
+                    k.box(x-.20, 1.04+.06*j, .25, x+.20, 1.095+.06*j, .88, ('cloth', cols[(i+j) % 4]), 'd')
+                e = i % 4
+                hflat(x-.19, .26, x+.19, .87, 1.285, (u[0]+w*e+.002, u[1], u[0]+w*(e+1)-.002, u[3]), 'wares')
+            for i in range(4):
+                x = -1.05+.70*i
+                hflat(x-.28, -.78, x+.28, -.08, 1.12, mpaint.uv(('floral', 'check', 'stripe', 'buttons')[i]), 'wares', bulge=.035, n=2)
+                k.box(x-.29, 1.04, -.80, x+.29, 1.12, -.06, oak, 'du')
+        elif trade == 'SWEETS':
+            k.box(-1.58, 1.02, -1.05, 1.58, 1.05, 1.05, ('cloth', rgb(236, 224, 206)), 'd')
+            for i in range(4):
+                hcrate(-1.14+.76*i, 1.05, .44, .68, .72, mpaint.uv('fish', 3, 2), tilt=8.)
+            jars = (rgb(214, 52, 56), rgb(238, 192, 48), rgb(64, 154, 72), rgb(196, 88, 154), rgb(228, 114, 38), rgb(78, 140, 196))
+            for i in range(8):
+                x = -1.30+.37*i
+                k.lathe([(.095, 1.05), (.105, 1.08), (.105, 1.36), (.082, 1.40), (.092, 1.43), (0, 1.44)], 10, (G, jars[i % 6]), (x, 0, -.48), cap=False)
+                k.lathe([(.086, 1.40), (.086, 1.45), (0, 1.455)], 10, (G, rgb(226, 222, 212)), (x, 0, -.48), cap=False)
+        else:                                               # POTS
+            k.box(-1.58, 1.02, -1.05, 1.58, 1.04, 1.05, ('cloth', rgb(42, 62, 92)), 'd')
+            glz = ((G, rgb(232, 232, 224)), (G, rgb(50, 86, 134)), (G, rgb(134, 62, 34)), (G, rgb(92, 124, 96)))
+            for i in range(5):
+                x = -1.20+.60*i
+                for j in range(4):
+                    h = 1.04+.022*j
+                    k.lathe([(.10, h), (.17, h+.016), (.16, h+.022), (0, h+.010)], 12, glz[(i+j) % 4], (x, 0, .54), cap=False)
+                hflat(x-.14, .40, x+.14, .68, 1.132, mpaint.uv('plate', i % 4, 2), 'wares')
+            for i in range(5):
+                x = -1.20+.60*i
+                k.lathe([(.07, 1.04), (.12, 1.12), (.13, 1.22), (.07, 1.32), (.09, 1.36), (0, 1.35)], 10, glz[(i+1) % 4], (x, 0, -.36), cap=False)
+
     c = 0
     for x in (-11.6, -3.3, 3.3, 11.6):
         for z in np.arange(-24., 25., 6.):
             if abs(z) < 1 and abs(x) < 5:
                 continue
             col = BOXES[r.integers(8)]
+            trade = signs[c % 12]
             with k.at(x, .08, z, 0 if x < 0 else 180, scale=1.):
                 k.box(-1.6, 0, -1.1, 1.6, .95, 1.1, ('boards', col), 'd')
                 k.box(-1.75, .95, -1.25, 1.75, 1.02, 1.25, 'planks')
@@ -298,14 +439,13 @@ def market(k):
                         k.poly(p[::q], m)
                         k.poly([(u, v-.01, w) for u, v, w in p[::-q]], m)
                         k.poly([(a0, 2.6, q*1.45), (b0, 2.6, q*1.45), (b0, 2.85, q*1.45), (a0, 2.85, q*1.45)][::q], m)
-                k.box(-1.2, 3.45, -.04, 1.2, 3.95, .04, (G, rgb(30, 50, 44)))
+                # Heritage Victorian fascia board with gold trim and crisp lettering.
+                k.box(-1.38, 3.42, -.055, 1.38, 3.98, .055, 'gilt')
+                k.box(-1.32, 3.47, -.062, 1.32, 3.93, .062, (G, enamel[c % 4]))
                 for t in (0, 180):
                     with k.at(0, 0, 0, t):
-                        k.letters(signs[c % 12], 0, 3.55, .04, .3, (G, CREAM), wide=2.1, deep=.01)
-                for i in range(4):
-                    for j in range(3):
-                        g = BOXES[r.integers(8)] if c % 3 else (rgb(190, 60, 40), rgb(220, 170, 40), rgb(80, 140, 50), rgb(210, 110, 40))[(i+c) % 4]
-                        k.box(-1.6+i*.82, 1.02, -1.1+j*.75, -.88+i*.82, 1.16+.08*r.random()+j*.0, -.45+j*.75, (G, g), 'd')
+                        k.letters(trade, 0, 3.57, .065, .28, (G, CREAM), wide=2.3, deep=.014)
+                dress_hall_stall(trade)
             c += 1
     k.column(0, 0, .08, 3.4, .2, iron, 10, square=False)
     with k.at(0, 4.1, 0):

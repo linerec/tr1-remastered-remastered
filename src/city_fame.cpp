@@ -1,6 +1,7 @@
 // See city_fame.h.
 #define NOMINMAX
 #include "city_fame.h"
+#include "city_last_train.h"
 
 #include <windows.h>
 
@@ -15,6 +16,7 @@
 #include "city_citizens.h"
 #include "common.h"
 #include "fame_hooks.h"
+#include "trek.h" // JOY trek
 #include "game_tr1.h"
 #include "year.h"
 
@@ -76,8 +78,13 @@ constexpr uint32_t kBits = 0xAA8, kWhole = 0x9D8;
 // game sets their bits too), demos and the title.
 constexpr uint32_t kValid[3] = {(1u << 25) - 1, (1u << 28) - 1, (1u << 27) - 1};
 struct Span { uint8_t game, first, last; };                 // levels, counted from 1
-const Span kSpan[Chapters] = {{0, 1, 4}, {0, 5, 9}, {0, 10, 12}, {0, 13, 15}, {0, 16, 17}, {0, 18, 19}, {1, 1, 1}, {1, 2, 4}, {1, 5, 10}, {1, 11, 14}, {1, 15, 17}, {1, 18, 18}, {1, 19, 22}, {1, 23, 23},
+constexpr Span kSpan[Chapters] = {{0, 1, 4}, {0, 5, 9}, {0, 10, 12}, {0, 13, 15}, {0, 16, 17}, {0, 18, 19}, {1, 1, 1}, {1, 2, 4}, {1, 5, 10}, {1, 11, 14}, {1, 15, 17}, {1, 18, 18}, {1, 19, 22}, {1, 23, 23},
                               {2, 1, 4}, {2, 5, 8}, {2, 9, 12}, {2, 13, 15}, {2, 16, 19}, {2, 20, 20}, {2, 21, 26}, {0, 0, 0}};
+constexpr bool as_the_regions() {
+    for (const regions::Region& r : regions::k_regions) { const Span& s = kSpan[r.chapter]; if (s.game != r.game - 1 || s.first != r.first || s.last != r.last) return false; }
+    return true;
+}
+static_assert(as_the_regions(), "regions.h and the chapters know a region by the same levels");
 const char* const kFeat[Chapters] = {"TR1_PERU_CHAPTER", "TR1_GREECE_CHAPTER", "TR1_EGYPT_CHAPTER", "TR1_ATLANTIS_CHAPTER", "TR1_UB_FINISH_EGYPT_CHAPTER", "TR1_UB_FINISH_ALANTIS_CHAPTER",
                                      "TR2_GREAT_WALL_CHAPTER", "TR2_VENICE_CHAPTER", "TR2_OFFSHORE_CHAPTER", "TR2_TIBET_CHAPTER", "TR2_XIAN_CHAPTER", "TR2_HOME_CHAPTER", "TR2G_FINISH_MELNIKOV_CHAPTER",
                                      "TR2G_FINISH_BONUS_LEVEL", "TR3_FINISH_INDIA_CHAPTER", "TR3_FINISH_SOUTH_PACIFIC_CHAPTER", "TR3_FINISH_LONDON_CHAPTER", "TR3_FINISH_NEVADA_CHAPTER",
@@ -238,7 +245,7 @@ double morning(double broke) { const double e = evening(broke); return std::floo
 
 uint32_t bits_now() {
     if (setting() == Nobody) return 0;
-    return st.truth.load() | bit(Before);
+    return done() | bit(Before);
 }
 int step_of(uint32_t bits) {
     int s = 0;
@@ -443,8 +450,8 @@ void cut_to(std::wstring& s, size_t most) {
 const char* chapter_name(int c) { return c >= 0 && c < Chapters ? kChapter[c].name : ""; }
 uint32_t finished() { return bits_now(); }
 uint32_t under_way() { return setting() == ByProgress ? st.begun.load() & ~bits_now() : 0; }
-uint32_t done() { return st.truth.load(); }
-uint32_t begun() { return st.truth.load() | st.begun.load(); }
+uint32_t done() { return told_whole(trek::resolve(st.truth.load())); } // JOY trek
+uint32_t begun() { return done() | st.begun.load(); }
 bool finished(Chapter c) { return c < Chapters && (bits_now() >> c & 1); }
 int step() { return st.step.load(); }
 float share() { return kFace[st.step.load()]; }
@@ -474,7 +481,7 @@ Knows knows(uint32_t citizen, double minute) {
     k.name = w.kid != 2 && w.score >= g_name_at;
     k.face = k.name && w.score >= g_face_at;
     if (!k.name) return k;
-    const uint32_t bits = w.kid == 2 ? 0 : st.told.load();
+    const uint32_t bits = w.kid == 2 ? 0 : st.told.load() & bits_now();
     double latest = -2;
     float most = 0;
     for (int c = 0; c < Chapters; ++c) {
@@ -656,6 +663,8 @@ bool level_news(int day, bool ko, std::wstring& head, std::wstring& text) {
     for (int i = 0; i < 2; ++i) {
         const int32_t v = k.news[kLevelNews + i];
         const int on = v >> 8, g = v >> 5 & 7, l = v & 31;
+        const int chapter = level_of(g, l); // JOY trek
+        if (g == 1 && chapter >= 0 && !finished(Chapter(chapter))) continue;
         if (!v || on % year::kDays != day || std::abs(on - st.count) > 30) continue;
         for (const auto& q : kLevelRow) if (q.game == g && q.level == l) { head = ko ? q.head.ko : q.head.en; text = ko ? q.text.ko : q.text.en; return true; }
     }
@@ -737,6 +746,11 @@ std::wstring print(int chapter, Page where, int which, bool ko) {
 namespace {
 // What the televisions, the text service and the wireless carry of it (fame_hooks.h).
 bool on_air(int day, float hour, int what, unsigned which, Item& out) {
+    if (what == OnWireless && which == 0 && lasttrain::printed(day)) {
+        const int line = day%2 ? lasttrain::Radio : lasttrain::Director;
+        out = {lasttrain::word(line,false),lasttrain::word(line,true)};
+        return true;
+    }
     Story s;
     if (!stories(day, hour, &s, 1)) return false;
     if (what == OnText) {
@@ -798,7 +812,10 @@ void tick(double minute, double seconds) {
     st.count = 87 + int(std::floor(minute / 1440.)); st.hour = float(minute - std::floor(minute / 1440.) * 1440.) / 60.f;      // as year::count(), year::hour()
     // The evening news or the morning paper has just come out.
     for (int c = 0; c < Before; ++c) if (const int64_t b = st.broke[c]; b >= 0) if ((was < evening(double(b)) && minute >= evening(double(b))) || (was < morning(double(b)) && minute >= morning(double(b)))) { renew(); break; }
-    if (seconds < st.next && st.looked) return;
+    static uint64_t lastTrips = 0; // JOY trek
+    if (seconds < st.next && st.looked && lastTrips == trek::chapters.load()) return;
+    const bool changed = lastTrips != trek::chapters.load();
+    lastTrips = trek::chapters.load();
     st.next = seconds + 2;
     if (!st.looked || seconds > st.steam_at) { st.steam_at = seconds + 20; st.steam = ask_steam(); }
     const GameBook b = read_book();
@@ -811,7 +828,8 @@ void tick(double minute, double seconds) {
     }
     uint32_t some = 0;
     const uint32_t mine = b.there ? from_bits(b.bits, b.whole, &some, st.slots == 1 ? st.slot : nullptr) : 0;
-    const uint32_t bits = st.play.load() != ~0u ? st.play.load() & (bit(Before) - 1) : told_whole(mine | st.steam.chapters);
+    const uint32_t native = st.play.load() != ~0u ? st.play.load() & (bit(Before) - 1) : told_whole(mine | st.steam.chapters);
+    const uint32_t bits = told_whole(trek::resolve(native));
     if (st.play.load() == ~0u) st.begun = some;
     st.small_ = st.steam.small_;
     const bool first = !st.looked;
@@ -821,7 +839,7 @@ void tick(double minute, double seconds) {
             st.steam.answers ? "answer" : "do not answer", st.steam.chapters, st.steam.small_, bits, some & ~bits);
     if (st.play.load() == ~0u && b.there) { uint8_t at[3]; for (int g = 0; g < 3; ++g) at[g] = st.at[g]; levels(b.bits, bits, at, st.slots == 1); }
     st.book = b;
-    if (first || bits != st.truth.load()) { st.truth = bits; if (st.play.load() == ~0u) remember(bits); renew(); }
+    if (first || changed || native != st.truth.load()) { st.truth = native; if (st.play.load() == ~0u) remember(bits); renew(); }
 }
 void rehearse(uint32_t bits, int set) {
     st.play = bits; st.play_setting = set; st.begun = 0; st.slots = -1;

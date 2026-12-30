@@ -16,6 +16,7 @@ from random import Random
 
 import numpy as np
 
+import limbs
 import people_cloth as C
 import people_acts as T
 import people_dog as W
@@ -350,6 +351,7 @@ def build(out, work):
     sections = [(b'VERT', np.concatenate(book.v)), (b'INDX', np.concatenate(book.i)), (b'MESH', np.array(book.mesh, MESH)), (b'BONE', np.array(joints, '<f4').reshape(-1)), (b'MOVE', rows.reshape(-1, 4)), (b'MIEN', book.moves()),
                 (b'INFO', np.array([len(FIGURES), solid, bearing, len(T.ACTS), len(T.MANNERS), bent], '<u4')), (b'SETS', sets.table.reshape(-1)), (b'LOOK', looks), (b'CLIP', clips), (b'ACTS', acts.reshape(-1, 32)), (b'KIND', kinds), (b'WORN', worn)]
     size = write(out/'people.trp', sections)
+    limbs.refit(out/'people.trp', out/'people.trp')          # knees and elbows bend one way only
     cloth.append(gear)
     flat = lambda q: [P.mips(h['normal'], 'plain') for h in q]
     tex = P.write(out/'people.tex', [(P.BC7, [mips_of(b['colour']) for b in cloth]), (P.BC5, flat(cloth)), (P.BC4, [P.mips(b['parts'].astype(np.float32)/7, 'kind') for b in cloth]),

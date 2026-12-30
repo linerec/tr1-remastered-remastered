@@ -1,0 +1,60 @@
+# IV
+# reach start kc_bath/neck_kc_wait
+# reach goal kc_shaft/neck_kc_wait
+enter kc_bath first : lamps kc_bath 0 ; work k4_intake 1
+use sw_hand if !lamp_parked & !four : set lamp_parked ; lamps kc_bath 1 ; work k4_stoke 1 ; sound kc_chime
+use sw_return if lamp_parked : clear lamp_parked ; lamps kc_bath 0 ; shut k4_stoke
+use sw_weight if !four : toggle work kc_wheel ; toggle work k4_shoe ; toggle work k4_load ; toggle work k4_snake ; toggle work kc_basin ; toggle work k4_intake
+enter kc_hypo first : work k4_fire 1 ; beast coat 1 2 ; lamps kc_hypo 1
+near k4_coats 6 if !warm4 : set warm4 ; beast coat 3 4
+near k4_kiln 5 if !kiln4 : set kiln4 ; beast coat 5
+near k4_trip1 2.35 : work k4_heat1 1 for 3.1
+near k4_trip2 2.35 : work k4_heat2 1 for 3.1
+near k4_trip3 2.35 : work k4_heat3 1 for 3.1
+take seal3 : shut k4_fire ; lamps kc_hypo 0
+use sw_draught if !did sw_draught needs seal3 : work k4_hatch 1 ; work k4_vent 1 ; shut kc_wheel ; shut k4_shoe ; shut k4_load ; shut k4_snake ; shut kc_basin ; work k4_intake 1
+use sw_bronze if !four & !lamp_parked & did sw_hand & level kc_bath kc_basin < 0.3 needs seal1 seal2 seal3 seal4 : set four ; work k4_bronze 1 ; work k4_cross 1 ; work k4_service 1 ; work k4_stoke 1 ; work k4_fire 1
+enter kc_shaft if !brake4 : work kc_fan 1
+every 27 if four & !brake4 : toggle work kc_fan
+near k4_nest6 3 if !nest4a : set nest4a ; beast brolly 1 2 3
+near k4_nest24 3 if !nest4b : set nest4b ; beast brolly 4 5 6
+near k4_nest40 3 if !nest4c : set nest4c ; beast brolly 7 8 9
+near k4_look 3 if !saw4 : set saw4 ; beast inspector 1
+use sw_dog : set dog4
+use sw_send if pawl4 : set sent4 ; shut k4_hoist ; shut k4_balance
+use sw_feed if sent4 : set feed4
+use sw_relay if feed4 : set tray4
+use sw_rim if sling4 : set rim4
+use sw_pawl if dog4 : set pawl4 ; work k4_balance 1 ; work k4_hoist 1
+use sw_cradle if tray4 & !sling4 : set sling4 ; work k4_sling 1
+use sw_brake if rim4 : set brake4 ; shut kc_fan ; work k4_bolt 1
+take token4 : work k4_lift 1 ; work k4_cage 1
+use sw_down needs token4 : shut k4_lift
+use sw_recall needs token4 : work k4_lift 1
+use sg_4 if brake4 needs token4 : work kg_4 1 ; gate 4
+
+# V
+# reach start kc_river/neck_kc_wait
+# reach goal kc_shelter/neck_kc_wait
+enter kc_river first : level k5_reach1 0.49 ; level k5_reach2 0.49 ; level k5_reach3 0.49 ; beast coat 1 3 ; beast inspector 1
+near k5_echo 4 if !echo5 & !dry5 : set echo5 ; beast coat 2 4
+enter kc_lock first : work k5_tank1 1 ; work k5_dial2 1 ; beast rat 1 2 3 4 5
+# Each stroke of the inlet charges the common manifold by half a head.
+use sw_fill if !equal5 & !charge5 : set charge5 ; clear vent5 ; work k5_tank1 1 ; work k5_dial2 1 ; work k5_tank0 0.5 ; work k5_dial0 0.5
+use sw_bleed if !equal5 & !vent5 : set vent5 ; work k5_tank1 0.5 ; work k5_dial2 0.5
+use sw_equal if charge5 & vent5 & !equal5 & level kc_lock k5_tank0 > 11.59 & level kc_lock k5_tank1 < 11.67 : set equal5 ; work k5_equal 1 ; work k5_rotor 1
+use sw_cut if equal5 : set still5 ; shut k5_rotor ; work k5_screen 1
+take valvekey : sound kc_brass
+# Relief goes to the next bank. Wrong strokes flush the manifold.
+use sw_valve2 if !dry5 needs valvekey : set middle5 ; clear west5 ; level k5_reach2 0.06 ; level k5_reach3 0.87 ; level k5_reach1 0.49
+use sw_valve1 if !middle5 & !dry5 needs valvekey : level k5_reach1 0.06 ; level k5_reach2 1.84 ; level k5_reach3 0.49 ; clear west5
+use sw_valve1 if middle5 & !dry5 needs valvekey : set west5 ; clear middle5 ; level k5_reach1 0.06 ; level k5_reach2 0.49
+use sw_valve3 if !west5 & !dry5 needs valvekey : clear middle5 ; level k5_reach3 0.06 ; level k5_reach1 1.84 ; level k5_reach2 0.49
+use sw_valve3 if west5 & !dry5 needs valvekey : set dry5 ; clear echo5 ; level k5_reach1 0.49 ; level k5_reach3 0.06 ; work kc_flood 1 ; beast coat 5 6
+take shelterkey : work k5_home 1 ; work k5_back 1 ; work k5_stage0 1 ; work k5_stage1 1
+enter kc_shelter first : sound kc_record ; calm coat ; calm rat
+use sw_desk needs shelterkey : work k5_desk 1
+take token5 : set record_off ; sound kc_stop
+use sw_spill if !gate5 & level kc_shelter k5_wave0 < 0.07 needs token5 : work k5_run 1 ; work k5_cage 1 for 30 ; work k5_wave0 1 for 30 ; work k5_wave1 1 for 30 ; work k5_wave2 1 for 30 ; sound kc_bang
+leave kc_shelter if !gate5 : shut k5_cage ; shut k5_wave0 ; shut k5_wave1 ; shut k5_wave2
+use sg_5 needs token5 : work kg_5 1 ; work k5_cage 1 ; gate 5 ; shut k5_wave0 ; shut k5_wave1 ; shut k5_wave2

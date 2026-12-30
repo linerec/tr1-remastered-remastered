@@ -48,10 +48,17 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "lamp.h"
 #include "common.h"
 #include "engine.h"
 #include "home_draw.h"
+#include "gaze_pose.h"
 #include "posture_play.h"
+#include "stride.h" // JOY stride
+#include "lara_moves.h"
+#include "grace.h"
+#include "lever_hand.h"
+#include "spar_pose.h"
 #include "city_bus.h"
 namespace trmod { namespace city { bool rooms_hides_her(); } }      // city_rooms.h
 namespace trmod { namespace filmplay { bool without_her(); bool live(); } }      // film_play.h
@@ -226,6 +233,26 @@ double read_deg(const wchar_t* key, const wchar_t* def, double lo, double hi) { 
 int clamp_angle(int v, int lim) { return v > lim ? lim : (v < -lim ? -lim : v); }
 
 // Drawing wrapper (see the top of the file). Runs on the game thread right after the tick's LaraControl.
+// Her fists up (spar_pose.h), while the fight says so and until she has put them down again; closed hands with it.
+void fists(uint8_t* item) {
+    static bool closed = false;
+    spar::Shown& s = spar::shown();
+    const bool here = !eng::two() && !eng::three() && !both::level();
+    if (!here) s = {};
+    else if (!s.told) spar::follow(s, spar::Rest, 0);
+    s.told = false;
+    posture::Joint j[posture::Pieces];
+    const bool any = spar::any(s) && !filmplay::live() && !bike_riding() && both::on_land() && *reinterpret_cast<const int16_t*>(item + both::ITEM_HITPOINTS) > 0 && posture::read(item, j);
+    if (any) {
+        const float yaw = *reinterpret_cast<const int16_t*>(item + both::ITEM_ROT_Y) * street::pi / 32768;
+        spar::lay(j, s, {std::sin(yaw), 0, std::cos(yaw)});
+        posture::write(item, j, 0);
+    }
+    const bool fist = any && s.legs > .4f;
+    if (here && (fist || closed)) lara_hd_hands(!fist ? 0 : spar::slap(s.move) ? 1 : 2);
+    closed = fist;
+}
+
 void __fastcall draw_lara_hook(uint8_t* item) {
     if (!eng::two() && item == tr1::lara_item() && (city::bus_hides_her() || city::rooms_hides_her() || filmplay::without_her())) return;       // she sits in the bus (city_bus.h), or one sees with her eyes (city_rooms.h)
     int off = 0;
@@ -252,7 +279,13 @@ void __fastcall draw_lara_hook(uint8_t* item) {
         c.playerSplit = static_cast<int16_t>(split_off);
         c.playerCalls.fetch_add(1u, std::memory_order_release);
     };
-    const auto carry = [&] { posture::lay(item, !eng::two() && home_draw::cache().heroDraws != before_hd); };
+    const auto carry = [&] { posture::lay(item, !eng::two() && home_draw::cache().heroDraws != before_hd); moves::draw(item);
+        if (item == both::lara_item()) fists(item);
+        if (posture::Joint j[posture::Pieces]; gaze::turns && item == both::lara_item() && posture::read(item, j)) { gaze::lay(j, gaze::turned); posture::write(item, j); }     // she looks where the lens looks
+        if (!eng::two() && stride::link().lay) stride::link().lay(item); // JOY stride
+        palm::lay(item); if (lamp::link().pose) lamp::link().pose(item);
+        grace::finish(item);
+        if (item == both::lara_item()) grace::note("drawn"); };
     if (off == 0) { draw(); carry(); note_player_draw(0); return; }
     uint8_t* info = tr1::lara_info();
     auto* yaw = reinterpret_cast<int16_t*>(item + tr1::ITEM_ROT_Y);
@@ -315,7 +348,7 @@ bool wrap_draw() {
 }
 
 bool facing_init() {
-    if (posture::begin()) wrap_draw();                                   // her carriage (posture.h) is there without this mod, too
+    posture::begin(); wrap_draw();      // moves also needs the matrices when upright is off
     if (!cfg_int(L"facing", L"enabled", 1)) { g_split = false; return false; }
     const double max_angle = read_deg(L"max_angle", L"60", 0.0, 90.0);
     const double turn = read_deg(L"turn", L"12", 1.0, 90.0);

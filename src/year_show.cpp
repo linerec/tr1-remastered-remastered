@@ -1,6 +1,9 @@
 // See year_show.h. The days themselves are in year_things.inl.
 #define NOMINMAX
+#include "tide_bay.h" // JOY tide
 #include "year_show.h"
+#include "sea_glow.h"
+#include "boat_near.h" // JOY boat
 
 #include <algorithm>
 #include <atomic>
@@ -18,10 +21,20 @@
 #include "city_fame.h"
 #include "city_rooms.h"
 #include "year.h"
+#include "winter.h" // JOY winter
+#include "snowball.h" // JOY winter
+#include "litter.h" // JOY leaves
+#include "city_loose.h" // JOY leaves
 #include "year_gl.h"
+#include "street_life.h"
 #include "year_models.h"
+#include "city_play.h"
 #include "year_paint.h"
 #include "year_places.h"
+#include "city_beach.h"
+#include "shore_life.h" // JOY flats
+#include "tide.h"
+#include "city_data.h"
 
 namespace trmod {
 void log(const char* fmt, ...);
@@ -73,7 +86,7 @@ struct Stage {
     }
     void prop(const char* name, V3 p, float yaw, uint32_t tint = 0xFFFFFFFF, uint32_t seed = 1, uint32_t flags = 0, float size = 1);
     // Somebody. yaw as people have it: 0 north, a quarter turn east.
-    void person(const char* kind, uint32_t seed, V3 p, float yaw, city::Act act, uint8_t flags = 0, float walked = 0);
+    void person(const char* kind, uint32_t seed, V3 p, float yaw, city::Act act, uint8_t flags = 0, float walked = 0, uint8_t sea = 0, float since = -1);
     void crowd(int n, float u, float v, float r, float to_u, float to_v, uint32_t seed, const std::function<void(int, V3, float)>& f, bool on_road = false);
     void noise(const char* sound, V3 p, float every, float gain = 1, uint32_t salt = 0);
 };
@@ -173,13 +186,14 @@ void Stage::prop(const char* name, V3 p, float yaw, uint32_t tint, uint32_t seed
     m.mesh = uint32_t(it->second); m.tint = tint; m.seed = seed; m.flags = flags; m.scale = size;
     props->push_back(m);
 }
-void Stage::person(const char* kind, uint32_t seed, V3 p, float yaw, city::Act act, uint8_t flags, float walked) {
+void Stage::person(const char* kind, uint32_t seed, V3 p, float yaw, city::Act act, uint8_t flags, float walked, uint8_t sea, float since) {
     if (b || folk.size() > 700) return;
     city::Person q = {};
     q.now.p[0] = p.x; q.now.p[1] = p.y; q.now.p[2] = p.z;
     q.now.yaw = yaw; q.now.walked = walked;
     q.now.since = float(std::fmod(t, 4000.)) + 5 + float(seed % 97) * .37f;
-    q.now.act = uint8_t(act); q.now.flags = flags;
+    if (since >= 0) q.now.since = since;
+    q.now.act = uint8_t(act); q.now.flags = flags; q.now.beach = sea;
     q.was = q.now;
     q.before = uint8_t(act);
     q.look = uint16_t(city::people_look(kind, mix(seed))); q.wears = city::people_wears(q.look, mix(seed + 5));
@@ -298,12 +312,25 @@ bool open(city::Loader gl, std::string& why) {
     if (!yearplace::open()) { why = "no places"; return false; }
     if (!yeargl::open(gl, why)) return false;
     for (int i = 0; i < kModels; ++i) st.mesh[i] = yeargl::add(make(Id(i)));
+    strand::open();
+    highstreet::open([](V3 p, float r) {
+        for (const auto& q : st.s.solid) {
+            const float x = p.x-q.x, z = p.z-q.z;
+            if (x*x+z*z < (r+q.r)*(r+q.r)) return true;
+        }
+        for (const auto& b : st.s.board) {
+            const float x = p.x-b.p.x, z = p.z-b.p.z;
+            if (x*x+z*z < (r+150)*(r+150)) return true;
+        }
+        return false;
+    });
     city::also_cast(&yeargl::cast);
     st.ok = true;
     tag_spots(); tuesday_spots();
     return true;
 }
 bool ready() { return st.ok; }
+float warmth() { return st.s.warm; }
 void tell(const Told& t) {
     const std::lock_guard<std::mutex> hold(g_told_lock);
     if (t.touched != g_told.touched || t.brought != g_told.brought || t.taken != g_told.taken || t.inside != g_told.inside || t.words[2] != g_told.words[2] || (t.scope > 0) != (g_told.scope > 0)) st.key = 0;
@@ -384,6 +411,15 @@ void close() {
     st = State();
     g_solid.clear(); g_board.clear();
 }
+void firelight(const city::View& v,std::vector<city::GuestLamp>& lamps) {
+    if (!st.ok || lamps.size()>=2 || v.day<120 || v.day>=265 || v.hour<20 || v.hour>=23.35f ||
+        v.rain>.09f || v.wind>.74f) return;
+    double o[3]; city::origin(o);
+    float x=float(o[0]+337*1024),z=float(o[2]+16.5*1024);
+    if (std::hypot(x-v.rows[3],z-v.rows[11])>45*434) return;
+    float y=float(o[1]-yearplace::floor(337*1024,16.5f*1024)-203);
+    lamps.push_back({{x,y,z},1880,{1.f,.39f,.105f},-2.8f,false,{}});
+}
 void before(const city::View& v, std::vector<city::Moving>& props, std::vector<city::Person>& folk) {
     if (!st.ok) return;
     Stage& s = st.s;
@@ -418,7 +454,18 @@ void before(const city::View& v, std::vector<city::Moving>& props, std::vector<c
         g_board = s.board;
     }
     for (const Event& e : kEvent) if (s.day >= e.first && s.day <= e.last) { s.now = e.name; e.f(s); }
+    litter::Heap pile;
+    if (loose::spill && litter::found(pile)) { // JOY leaves
+        const float at[]={pile.x,pile.y+35,pile.z},way[]={390,560,-186};
+        int apple=city::prop("loose_apple");
+        if (apple>=0) loose::spill(apple,at,way,18);
+    }
+    if (s.hour>=8 && s.hour<15 && s.rain<.4f && litter::sweep(s.ex,s.ez,pile)) { // JOY leaves
+        s.person("sweeper",7123,s.at(pile.x/B,(pile.z-655)/B),0,city::ActSweep);
+        s.prop("yard97_wheelbarrow_0",s.at((pile.x+475)/B,(pile.z-534)/B),.85f);
+    }
     put_there(s);
+    city::playground::draw(st.mesh, s.moving, s.glow, props, s.folk); // JOY folk: join takes this list into the street
     folk.insert(folk.end(), s.folk.begin(), s.folk.end());
     {
         const std::lock_guard<std::mutex> hold(g_carol_lock);

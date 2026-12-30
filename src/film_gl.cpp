@@ -1,6 +1,7 @@
 // See film_gl.h.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include "clouds.h"
 #include "film_gl.h"
 #include "film_pictures.h"
 #include "governor.h"
@@ -24,7 +25,7 @@
 #include "film_sky.h"
 #include "made.h"
 #include "posture.h"
-#include "film_contact.h"
+#include "film_cast.h"
 #include "posture_skin.h"
 
 namespace trmod {
@@ -138,13 +139,18 @@ bool functions(city::Loader load) {
 #undef X
     return all;
 }
+#ifdef FILM_TOUCH
+#define HERS "#define HERS\n",
+#else
+#define HERS
+#endif
 void programs() {
     using namespace city::glsl;
     const std::string out = std::string("#define VARY out\n") + vary, in = std::string("#define VARY in\n") + vary;
     const GLuint full = made.shader(0x8B31, {head, glsl::full_vs}, "whole picture");
     st.finish = made.program({full, made.shader(0x8B30, {head, glsl::finish_fs}, "finish")}, "finish");
     st.blur = made.program({full, made.shader(0x8B30, {head, glsl::blur_fs}, "blur")}, "blur");
-    st.solid = made.program({made.shader(0x8B31, {head, out.c_str(), glsl::model_rows, glsl::model_vs}, "models' corners"), made.shader(0x8B30, {head, in.c_str(), glsl::model_rows, surface, glsl::model_fs}, "models")}, "models");
+    st.solid = made.program({made.shader(0x8B31, {head, out.c_str(), glsl::model_rows, glsl::model_vs}, "models' corners"), made.shader(0x8B30, {head, in.c_str(), glsl::model_rows, surface, HERS glsl::model_fs}, "models")}, "models");
     st.shadow = made.program({made.shader(0x8B31, {head, "#define SHADOW\n", out.c_str(), glsl::model_rows, glsl::model_vs}, "models' shadow corners"),
                               made.shader(0x8B30, {head, in.c_str(), glsl::model_rows, glsl::model_shadow_fs}, "models' shadows")}, "models' shadows");
     // `surface` needs the names of its rows; a grain has none of them.
@@ -424,9 +430,9 @@ void upright(std::vector<filmmodel::M34>& world, const posture::Way& way) {
     for (int k = 0; k < posture::Pieces; ++k) { const auto& m = world[size_t(k) + 1].m; j[k] = {{m[0][3] * kUnit, -m[1][3] * kUnit, m[2][3] * kUnit}, turned(m)}; }
     posture::Way w = way;
     w.body *= posture::open(j);
-    const bool changed = posture::lay(j, w);
-    if (filmcontact::clear(j) <= .06f && !changed) return;
-    for (int k = posture::Chest; k < posture::Pieces; ++k) {
+    posture::lay(j, w);
+    filmcontact::finish(j);
+    for (int k = posture::ThighL; k < posture::Pieces; ++k) {
         const auto& r = j[k].r;
         const filmmodel::M34 m = {{{r.x.x, -r.y.x, r.z.x, j[k].p.x / kUnit}, {-r.x.y, r.y.y, -r.z.y, -j[k].p.y / kUnit}, {r.x.z, -r.y.z, r.z.z, j[k].p.z / kUnit}}};
         world[size_t(k) + 1] = m;
@@ -476,7 +482,8 @@ acting::Pose looks(const filmstage::Scene& s, const films::Cast& c, const filmmo
     const float ahead[3] = {head.m[0][2], head.m[1][2], head.m[2][2]}, eyes = .125f * c.scale;
     const films::View from = filmstage::camera(s);
     filmface::closer(look, from.lens, from.lens / (std::max)(.1f, std::sqrt((from.eye[0] - head.m[0][3]) * (from.eye[0] - head.m[0][3]) + (from.eye[1] - head.m[1][3]) * (from.eye[1] - head.m[1][3]) + (from.eye[2] - head.m[2][3]) * (from.eye[2] - head.m[2][3]))));
-    if (look.lid < 1) look.lid = films::mix(look.lid, filmface::kShut, filmface::blink(*s.shot, c.id, c.seed * 977u + uint32_t(s.shot->line), s.ms));
+    if (!filmface::waking(look, films::playing(*s.shot, c.id, s.ms)) && look.lid < 1)
+        look.lid = films::mix(look.lid, filmface::kShut, filmface::blink(*s.shot, c.id, c.seed * 977u + uint32_t(s.shot->line), s.ms));
     float clip[2], own[2], now[2], see[2] = {}, k_eyes = 0, shoulders = 1;
     angles(ahead, clip);
     own[0] = now[0] = clip[0] + look.turn; own[1] = now[1] = clip[1] + look.nod;
@@ -528,6 +535,10 @@ struct Posed {
     std::vector<filmmodel::M34> world;
     posture::Way way; acting::Pose look;
 };
+#ifdef FILM_TOUCH
+void touched(const filmstage::Scene& s, const films::Cast& c, Posed& o);     // tools/stage/server.cpp: a hand on his bones
+bool engine_lit(const filmstage::Scene& s, const films::Cast& c, const Posed& o);      // and Lara in the light the game has for her
+#endif
 bool posed(const filmstage::Scene& scene, const films::Cast& c, Posed& o) {
     o.l = model(c);
     if (!o.l) return false;
@@ -592,6 +603,14 @@ bool posed(const filmstage::Scene& scene, const films::Cast& c, Posed& o) {
     if (m.extra) o.look = looks(s, c, m, a, place);
     m.stand(a, o.world);
     if (c.kind == "lara") upright(o.world, way);
+    else if ((m.bone.size()==30 || m.bone.size()==32) && m.bone_of("Head")==5 && m.bone[9].parent==8)
+        filmcast::figure(o.world.data(),m.bone.size()==32);
+    else if (c.kind=="game") {
+        if (const auto* r=filmcast::rig(c.model)) filmcast::player(*r,o.world);
+    }
+#ifdef FILM_TOUCH
+    touched(s, c, o);
+#endif
     return true;
 }
 // Whoever carries him (a seat, somebody's hand) has to be asked for that moment first: st.stood is the picture's own. What it was is given back.
@@ -703,6 +722,9 @@ void own_actor(const filmstage::Scene& s, const films::Cast& c) {
         memcpy(it.lo, k.lo, 12); it.lo[3] = k.span;
     }
     row(place, float(first), shape, t, float(c.seed));
+#ifdef FILM_TOUCH
+    if (engine_lit(s, c, o)) st.inst.back().tint[3] = 2;
+#endif
     for (const films::Flat& f : s.shot->flats) if (f.who == "all" || f.who == c.id) { memcpy(st.inst.back().flat, f.rgb, 12); st.inst.back().flat[3] = f.much; }
     st.items.push_back(it);
 }
@@ -1061,7 +1083,7 @@ void sky(const city::View& v) {
     gl.ProgramUniform4fv(st.heaven, at("uRow"), 3, v.rows);
     const float lens[4] = {v.proj[0], v.proj[5], look.seconds, v.cloud}, way[4] = {-v.from[0] * (.3f + v.wind), -v.from[1] * (.3f + v.wind), elsewhere ? 1.f : 0.f, 0};
     gl.ProgramUniform4fv(st.heaven, at("uLens"), 1, lens); gl.ProgramUniform4fv(st.heaven, at("uWay"), 1, way);
-    gl.ProgramUniform1i(st.heaven, at("uAtmLut"), 1); gl.ProgramUniform1i(st.heaven, at("uAtmPhoto"), 2);
+    gl.ProgramUniform1i(st.heaven, at("uAtmLut"), 1); gl.ProgramUniform1i(st.heaven, at("uAtmPhoto"), 2); clouds::bind(st.heaven, false);
     GLint was[2];
     gl.GetIntegerv(0x84E0, was);
     gl.BindTextureUnit(1, st.lut); gl.BindTextureUnit(2, st.photo); gl.BindSampler(1, 0); gl.BindSampler(2, 0);
@@ -1100,6 +1122,10 @@ void solid_now(const city::View& v) { static const films::Shot none; filmstage::
 namespace { void soft_things(const filmstage::Scene& s, const city::View& v, unsigned depth, const Keep& keep, const double* origin, float* haze, float* wash, float* light, float* hue); }
 namespace {
 void pane(const filmstage::Scene& s, float* u) {
+    // Room 7. The cutout glass is at 1030 in the room, behind the leading.
+    // filmstage::base is the doorstep in the live depth buffer's coordinates.
+    u[2] = filmstage::base()[0] + (34816 + 1030 - 58368);
+    u[3] = filmstage::base()[2] + (47104 - 40960);
     const float* const p = s.shot->pane;
     u[0] = films::clamp01(films::mix(p[0], p[1], films::clamp01(s.ms / float((std::max)(1, s.shot->total)))));
     u[1] = 20 + s.ms * .001f + float(s.shot->number % 50) * 3.1f;
@@ -1159,7 +1185,6 @@ namespace {
 // looks round thirty times for each. u: the finish's rows; without it they say that all is sharp. Colour and depth are bound; so is what it made.
 void unsharp(float (*u)[4], int w, int h) {
     if (u[4][0] <= 0 || u[4][1] <= 0) return;
-    if (u[13][0] > 0) return;                                              // rain on a pane: the finish has a blur of its own
     if (!st.blur) { u[4][0] = 0; return; }
     w = (std::max)(1, w / 2); h = (std::max)(1, h / 2);
     if (st.soft_w != w || st.soft_h != h) {
@@ -1234,7 +1259,6 @@ void draw(const filmstage::Scene& s, const city::View& v, unsigned depth) {
         gl.BindTextureUnit(kHalfUnit, st.last); gl.BindSampler(kHalfUnit, 0);
     }
     slit(s, u[10]);
-    pane(s, u[13]);
     gl.BindTextureUnit(kColour, st.copy); gl.BindSampler(kColour, 0);
     unsharp(u, st.out_w, st.out_h);
     gl.ProgramUniform4fv(st.finish, 0, 14, u[0]);
@@ -1286,8 +1310,8 @@ void soft_things(const filmstage::Scene& s, const city::View& v, unsigned depth,
             for (int i = 0; i < 3; ++i) blast.u[3][i] = f.coloured ? std::pow(float(f.colour >> (16 - 8 * i) & 255) / 255.f, 2.2f) : dust[i];
             continue;
         }
-        if (f.name == "haze") { if (since < length || length <= 0) { haze[0] = f.strength; haze[1] = more("from", 40) * M; } continue; }
-        if (f.name == "wash") {                                                        // the whole picture takes a colour: dust over the lens, white
+        if (f.name == "haze" && !f.p.set) { if (since < length || length <= 0) { haze[0] = f.strength; haze[1] = more("from", 40) * M; } continue; }
+        if (f.name == "wash") {                                                        // density of the storm in front of the scene
             const float k = f.strength * films::clamp01(since / (std::max)(.01f, more("in", .3f))) * films::clamp01((length - since) / (std::max)(.01f, more("out", .5f)));
             if (k > wash[3]) { wash[3] = k; for (int i = 0; i < 3; ++i) wash[i] = std::pow(float(f.colour >> (16 - 8 * i) & 255) / 255.f, 2.2f); }
             continue;
@@ -1307,7 +1331,7 @@ void soft_things(const filmstage::Scene& s, const city::View& v, unsigned depth,
             continue;
         }
         const auto find = [](const char* n) -> const Kind* { for (const Kind& k : kKinds) if (!strcmp(n, k.name)) return &k; return nullptr; };
-        const Kind* const kind = find(f.name.c_str());
+        const Kind* const kind = find(f.name=="haze" ? "dust" : f.name.c_str());
         if (!kind) { static std::map<std::string, bool> told; if (!told[f.name]) { told[f.name] = true; log("film: no effect is called %s", f.name.c_str()); } continue; }
         if (kind->kind != 3 && !at) continue;
         if (length > 0 && since > length + kind->life * 1.4f) continue;
@@ -1402,7 +1426,6 @@ void soft_things(const filmstage::Scene& s, const city::View& v, unsigned depth,
         list.push_back({unsigned(rows.size()), n, kind->kind == 1 || (kind->kind >= 2 && r.more[2] > 0), std::hypot(p[0] - c.eye[0], p[1] - c.eye[1], p[2] - c.eye[2])});
         rows.push_back(r);
     }
-    if (wash[3] >= .98f) { blast.on = false; rows.clear(); list.clear(); }         // under a colour that covers everything nobody sees it
     if (blast.on && st.blast && st.lay) {
         gl.BindFramebuffer(FBO, st.half_fb);
         // From far off it is a soft thing in a small part of the picture: half as fine again. And never finer than half of what is shown.
@@ -1544,8 +1567,8 @@ void regrade(const filmstage::Scene& s, int w, int h, float snow) {
     const films::Shot& q = *s.shot;
     const films::View c = filmstage::camera(s);
     const bool sharp = c.focus > 0 && c.shallow > 0 && st.live_depth && st.live_w == w && st.live_h == h;
-    const bool deep = (sharp || q.slit.on) && st.live_depth && st.live_w == w && st.live_h == h;
     const bool wet = q.pane[0] > 0 || q.pane[1] > 0;
+    const bool deep = (sharp || wet || q.slit.on) && st.live_depth && st.live_w == w && st.live_h == h;
     if (!q.grade.on && !q.expose && !sharp && !wet && !(q.slit.on && deep)) return;
     const city::Backlot here(filmstage::slot());
     Keep keep;
@@ -1564,7 +1587,7 @@ void regrade(const filmstage::Scene& s, int w, int h, float snow) {
     u[9][2] = 36.f; u[9][3] = snow;
     u[4][2] = c.lens; u[4][3] = 1; u[5][0] = q.grade.on || q.expose ? 1.f : 0.f;
     slit(s, u[10]);
-    pane(s, u[13]);
+    if (deep && wet) pane(s, u[13]);
     gl.DepthMask(0);
     gl.BindVertexArray(st.empty);
     if (deep) { gl.BindTextureUnit(kDepth, st.live_depth); gl.BindSampler(kDepth, 0); }

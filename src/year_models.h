@@ -69,6 +69,9 @@ enum Id : int {
     KITE,
     HANDBELL,     // of a school, brass, its mouth down on 0
     EYEPIECE,     // all black but a round hole of radius 1, across the look
+    SHIRT, DENIM, LINEN, STOCKINGS, MUFFLER, COLLAR_, COCK_,
+    PARCEL_, LETTER_, APPLE_, CHINA_, DART_,
+    FRAME_, COVER_, POOL_, BASKET_, BASKET_FAR, HALL_, HALL_B, HALL_C, DRAPE_,
     kModels
 };
 kit::Mesh make(Id id);

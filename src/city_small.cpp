@@ -1,5 +1,7 @@
 // Small talk without a companion: see city_small.h. matched(), holds() and the choice of a line are small.py's, rule by rule.
 #include "city_small.h"
+#include "dagger_shen_news.h" // DAGGER shen
+#include "city_particles.h"
 
 #include <algorithm>
 #include <cmath>
@@ -474,6 +476,8 @@ struct Talker {
         return out;
     }
     std::wstring pick(const char* key, int at, int n, bool dated = false) {      // dated: only what is so today and was not always
+        if (!std::strcmp(key,"news") && num[0] >= 18 && !tags.count("visitor") && shen_news::played.load() &&
+            (now.citizen + now.day) % 3 == 0 && !m.asked.count("news")) return shen_news::gossip((now.citizen & 1) != 0, now.ko); // DAGGER shen
         std::vector<std::string> need;
         const int him = hash(key) ^ int(now.citizen * 2654435761u);
         bool for_children = false;
@@ -660,27 +664,14 @@ std::wstring of_you(const std::wstring& deed) {
 }
 // "[i]" and its like after a word: the first form after a consonant, the second after a vowel; any "[i...]" loses its i.
 void particles(std::wstring& s) {
-    static const wchar_t* const kPair[][3] = {{L"\uc740", L"\uc740", L"\ub294"}, {L"\uc774", L"\uc774", L"\uac00"}, {L"\uc744", L"\uc744", L"\ub97c"}, {L"\uacfc", L"\uacfc", L"\uc640"}, {L"\uc73c\ub85c", L"\uc73c\ub85c", L"\ub85c"}};
     for (size_t a; (a = s.find(L'[')) != std::wstring::npos;) {
         const size_t e = s.find(L']', a);
         if (e == std::wstring::npos) return;
-        const std::wstring w = s.substr(a + 1, e - a - 1);
-        int z = 0;
-        for (size_t i = a; i-- > 0;) {
-            const wchar_t c = s[i];
-            if (c >= 0xAC00 && c <= 0xD7A3) { z = (c - 0xAC00) % 28; break; }
-            if (c >= L'0' && c <= L'9') { static const int k[10] = {21, 8, 0, 16, 0, 0, 1, 8, 8, 0}; z = k[c - L'0']; break; }
-            if ((c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z')) { z = wcschr(L"aeiouyrwAEIOUYRW", c) ? 0 : c == L'l' || c == L'L' ? 8 : 4; break; }
-        }
-        std::wstring put = w;
-        bool known = false;
-        for (const auto& q : kPair) if (w == q[0]) { put = z && !(z == 8 && w == kPair[4][0]) ? q[1] : q[2]; known = true; }
-        if (!known && !z && w.size() > 1 && w[0] == 0xC774) {
-            put = w.substr(1);
-            if (put[0] == 0xC5C8) put[0] = 0xC600;           // i-eoss -> yeoss
-            else if (put == L"\uc5d0\uc694") put = L"\uc608\uc694";
-        }
-        s.replace(a, e - a + 1, put);
+        wchar_t w[32]{};
+        if (e-a > 32) return;
+        std::copy_n(s.data()+a+1, e-a-1, w);
+        particle(s.data(), a, w);
+        s.replace(a, e-a+1, w);
     }
 }
 int saturday(int doy) {
@@ -765,12 +756,16 @@ std::vector<std::wstring> rows(const citizens::Citizens& book, const Now& now) {
         for (int i = 0; i < b.marks; ++i) out.push_back(now.ko ? kMarks[b.mark + i].ko : kMarks[b.mark + i].en);
         return out;
     }
+    if (!now.waiting_together) return out;
     Talker t(book, now);
     struct One { float score; int i; };
     std::vector<One> some;
     const int n = int(sizeof kQuestions / sizeof *kQuestions);
     for (int i = 0; i < n; ++i) {
         const Question& q = kQuestions[i];
+        // An idle moment allows the weather, the queue, or the town they are in.
+        static const char* common[] = {"bus","train","fine_day","rainy","sky_why","hot","town_like","famous_for","where_go","where_eat"};
+        if (std::none_of(std::begin(common),std::end(common),[&](const char* key){return !std::strcmp(q.key,key);})) continue;
         const bool child = std::strstr(q.cond, "a<1") != nullptr;
         if (m.asked.count(q.key) || (now.ko && t.num[0] < 16 && !child) || !all_hold(q.cond, t.tags, t.num)) continue;
         int special = 0;
@@ -881,6 +876,19 @@ std::vector<std::pair<uint32_t, std::wstring>> pair(const citizens::Citizens& bo
     std::vector<std::pair<float, int>> some;
     for (int i = 0; i < int(sizeof kExchanges / sizeof *kExchanges); ++i) {
         const Exchange& x = kExchanges[i];
+        // No exchange from age, company or the hour alone. Require news,
+        // a real matter, a visible thing, shared weather or today's plan;
+        // or a life in common: the back door is matter enough for man and wife.
+        bool cause=false;
+        words_of(x.cond,[&](const std::string& tag){
+            if(tag.empty() || tag[0]=='!')return;
+            if(two!="known" && tag==two)cause=true;
+            if(tag.front()=='{' || !tag.compare(0,4,"now_") || !tag.compare(0,4,"did_") ||
+               !tag.compare(0,3,"to_") || tag=="rain" || tag=="snow" || tag=="fog" ||
+               tag=="car_saw" || tag=="won" || tag=="lost" || tag=="payday")cause=true;
+        });
+        if(!cause)continue;
+        if(std::strstr(x.cond,"{issue}") && (two=="known" || !a->state || minds::why_kind(a->state->why)!=minds::WhyMatter))continue;
         if (!all_hold(x.cond, t.tags, num) || (two == "cool" && !std::strstr(x.cond, "cool"))) continue;
         int special = 0;
         words_of(x.cond, [&](const std::string& c) { special += c.back() == '}' ? 2 : c != "grown" && c[0] != '!' && !(c[1] == '<' || c[1] == '>'); });

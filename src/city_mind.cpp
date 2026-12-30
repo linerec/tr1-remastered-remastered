@@ -43,20 +43,22 @@ bool unpack(const uint8_t* from, size_t size, std::vector<uint8_t>& to) {
     close(h);
     return ok;
 }
-bool read(const std::wstring& path) {
+bool read(const std::wstring& path, void (*report)(const char*, ...)) {
     FILE* f = nullptr;
     if (_wfopen_s(&f, path.c_str(), L"rb") || !f) return false;
     char magic[4] = {};
     uint32_t h[8] = {};                                     // version, people, places, stages, ties, size, packed, check
     std::vector<uint8_t> packed;
+    constexpr unsigned limit = 32u << 20; // JOY net
     bool ok = fread(magic, 4, 1, f) == 1 && fread(h, sizeof h, 1, f) == 1 && !std::memcmp(magic, "KMM1", 4) && h[0] == 3 &&
-              h[1] && h[1] < 0xFFFF && h[2] < 0xFFFF && h[3] < 1u << 22 && h[4] < 1u << 22 && h[6] < 32u << 20 &&
+              h[1] && h[1] < 0xFFFF && h[2] < 0xFFFF && h[3] < 1u << 22 && h[4] < 1u << 22 && h[6] < limit &&
               uint64_t(h[5]) == uint64_t(h[1]) * sizeof(Person) + uint64_t(h[3]) * sizeof(Stage) + uint64_t(h[4]) * sizeof(Tie) + h[2];
     if (ok) {
         packed.resize(h[6]);
         g.raw.assign(h[5], 0);
         ok = fread(packed.data(), 1, packed.size(), f) == packed.size() && unpack(packed.data(), packed.size(), g.raw);
     }
+    if (!ok && report) report("minds.dat refused (packed %u bytes, limit %u bytes)", h[6], limit);
     fclose(f);
     if (!ok) { g.raw.clear(); return false; }
     const uint8_t* p = g.raw.data();
@@ -827,12 +829,12 @@ void knot(const citizens::Citizens& book) {
     }
 }
 }
-bool open(const wchar_t* folder, const World& w) {
+bool open(const wchar_t* folder, const World& w, void (*report)(const char*, ...)) {
     close();
     g.world = w;
     g.on = w.book && w.book->ready() && w.net;
     if (!g.on) return false;
-    if (!read(std::wstring(folder) + L"\\minds.dat") || g.n != uint32_t(w.book->citizens()) || g.places != uint32_t(w.net->places.n)) {
+    if (!read(std::wstring(folder) + L"\\minds.dat", report) || g.n != uint32_t(w.book->citizens()) || g.places > w.net->places.n) {
         g.raw.clear();                                      // of another town, or not there: tempers by lot
         g.person = nullptr;
         g.n = g.places = g.nstage = g.ntie = 0;

@@ -38,9 +38,12 @@ struct Channel {
         return {uint32_t(x>>32),float(x&65535u)/65535.f,bool(x&65536u)};
     }
 };
-inline Channel& channel(int side,bool trial=false) {
-    static Channel feeds[2][2];return feeds[trial][side];
+enum Feed {Film,Trial,Climb};
+inline Channel& channel(int side,int feed=Film) {
+    static Channel feeds[3][2];return feeds[feed][side];
 }
+// Her hands are lent to a climb: 0 no, 1 the resting ones (they close by the Climb cues), 3 the flat ones.
+inline std::atomic<int>& lent() { static std::atomic<int> v{0}; return v; }
 inline float ease(float x) {
     x=(std::max)(0.f,(std::min)(1.f,x));
     return x*x*(3-2*x);
