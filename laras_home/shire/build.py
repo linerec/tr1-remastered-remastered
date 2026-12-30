@@ -13,6 +13,9 @@ import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 
+import boundaries
+import bark
+import footing
 import noon
 import dress
 import gate
@@ -87,6 +90,7 @@ class Land:
         self.new = {}
         self.pictures()
         self.kind = np.zeros(self.f.h.shape, 'u1')
+        self.spans = []
         self.bars = {}                                                       # {block: height over the ground of something in the way}
         self.floors = {}                                                     # {block: floor height given by hand}
         self.tar = []                                                        # of these: laid with tar
@@ -263,6 +267,14 @@ class Land:
 
     def beach_sectors(self):
         """The strip where the promenade was, and the sands, take their steps from the field; the exact height is GYM.LND's."""
+        # The end of the old pier is trimmed from the sea picture below.
+        # Drop its isolated dry sectors too, keeping the sea doors intact.
+        sea = self.level.rooms[145]
+        for i, sector in enumerate(sea.sectors):
+            a, b = divmod(i, sea.nz)
+            if (sea.x//S+a < 200 and sea.z//S+b < 157 and sector[3] == Y//256
+                    and not sector[0] and sector[2] == sector[4] == 255):
+                sector[:] = layout.WALL
         for i in self.beach:
             q = self.level.rooms[i]
             x0, z0 = q.x//S, q.z//S
@@ -374,6 +386,7 @@ class Land:
         for p in self.pave:
             sink = np.maximum(sink, 40*shapely.contains(p.buffer(-.2), shapely.points(X.ravel(), Z.ravel())).reshape(X.shape))
         H = self.f.h-sink
+        diagonal = np.zeros(H.shape, bool)
         nor = self.normal(X, Z)
         tone = self.tone(X, Z)
         edge = plan.coast_x((np.arange(X.shape[1]))/SUB+Z0)
@@ -381,6 +394,16 @@ class Land:
         for i in self.beach:                                                     # where the promenade was
             q = self.level.rooms[i]
             chunks[i] = q.x//S+1, q.z//S+1, 174, q.z//S+q.nz-1
+        # A far edge at +32768 is stored at +32767. Both neighbours must
+        # use that same world point, including the corners of shorter rooms.
+        ends = set()
+        for r, (x0, z0, x1, z1) in chunks.items():
+            if z1*S-self.level.rooms[r].z == 32768:
+                ends.update((i, z1*SUB) for i in range(x0*SUB, x1*SUB+1))
+
+        def seam(x, z):
+            return z*S-int((round(x*SUB), round(z*SUB)) in ends)
+
         for r, (x0, z0, x1, z1) in chunks.items():
             b = self.new[r] if r in self.new else self.new.setdefault(r, meshes.Room(self.level.rooms[r], self.layers))
             i0, i1, j0, j1 = (x0-X0)*SUB, (x1-X0)*SUB, (z0-Z0)*SUB, (z1-Z0)*SUB
@@ -404,11 +427,13 @@ class Land:
                         x, z = X[a, 0], Z[0, c]
                         if a == e[c-j]:
                             x = edge[c]
-                        P.append((x*S, Y-H[a, c], z*S))
+                        P.append((x*S, Y-H[a, c], z*S-int((a+X0*SUB, c+Z0*SUB) in ends)))
                         N.append(nor[a, c])
                         u, v = min(1., (x-X[ox, 0])/tile), min(1., (z-Z[0, oz])/tile)
                         U.append((v, u) if turn else (u, v))
                         T.append(tone[a, c]); L.append(sun[a, c]); A.append(sky[a, c])
+                    if len(ring) == 4 and i+1 < min(e) and not sink[i:i+2, j:j+2].any():
+                        diagonal[i, j] = True
                     if len(ring) == 4 and (i+j) & 1:
                         tri += [base, base+3, base+1, base+1, base+3, base+2]
                     else:
@@ -425,6 +450,7 @@ class Land:
                 if tex == 6609:
                     t = np.where((np.array(P)[:, 1] > Y+1700)[:, None], [.92, .9, .84], [.62, .62, .56])   # wet in the brook, dry on the shore
                 b.tris(np.array(P), np.array(N), np.clip(U, 0, 1), tri, tex, t, np.array(L), np.array(A), amb=TURF_AMB)
+        self.diag = np.packbits(diagonal, bitorder='little').tobytes()
         # The classic picture: a quad a block.
         for r, (x0, z0, x1, z1) in chunks.items():
             for x in range(x0, x1):
@@ -434,8 +460,8 @@ class Land:
                         continue
                     if max(self.d37[i, j], self.d37[i+2, j], self.d37[i, j+2], self.d37[i+2, j+2]) < plan.ROAD-.08:
                         continue                                             # the road's own strips cover it
-                    self.new[r].classic.append(([(x*S, Y-self.f.h[i, j+2], (z+1)*S), ((x+1)*S, Y-self.f.h[i+2, j+2], (z+1)*S),
-                                                 ((x+1)*S, Y-self.f.h[i+2, j], z*S), (x*S, Y-self.f.h[i, j], z*S)],
+                    self.new[r].classic.append(([(x*S, Y-self.f.h[i, j+2], seam(x, z+1)), ((x+1)*S, Y-self.f.h[i+2, j+2], seam(x+1, z+1)),
+                                                 ((x+1)*S, Y-self.f.h[i+2, j], seam(x+1, z)), (x*S, Y-self.f.h[i, j], seam(x, z))],
                                                 OT['grass'], {9: 5200, 10: 2900, 11: 3000}.get(int(self.crop[i, j]), 3700)))
         # The roads lie on it in strips of their own, so that their edges run along the bends and not along the blocks.
         for name, half, light in [('a37', plan.ROAD, 5400)]+[(n, w, 5200 if what == 'lane' else 2500) for n, (w, what, _) in plan.LANES.items()]:
@@ -661,6 +687,10 @@ class Land:
                         if n and r >= 24 and r < layout.CITY:
                             p = heap.pos[q].astype(float)+[rm.x, 0, rm.z]
                             q = q[~self.trimmed(r, p, ids[heap.layer[q[:, 0]]])]
+                        if len(q) and k == 5 and rec[0] in (0, 7):
+                            # Only identical corners in the same draw, including colour and sway.
+                            _, firsts = np.unique(heap.raw[q].view('V60'), return_index=True)
+                            q = q[np.sort(firsts)]
                         a, n = heap.keep(q) if len(q) else (heap.at, 0)
                         if k == 5 and rec[:5] in extra and not rec[8] and not rec[10]:
                             _, m = heap.put(*extra.pop(rec[:5]))
@@ -690,6 +720,8 @@ class Land:
         hd['nsec'] = len(hd['amb'])//24
         hd['cnt1c'] = sum(r['m'] for r in rooms)
         hd['blob'] = heap.blob()
+        bark.fit(hd)
+        bark.finish(hd, L.rooms)
         assert len(L.floordata) < 65536
         phd = trlev.write_tr1(L)
         (out/'GYM.PHD').write_bytes(phd)
@@ -842,7 +874,8 @@ class Land:
                     own = 2560-q.sectors[a*q.nz+b][3]*256
                     if abs(own-int(h[i+1, j+1])) > 560 or np.ptp(self.f.h[i:i+3, j:j+3]) > 620:                              # a bench, a lamp, a trunk: the block keeps its own floor
                         h[i+1, j+1] = -32768
-        more = b''.join(tag+struct.pack('<I', len(data))+data for tag, data in life.parts(self))+join.part(self)+yard.part()
+        more = b''.join(tag+struct.pack('<I', len(data))+data for tag, data in life.parts(self))+join.part(self)+yard.part()+boundaries.parts(self)
+        more += footing.part(self)
         (out/'GYM.LND').write_bytes(struct.pack('<4siiiiiI', b'LND1', X0, Z0, *h.shape, SUB, phd)+bytes(bits)+h.tobytes()+self.kind.tobytes()+more)
 
     def kinds(self):

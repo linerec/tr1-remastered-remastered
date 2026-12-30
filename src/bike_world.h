@@ -77,6 +77,7 @@ public:
         }
         double px = 0, pz = 0;
         if (!(room_ == yard::room && yard::get().sides.push(room_,int(y),x,z,int(kGap),px,pz)) && // JOY ground
+            !yard::get().rails.push(room_,int(y),x,z,int(kGap),px,pz) && // JOY home
             !contacts::field().push(room_,int(y),x,z,int(kGap),px,pz) &&
             !quest_npc_push(x, y, z, street::probeRadius, &px, &pz, vehicleItem, motion, &contactedCar, ignoreFleet)) return false;
         *dx = static_cast<float>(px);

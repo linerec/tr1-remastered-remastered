@@ -11,11 +11,26 @@ static_assert(sizeof(Stone) == 24, "yard.py");
 struct Yard {
     std::vector<Stone> stones;
     contacts::Field sides;
+    contacts::Field rails; // JOY home: narrow boundaries in both pictures
 
-    void clear() { stones.clear(); sides.clear(); }
+    void clear() { stones.clear(); sides.clear(); rails.clear(); }
 
     void load(const country::Field& land) {
         clear();
+        for (const auto& part : land.more) {
+            if (std::strcmp(part.tag, "RAIL")) continue;
+            if (part.data.size()%sizeof(contacts::Strip) || part.data.size()/sizeof(contacts::Strip)>200000) break;
+            for (size_t at=0; at<part.data.size(); at+=sizeof(contacts::Strip)) {
+                contacts::Strip s;
+                std::memcpy(&s, part.data.data()+at, sizeof s);
+                if (!land.has(s.room) || s.radius<1 || s.radius>600 || s.top>=s.bottom ||
+                    s.top< -32768 || s.bottom>32767 || std::fabs(double(s.ax))>1000000 ||
+                    std::fabs(double(s.az))>1000000 || std::fabs(double(s.bx)-s.ax)>4096 ||
+                    std::fabs(double(s.bz)-s.az)>4096) { rails.clear(); break; }
+                rails.add(s);
+            }
+            break;
+        }
         for (const auto& part : land.more) {
             if (std::strcmp(part.tag, "YARD")) continue;
             if (part.data.empty() || part.data.size() % sizeof(Stone)) return;

@@ -93,6 +93,9 @@ def curve(name='a37', step=.5):
     q = np.stack([np.interp(u, s, q[:, 0]), np.interp(u, s, q[:, 1])], 1)
     if name == 'a37':
         q[-4:, 0] = q[-1, 0]                                                   # square to the town's edge
+    if name == 'cliff':
+        # Give the projecting ironwork at the lighthouse a clear walking line.
+        q[:, 0] -= .18*ease(1-abs(q[:, 1]-323.2)/3.5)
     return q
 
 

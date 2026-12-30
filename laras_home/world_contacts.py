@@ -266,6 +266,17 @@ def facade(r,p,idx):
             if not axis:
                 a,b=a[::-1],b[::-1]
             add(r,a,b,top,bottom,12,f'facade {idx}')
+    # JOY home: the four sides of a solid square pier used to enclose a
+    # player-sized hollow. Keep the corners and fill only its inscribed circle.
+    if scen[idx][0]=='tr1:kit:LEVEL6:r2_room':
+        sides=[s for s,source in records.items() if source==f'facade {idx}']
+        if len(sides)==4 and len({s[4:6] for s in sides})==1:
+            corners=Counter(p for s in sides for p in (s[:2],s[2:4]))
+            (x0,z0),(x1,z1)=np.min(list(corners),0),np.max(list(corners),0)
+            if (len(corners)==4 and all(corners[x,z]==2 for x in (x0,x1) for z in (z0,z1))
+                    and abs((x1-x0)-(z1-z0))<=2 and 0<x1-x0<=1200):
+                centre=((x0+x1)/2,(z0+z1)/2)
+                add(r,centre,centre,*sides[0][4:6],min(x1-x0,z1-z0)//2,f'core {idx}')
     return 'facade' if len(records)>count else 'sector or overhead'
 
 def embedded(r,a,xyz,kind,i,anchor):

@@ -7,6 +7,7 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon
 
+import boundaries
 import paint
 import plan
 from meshes import S, Y
@@ -125,7 +126,7 @@ class Country(Sights):
             land.ribbon('a37', *f, LANE, 4, 14, (.98, .98, .98), (.8885, .9215) if side > 0 else (.9215, .8885), s0=grows, s1=(n-1)*.5-1.5, wide='edge', across=1)
             a, b = side*(plan.ROAD-.13), side*(plan.ROAD+.78)
             for s0, s1 in (((0, 4.5), (7.5, 16.5), (24, (n-1)*.5-5)) if side < 0 else ((0, 422), (440, (n-1)*.5-5))):       # none across the mouths of the turning place and the lay-by
-                land.ribbon('a37', min(a, b), max(a, b), RAGGED, 2, 17, (.98, 1, .92), u, across=2, leaf=True, s0=s0, s1=s1, wide='edge')
+                land.ribbon('a37', min(a, b), max(a, b), RAGGED, 1, 19, (.98, 1, .92), u, across=2, leaf=True, s0=s0, s1=s1, wide='edge')
         self.lanes()
         t = d1/np.hypot(*d1.T)[:, None]
         side = np.stack([t[:, 1], -t[:, 0]], 1)
@@ -171,7 +172,7 @@ class Country(Sights):
                 u0 = .25 if what == 'path' else 0
                 for side in (-1, 1):
                     a, b = side*(w-(w*.45 if what == 'path' else .13)), side*(w+.55)
-                    land.ribbon(n, min(a, b), max(a, b), RAGGED, 2, 15, (1, .98, .86), (u0, 1) if side > 0 else (1, u0), across=2, leaf=True, s0=1.5)
+                    land.ribbon(n, min(a, b), max(a, b), RAGGED, 1, 18, (1, .98, .86), (u0, 1) if side > 0 else (1, u0), across=2, leaf=True, s0=1.5)
 
     def busy(self, p, r):
         """Is this place on a lane, in the water or in a yard?"""
@@ -290,10 +291,11 @@ class Country(Sights):
         for a, b in ((-out, -plan.ROAD+.06), (plan.ROAD-.06, out)):              # a flagged edge between the tar and the parapets
             m = int(np.argmin(np.hypot(*(plan.curve('a37', .5)-plan.BRIDGE).T)))*.5
             land.ribbon('a37', a, b, 6101, 1, 13, (.74, .72, .66), across=1, s0=m-7, s1=m+7)
-        for k in range(0, len(fine), 4):                                        # nobody drives over the side
+        for k in range(0, len(fine)-1, 4):
             for sg in (-1, 1):
-                b = tuple(int(np.floor(a)) for a in at(k, sg*(out+.25)))
-                land.bars[b] = 1100
+                o = sg*(out+.18)
+                heights = dy[[k, k+4]]
+                boundaries.span(land, at(k, o), at(k+4, o), .18, heights-30, heights+470)
 
     def footbridge(self):
         """Sleepers and a rail for the churchgoers."""
@@ -308,6 +310,8 @@ class Country(Sights):
             kit.box('bridge', *(m+d*(j-9.5)*.34), 1.5, .30, y-45, y, OAK, (.72, .69, .64), yaw)
         for sg in (-1, 1):
             q = m+n*sg*.6
+            for j in (-3.45, -1.15, 1.15):
+                boundaries.span(land, q+d*j, q+d*(j+2.3), .05, [y-45]*2, [y+490]*2)
             kit.box('bridge', *q, .13, 6.9, y-150, y-45, OAK, (.55, .52, .48), yaw)
             for f in (-3, -1, 1, 3):
                 p = q+d*f
@@ -333,6 +337,8 @@ class Country(Sights):
         for i, (k, (what, turn, _)) in enumerate(FIELDS.items()):
             ring = np.array(FIELD[k].exterior.coords)
             gaps = [(x, z, 1.55) for x, z in GATES.get(k, ())]
+            if k == 'mill lea':                       # the north opening used by strip::gate
+                gaps.append((3.5, 103, 4.6))
             # A hedge that would cross a road, a lane or the brook opens there.
             for n, w, g in [(n, w+.7, 1.1) for n, (w, _, _) in plan.LANES.items()]+[('a37', plan.ROAD+1.1, 1.2), ('brook', 2.4, 1.)]:
                 gaps += [(*ring[j], g) for j in np.nonzero(plan.along(n, *ring.T)[0] < w)[0]]
@@ -552,8 +558,8 @@ class Country(Sights):
             disc(p, way(s), .42, 900, 'thirty', 'free')
             post(p, 1310, 24)
         for p, yaw, w, h, y, name in (((163.4, 170.9), 60, 1.3, 330, 520, 'beach'), ((92.9, 80.6), 180, 1.25, 330, 470, 'manor'), ((92.9, 80.6), 180, 1.05, 230, 225, 'butler'),
-                                      ((91.6, 156.6), 330, .95, 250, 360, 'eggs'), ((145.8, 311), 60, 1., 260, 420, 'cliff'), ((143.2, 346), 70, 1., 260, 420, 'cliff'),
-                                      ((149.4, 424), 80, 1., 260, 420, 'cliff'), ((150.5, 268), 60, 1., 260, 420, 'cliff')):
+                                      ((91.6, 156.6), 330, .95, 250, 360, 'eggs'), ((145.25, 311), 60, 1., 260, 420, 'cliff'), ((143.2, 346), 70, 1., 260, 420, 'cliff'),
+                                      ((148.65, 424), 80, 1., 260, 420, 'cliff'), ((150.5, 268), 60, 1., 260, 420, 'cliff')):
             q, _ = plate(p, yaw, w, h, y, name)
             post(q, y+h*.9, 24)
 

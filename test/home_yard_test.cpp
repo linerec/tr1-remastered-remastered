@@ -47,4 +47,22 @@ int main(int argc, char** argv) {
     land.more.clear();
     y.load(land);
     assert(!y.sides.active && y.stones.empty());
+    // JOY home: she can move along either side and step off the rail.
+    land.rooms[120/8]=1;
+    contacts::Strip rail={0,0,1024,0,-640,50,40,120};
+    country::Field::Part span={"RAIL",{}};
+    span.data.resize(sizeof rail);
+    memcpy(span.data.data(),&rail,sizeof rail);
+    land.more={span};
+    y.load(land);
+    assert(y.rails.size()==1);
+    for (int sign : {-1,1}) {
+        t.room=120; t.y=0; t.last={256,sign*200};
+        auto p=y.rails.move(t,120,0,{512,-sign*200});
+        assert(sign*p.z>=152 && p.x==512);
+        assert(!y.rails.push(120,-640,512,0,112,dx,dz));
+    }
+    land.more[0].data.pop_back();
+    y.load(land);
+    assert(!y.rails.active);
 }

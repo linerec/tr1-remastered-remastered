@@ -13,7 +13,7 @@
 
 namespace trmod { namespace country {
 namespace {
-struct Span { const uint8_t *first, *last; };       // the sectors of one room of the field
+struct Span { const uint8_t *first, *last; int room; }; // JOY home
 struct State {
     Field field;
     std::vector<Span> spans;                        // by address
@@ -61,12 +61,12 @@ bool at_home() {
     shortage::open(shortage::Country, 0, [&] {
         load();
         for (int i = 0; i < n && !st.field.h.empty(); ++i) {
-            if (!st.field.has(i)) continue;
+            if (!st.field.has(i) && !st.field.footing.used[i]) continue;
             const uint8_t* const r = rooms + ptrdiff_t(i) * tr1::ROOM_STRIDE;
             const uint8_t* const s = sectors_of(rooms, i);
             const ptrdiff_t count = ptrdiff_t(*reinterpret_cast<const int16_t*>(r + tr1::ROOM_NX)) *
                                     *reinterpret_cast<const int16_t*>(r + tr1::ROOM_NZ);
-            if (s && count > 0) st.spans.push_back({s, s + count * tr1::SECTOR_STRIDE});
+            if (s && count > 0) st.spans.push_back({s, s + count * tr1::SECTOR_STRIDE, i});
         }
         std::sort(st.spans.begin(), st.spans.end(), [](const Span& a, const Span& b) { return a.first < b.first; });
         return true;
@@ -91,7 +91,12 @@ int floor_at(const void* sector, int x, int z, int sector_floor) {
     auto it = std::upper_bound(st.spans.begin(), st.spans.end(), s, [](const uint8_t* p, const Span& a) { return p < a.first; });
     if (it == st.spans.begin() || s >= (--it)->last) return sector_floor;
     float up;
-    const int plain=height(st.field,float(x),float(z),up)?int(lroundf(float(STREET)-up)):sector_floor;
+    int plain=st.field.has(it->room) && height(st.field,float(x),float(z),up)?int(lroundf(float(STREET)-up)):sector_floor;
+    if (st.field.footing.used[it->room]) { // JOY home
+        const auto* ui = *reinterpret_cast<uint8_t**>(g_base + tr1::RVA_IFACE_PTR);
+        if (ui && (ui[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX))
+            plain=st.field.footing.floor(it->room,x,z,plain);
+    }
     return strip::hooks.floor && x>-13000 && x<13000 && z>49000 && z<72000 ? strip::hooks.floor(x,z,plain):plain; // JOY strip
 }
 } }  // namespace trmod::country

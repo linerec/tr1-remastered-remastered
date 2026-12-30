@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <vector>
+#include "home_footing.h" // JOY home
 
 namespace trmod { namespace country {
 constexpr int16_t OWN = -32768;                     // a house, a wall, a trunk: the block keeps its sector's floor
@@ -19,6 +20,8 @@ struct Field {
     uint8_t rooms[32] = {};
     std::vector<int16_t> h;                            // units over STREET, x-major
     std::vector<uint8_t> kind;
+    std::vector<uint8_t> diagonal;                    // JOY home: one bit per sample for unsubmerged ground quads
+    Footing footing;
     struct Part { char tag[5]; std::vector<uint8_t> data; };
     std::vector<Part> more;                            // MESH, GAIT, BODY, PLCE, LINE, SEAS
     bool has(int room) const { return room >= 0 && room < 256 && (rooms[room >> 3] >> (room & 7) & 1) != 0; }
@@ -45,7 +48,12 @@ inline const char* parse(const uint8_t* data, size_t size, uint32_t phd, Field& 
         memcpy(&bytes, data + at + 4, 4);
         if (size - at - 8 < bytes) break;
         p.data.assign(data + at + 8, data + at + 8 + bytes);
-        out.more.push_back(std::move(p));
+        if (!std::strcmp(p.tag, "DIAG")) {
+            if (bytes != (n+7)/8 || !out.diagonal.empty()) { out = {}; return "bad ground diagonals"; }
+            out.diagonal = std::move(p.data);
+        } else if (!std::strcmp(p.tag, "TURF")) {
+            if (!out.footing.load(p.data.data(),bytes)) { out = {}; return "bad walking planes"; }
+        } else out.more.push_back(std::move(p));
         at += 8 + size_t(bytes);
     }
     if (at != size) { out = {}; return "cut short"; }
@@ -91,6 +99,13 @@ inline bool height(const Field& f, float x, float z, float& up) {
     const int16_t* const p = &f.h[size_t(i) * f.nz + j];
     const int16_t h00 = p[0], h01 = p[1], h10 = p[f.nz], h11 = p[f.nz + 1];
     if (h00 == OWN || h01 == OWN || h10 == OWN || h11 == OWN) return false;
+    // JOY home: build.py alternates the two cuts. Keep old fields and the road bed bilinear.
+    const size_t k = size_t(i)*f.nz+j;
+    if (!f.diagonal.empty() && (f.diagonal[k/8] & (1u << (k%8)))) {
+        const float w = (i+j)&1 ? (a+b > 1 ? a+b-1 : 0) : (a < b ? a : b);
+        up = h00+a*(h10-h00)+b*(h01-h00)+w*(h11+h00-h10-h01);
+        return true;
+    }
     up = (h00 * (1.f - a) + h10 * a) * (1.f - b) + (h01 * (1.f - a) + h11 * a) * b;
     return true;
 }

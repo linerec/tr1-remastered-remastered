@@ -36,7 +36,8 @@ void avoidFurniture(uint8_t* actor, bool home, bool freeMove) {
     const auto* ui=*reinterpret_cast<uint8_t**>(g_base+tr1::RVA_IFACE_PTR);
     field.active=home && field.size() && ui && (ui[tr1::IFACE_FLAGS] & tr1::IFACE_NEW_GFX);
     auto& stones=yard::get().sides; // JOY ground: also there in the classic picture
-    if ((!mask && !field.active && !stones.active) || !freeMove || fly_mod.on || filmplay::live()) { movement = {}; return; }
+    auto& rails=yard::get().rails; // JOY home
+    if ((!mask && !field.active && !stones.active && !rails.active) || !freeMove || fly_mod.on || filmplay::live()) { movement = {}; return; }
     auto& x = at<int32_t>(actor, tr1::ITEM_POS_X);
     auto& z = at<int32_t>(actor, tr1::ITEM_POS_Z);
     const int y = at<int32_t>(actor, tr1::ITEM_POS_Y);
@@ -44,6 +45,7 @@ void avoidFurniture(uint8_t* actor, bool home, bool freeMove) {
     const auto old = movement;
     auto next = field.move(old,room,y,movement.move(mask, room, y, {x,z}));
     if (home && room==yard::room) next=stones.move(old,room,y,next); // JOY ground
+    if (home && rails.active) next=rails.move(old,room,y,next); // JOY home
     movement.last=next;
     if (next.x == x && next.z == z) return;
     int16_t dest = room;

@@ -325,12 +325,11 @@ class Sights:
     def yard(self):
         """Home Farm: a wall round it, bales, a trailer that will be mended on Monday."""
         kit, land, g, r = self.kit, self.land, plan.PAD['farm'], Random(6)
-        kit.wall([(23.4, 181), (24, 192), (23.4, 203.6), (12, 204), (2.6, 203.4), (1.6, 192), (2, 180.6), (9, 179.6)], 470, .3, gaps=[(23.8, 187.6, 1.9), (22.6, 182, 1.8), (18, 183, 2.)])
+        kit.wall([(23.4, 181), (24, 192), (23.4, 203.6), (12, 204), (2.6, 203.4), (1.6, 192), (2, 180.6), (7.8, 179.9)], 470, .3, gaps=[(23.8, 187.6, 1.9), (22.6, 182, 1.8), (18, 183, 2.)])
         for x, z, y in ((16.6, 188.6, 0), (17.8, 188.9, 0), (17.1, 189.9, 0), (17.2, 189.1, 520), (19.2, 189.8, 0)):
             a = np.radians(r.uniform(0, 180))
             d = np.array([sin(a), cos(a)])*.55
-            for s in (1, -1):
-                kit.tube('farm', [(x-s*d[0], g+y+270, z-s*d[1]), (x+s*d[0], g+y+270, z+s*d[1])], [280-s, 280-s], BARLEY, (.92, .86, .66), 12, .6, cap=True)
+            kit.tube('farm', [(x-d[0], g+y+270, z-d[1]), (x+d[0], g+y+270, z+d[1])], [280, 280], BARLEY, (.92, .86, .66), 12, .6, cap='both')
             land.bars[int(np.floor(x)), int(np.floor(z))] = 800
         ca, sa = cos(np.radians(24)), sin(np.radians(24))
         kit.box('farm', 19.4, 197.6, 1.5, 2.8, g+290, g+330, OAK, (.6, .56, .5), 24)

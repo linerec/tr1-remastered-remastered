@@ -50,6 +50,25 @@ int main() {
     check(country::parse(good.data(), good.size() - 1, 15656128, f) != nullptr && f.h.empty(), "a file cut short is refused");
     check(country::parse(good.data(), 40, 15656128, f) != nullptr && country::parse(nullptr, 0, 15656128, f) != nullptr, "so is a stump, and none at all");
     auto bad = good;
+    // JOY home: a saddle where bilinear interpolation would miss the drawn plane by 64.
+    auto saddle = good;
+    const int16_t high = 326;
+    memcpy(&saddle[60+2*8], &high, 2);
+    saddle.insert(saddle.end(), {'D','I','A','G',7,0,0,0,3,0,0,0,0,0,0});
+    check(!country::parse(saddle.data(), saddle.size(), 15656128, f) &&
+          country::height(f, 10.25f*1024, 20.25f*1024, up) && up==163 &&
+          country::height(f, 10.25f*1024, 20.75f*1024, up) && up==183, "both cuts follow the ground triangles");
+    saddle.pop_back();
+    check(country::parse(saddle.data(), saddle.size(), 15656128, f)!=nullptr, "a short diagonal mask is refused");
+    country::Footing planes;
+    country::Footing::Plane plane={82,{0,100,0},{0,200,1024},{1024,100,0}};
+    const auto* raw=reinterpret_cast<const uint8_t*>(&plane);
+    check(planes.load(raw,sizeof plane) && planes.floor(82,256,512,100)==150 &&
+          planes.floor(82,800,800,100)==100 && planes.floor(81,256,512,100)==100 &&
+          planes.floor(82,256,512,500)==500, "only the lawn in this room and at this height");
+    plane.c.x=3000;
+    country::Footing broken;
+    check(!broken.load(raw,sizeof plane), "an oversized plane is refused");
     bad[3] = '2';
     check(country::parse(bad.data(), bad.size(), 15656128, f) != nullptr, "and another kind of file");
     bad = good;

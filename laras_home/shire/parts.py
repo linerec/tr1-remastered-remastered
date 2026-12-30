@@ -4,6 +4,7 @@ from random import Random
 
 import numpy as np
 
+import boundaries
 import plan
 from meshes import S, Y
 
@@ -65,13 +66,15 @@ class Kit:
         w, d = w/2, d/2
         c = [(-w, -d), (w, -d), (w, d), (-w, d)]
         q, uv = [], []
+        tile = tile or max(1., 2*w, 2*d, abs(hi-lo)/S)
         for (u, v), (s, t) in zip(c, c[1:]+c[:1]):
             q.append([p(u, v, hi), p(s, t, hi), p(s, t, lo), p(u, v, lo)])
             l = np.hypot(s-u, t-v)
-            k = (min(1, l/tile), min(1, (hi-lo)/S/tile)) if tile else (1, 1)
+            k = (min(1, l/tile), min(1, (hi-lo)/S/tile))
             uv.append(((0, 0), (k[0], 0), k, (0, k[1])))
         self.quads(what, q, tex, tint, PLAIN if plain else np.array(uv), room=room)
-        self.quads(what, [[p(-w, d, hi), p(w, d, hi), p(w, -d, hi), p(-w, -d, hi)]], top or tex, tint, PLAIN if plain else ((0, 0), (1, 0), (1, 1), (0, 1)), room=room)
+        u, v = min(1, 2*w/tile), min(1, 2*d/tile)
+        self.quads(what, [[p(-w, d, hi), p(w, d, hi), p(w, -d, hi), p(-w, -d, hi)]], top or tex, tint, PLAIN if plain else ((0, 0), (u, 0), (u, v), (0, v)), room=room)
 
     def tube(self, what, pts, radii, tex, tint=(1, 1, 1), sides=6, wrap=1., cap=False, plain=False, room=None):
         """A round bar through points (x, height, z) with a radius in units at each."""
@@ -89,18 +92,21 @@ class Kit:
         P, N, U, tri = [], [], [], []
         for k in range(len(pts)-1):
             base = len(P)
-            f = l[k]*wrap % 1 if not plain else 0
-            g = min(1., f+(l[k+1]-l[k])*wrap)
-            for i, v in ((k, f), (k+1, g)):
+            length = l[k+1]-l[k]
+            width = pi*(radii[k]+radii[k+1])/S
+            scale = max(1./wrap, width, length)
+            for i, v in ((k, 0.), (k+1, length/scale)):
                 for a in range(sides+1):
-                    P.append(p[i, a]); N.append(n[i, a]); U.append((a/sides, v))
+                    P.append(p[i, a]); N.append(n[i, a]); U.append((a/sides*width/scale, v))
             for a in range(sides):
                 e = base+a
                 tri += [e, e+1, e+sides+2, e, e+sides+2, e+sides+1]
-        if cap:
+        for end in ((0, -1) if cap == 'both' else (-1,) if cap else ()):
             base = len(P)
+            r = min(.5, radii[end]*wrap/S)
             for a in range(sides):
-                P.append(p[-1, a]); N.append(d[-1]); U.append((.5, .5))
+                P.append(p[end, a]); N.append(d[end] if end else -d[end])
+                U.append((.5+r*cos(ang[a]), .5+r*sin(ang[a])))
             for a in range(1, sides-1):
                 tri += [base, base+a, base+a+1]
         P, N, U = np.array(P), np.array(N), np.array(U)
@@ -191,6 +197,9 @@ class Kit:
         r0 = self.land.owner_at(x, z)
         if solid and r0 is not None:                                                           # the trunk one bumps into, and the tree of the classic picture
             self.land.level.rooms[r0].statics.append((int(x*S), Y-int(round(g)), int(z*S), r.randrange(65536), 4608, TREE_STATIC))
+            # The native stem is only 128 units wide. Follow the lower trunk at knee height.
+            point = (x+bx*.2, z+bz*.2)
+            boundaries.span(self.land, point, point, rad*1.08/S, [g-90]*2, [g+foot*1.15]*2, native=True)
         self.land.shade.append((cx, cz, (mid-g)/S, wide*1.1/S, .60))
 
     def bush(self, x, z, size=1., tex=GORSE, seed=0, tint=(.95, 1, .85), what='bushes', cards=5):
@@ -259,10 +268,12 @@ class Kit:
                 OUT.append((side[k, 0]*mid, .5 if abs(mid) < .1 else .05, side[k, 1]*mid))
             m = (c[k]+c[k+1])/2
             for sgn in ((-1, 1) if k % 2 else (1,)):                                               # its living face
-                tilt = .34
+                # Stagger overlapping sprigs so their cutouts never share a plane.
+                tilt = .29 if k % 2 else .40
                 e = m+side[k]*sgn*(w[k]*.86)
                 C.append((e[0]*S, g[k]+h[k]*.60, e[1]*S))
-                R_.append((t[k, 0]*S*.72, 0, t[k, 1]*S*.72))
+                along = t[k]+side[k]*(.07 if k % 2 else -.07)
+                R_.append((along[0]*S*.66, 0, along[1]*S*.66))
                 U_.append((-side[k, 0]*sgn*h[k]*tilt*.5, h[k]*.60, -side[k, 1]*sgn*h[k]*tilt*.5))
                 N_.append((side[k, 0]*sgn, .75, side[k, 1]*sgn))
         Q = np.array([[tuple(map(float, a)) for a in q] for q in Q])
@@ -277,12 +288,10 @@ class Kit:
                 self.cards(what, C[sel], np.array(R_)[sel], np.array(U_)[sel], HAWTHORN, np.array(N_)[sel],
                            np.array((.80, .80, .64))*rnd.uniform(.85, 1.12, (len(sel), 1)), .84, room=room)
         if solid:
-            for k in range(n):
-                if open_[k]:
-                    continue
-                b = int(np.floor(c[k, 0])), int(np.floor(c[k, 1]))
-                if np.hypot(b[0]+.5-c[k, 0], b[1]+.5-c[k, 1]) < .64:
-                    self.land.bars[b] = max(self.land.bars.get(b, 0), 1280)
+            for k in range(n-1):
+                if not (open_[k] or open_[k+1]):
+                    boundaries.span(self.land, c[k], c[k+1], .48*(w[k]+w[k+1]),
+                                    g[k:k+2]-30, g[k:k+2]+.93*h[k:k+2], True)
         self.land.lines.append(('hedge', c[~open_]))
         return c, open_
 
@@ -326,9 +335,9 @@ class Kit:
                     f = [(a[0]+o[0], g[k]+hi, a[1]+o[1]), (b[0]+o[0], g[k+1]+hi, b[1]+o[1]), (b[0]+o[0], g[k+1]+lo, b[1]+o[1]), (a[0]+o[0], g[k]+lo, a[1]+o[1])]
                     e = [(a[0]-o[0], q[1], a[1]-o[1]) if i in (0, 3) else (b[0]-o[0], q[1], b[1]-o[1]) for i, q in enumerate(f)]
                     self.quads(what, [f, e, [e[0], e[1], f[1], f[0]]], OAK, tint, ((0, .1), (1, .1), (1, .3), (0, .3)), both=True)
-        if solid:
-            for x, z in c:
-                self.land.bars[int(np.floor(x)), int(np.floor(z))] = 1024
+        if solid or what == 'fences':
+            for k in range(n-1):
+                boundaries.span(self.land, c[k], c[k+1], .04, g[k:k+2]-60, g[k:k+2]+tall)
 
     def wall(self, pts, tall=560, thick=.24, tex=STONE, tint=(.9, .88, .82), coping=True, solid=True, foot=80, step=1., what='walls', level=False, gaps=()):
         """A wall that follows the ground, coped with stones on edge."""
@@ -372,9 +381,7 @@ class Kit:
                 K[-3] = K[-3][::1]
                 KU += [((0, 0), (1, 0), (1, .12), (0, .12))]*2
             if solid:
-                m = (c[k]+c[k+1])/2
-                for e in (c[k], m, c[k+1]):
-                    self.land.bars[int(np.floor(e[0]-1e-6)), int(np.floor(e[1]-1e-6))] = max(1280, tall+100)
+                boundaries.span(self.land, c[k], c[k+1], thick/2, low[k:k+2], g[k:k+2]+tall+h)
         if Q:
             Q, UV, K, KU = (np.array(a, float) for a in (Q, UV, K, KU))
             orient(Q, OUT, UV)
@@ -400,7 +407,7 @@ class Kit:
         for f in (.1, width-.12, width/2):
             m = h+d*f
             self.box(what, *m, .08, .06, top+80, top+585, OAK, tint, yaw+ajar)
-        if not ajar:
-            for f in np.linspace(0, 1, int(width*2)+1):
-                q = h+d*width*f
-                self.land.bars[int(np.floor(q[0])), int(np.floor(q[1]))] = 1024
+        for q in (h, e):
+            g = float(self.land.h(*q))
+            boundaries.span(self.land, q-d*.01, q+d*.01, .085, [g-60]*2, [g+640]*2)
+        boundaries.span(self.land, h+d*.08, h+d*(width-.08), .03, [top+80]*2, [top+585]*2)
