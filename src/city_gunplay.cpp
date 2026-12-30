@@ -3,6 +3,7 @@
 #define NOMINMAX
 #endif
 #include "city_gunplay.h"
+#include "ropeway.h"
 #include "nights.h" // JOY night
 #include "lures.h" // JOY lure
 #include "city_spread.h"
@@ -83,6 +84,7 @@ double aimedAt=-10, lastAlarm=-10;
 uint32_t warned=minds::kNobody;
 int pellets=0;
 struct Contact {
+    rope::RiderHit rider;
     cityphys::Ray surface;
     Hit person{};
     veh_rt::GunHitResult owned;
@@ -111,6 +113,15 @@ Contact trace(const float* from,const float* d,uint32_t who) {
     c.car=city::traffic_ray(from,d,c.t);
     c.owned=veh_rt::registry_owner().ray_test(from[0]+X,2560-from[1],from[2]+Z,d[0],-d[1],d[2],c.t);
     if(c.owned.hit) c.t=c.owned.dist;
+#ifdef WITH_RIDES
+    c.rider=rope::target(from,d,c.t);
+    if(c.rider.cabin>=0) {
+        c.t=c.rider.distance;
+        c.lara=c.human=false;
+        c.owned.hit=c.surface.hit=false;
+        c.car=c.article=-1;
+    }
+#endif
     return c;
 }
 #include "city_gunsound.inl"
@@ -257,6 +268,18 @@ void shoot(uint32_t who,Gun gun,const float p[3],const float way[3],float skill)
         scatter(d,wide,u,roll());
         const Contact c=trace(p,d,who);
         const float force=damage(gun,c.t/M);
+#ifdef WITH_RIDES
+        if(c.rider.cabin>=0) {
+            float at[3]; point(at,p,d,c.t);
+            const bool killed=rope::injure(c.rider,force);
+            citysound::play("impact_body",at,1.4f);
+            if(hers) {
+                marker=std::max(marker,killed?2:1);
+                citysound::play(killed?"fg_kill":"fg_hit",p,1.3f);
+            }
+            continue;
+        }
+#endif
         if(c.owned.hit || c.car>=0 || c.article>=0 || (!c.lara && !c.human && c.surface.hit)) {
             impact(c,p,d,gun,noises);
         } else if(c.lara) {

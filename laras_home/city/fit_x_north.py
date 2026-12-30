@@ -865,11 +865,14 @@ def old_edge(s,t):
             if g.Polygon(p).area>1.e-6:
                 t.cover(g.Polygon(p*B),3)
         verts['m'][np.unique(ix[change])+m['base']] = MAT['grass']
-        used,back = np.unique(ix[~wall],return_inverse=True)
-        origin = int(m['base'])
-        verts[origin:origin+len(used)] = verts[origin+used]
-        indices[a:a+back.size] = back.ravel()
-        m['first'],m['count'] = int(a),back.size
+        # A fitted chunk may reference both its original vertices and
+        # later additions at the end of VERT. The space at base is not
+        # large enough to weld them in place: the next street starts
+        # there. Compact only the owned index span and retain the exact
+        # vertex references, including any distant additions.
+        keep = ix[~wall].ravel()
+        ix.ravel()[:keep.size] = keep
+        m['first'],m['count'] = int(a),keep.size
         count += wall.sum()
         green += change.sum()
     print('wall faces removed',count,'yard faces to grass',green)

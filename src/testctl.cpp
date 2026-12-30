@@ -40,6 +40,7 @@
 #include "mist.h" // JOY mist
 #include "sea_glow.h"
 #include "whale.h"
+#include "flat.h"
 #include "vehicle_render.h"
 #include "editor.h"
 #include "machine_hooks.h"
@@ -651,6 +652,8 @@ bool run_queue() {
             in >> k >> n;
             if (k == "all") airborne::amount = (std::max)(0, n) / 100.f; else airborne::force[(std::min)(8, (std::max)(0, std::atoi(k.c_str())))] = n;
             log("testctl: fly %s %d", k.c_str(), n);
+        } else if (op == "flat") {      // flat state | flat try PICTURE X Y Z | flat clear | flat forget: the flat things of 1996 (flat.h)
+            flat::test(in);
         } else if (op == "tide") { // JOY tide
             std::string word;
             in >> word;

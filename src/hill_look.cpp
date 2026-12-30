@@ -6,6 +6,49 @@ namespace trmod::hill_look {
 static_assert(sizeof(Header)==120 && sizeof(Tree)==32 && sizeof(Vertex)==36 && sizeof(Crest)==24);
 constexpr size_t samples=side*side;
 
+Grove bounds(const Tree* trees,unsigned count) {
+    Grove g{};
+    if (!count) return g;
+    float lo[3]={1.e8f,1.e8f,1.e8f}, hi[3]={-1.e8f,-1.e8f,-1.e8f};
+    for (unsigned i=0;i<count;++i) {
+        const Tree& t=trees[i];
+        const float p[]={t.x,t.y+.53f*t.height,t.z};
+        for (int k=0;k<3;++k) {
+            lo[k]=(std::min)(lo[k],p[k]); hi[k]=(std::max)(hi[k],p[k]);
+        }
+    }
+    g.x=(lo[0]+hi[0])*.5f; g.y=(lo[1]+hi[1])*.5f; g.z=(lo[2]+hi[2])*.5f;
+    for (unsigned i=0;i<count;++i) {
+        const Tree& t=trees[i];
+        const float x=t.x-g.x,y=t.y+.53f*t.height-g.y,z=t.z-g.z;
+        // A card's half diagonal is sqrt(2)*.6 times the height.
+        g.r=(std::max)(g.r,std::sqrt(x*x+y*y+z*z)+.85f*t.height+4.f);
+    }
+    return g;
+}
+
+// The second slice of the terrain texture is the sun-facing envelope of
+// the woods. Build once from the actual trees. Leave the survey untouched.
+void add_canopy(std::vector<float>& heights,const std::vector<Tree>& trees) {
+    heights.resize(2*samples);
+    float* top=heights.data()+samples;
+    std::copy_n(heights.data(),samples,top);
+    for (const auto& t:trees) {
+        const float x=t.x/512.f,z=t.z/512.f-1024.f;
+        const float radius=(t.model>=4 && t.model<8 ? .19f : .323f)*t.height/512.f;
+        if (x< -radius || z< -radius || x>side-1+radius || z>side-1+radius) continue;
+        const float rr=radius*radius;
+        if (rr<.01f) continue;
+        for (int i=(std::max)(0,int(x-radius));i<side && i<=x+radius;++i)
+            for (int k=(std::max)(0,int(z-radius));k<side && k<=z+radius;++k) {
+                const float d=((x-i)*(x-i)+(z-k)*(z-k))/rr;
+                if (d>1) continue;
+                auto& v=top[i*side+k];
+                v=(std::max)(v,t.y+t.height*(.95f-.24f*d-.19f*d*d));
+            }
+    }
+}
+
 bool Header::valid(size_t bytes) const {
     if (memcmp(magic,"KMSLOOK2",8) || width!=side || size!=pixels || !trees || trees>65536 ||
         !vertices || vertices>500000 || cards!=51 || !foam || foam>150000 || foam%3 ||

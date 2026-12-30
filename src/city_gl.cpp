@@ -25,6 +25,7 @@
 #include "city_beach.h"
 #include "airborne.h"
 #include "city_gl.h"
+#include "city_physics.h"
 #include "dive_bed.h" // JOY dive
 #include "dive.h" // JOY dive
 #include "boat_water.h" // JOY boat
@@ -164,6 +165,7 @@ struct FrameBlock {
     float shot[4], panes[8][4]; // GUNS
     float thin[4];                           // air_law.h
     float ebb[4];                            // how high the sand is still dark from the tide (metres), the swash's corner (metres), -, -
+    float shattered[64][4];
 };
 struct Mat { float layer, tiles, rough, metal, r, g, b, flags; };
 
@@ -1885,6 +1887,8 @@ void draw(const View& v) {
     fight::Fleck pieces[256]; // GUNS
     int dark[17]={-1};
     const int pieces_n=st.film || v.only ? 0 : fight::fragments(pieces,256,b.shot,b.panes,dark);
+    b.shattered[1][3]=0;
+    if (!st.film && !v.only) cityphys::open_windows(b.shattered);
     for(int i=0;i<pieces_n;++i) {
         auto& f=pieces[i];
         const float x=f.p[0]-b.cam[0], y=f.p[1]-b.cam[1], z=f.p[2]-b.cam[2];
@@ -2416,14 +2420,13 @@ void draw(const View& v) {
         for (GLenum e : {CULL, BLEND, OFFSET, SCISSOR, STENCIL}) gl.Disable(e);
         v.behind();
     }
+    const bool marks=of_whom==two && snowmarks::on() && !under_town;
+    const bool hillFirst=(carpet || marks) && !under_town && b.cam[2]>476000;
+    if (hillFirst) hillside::paint(b);
     if (carpet && !under_town) { // JOY leaves
-        if (b.cam[2]>476000) hillside::paint(b);
         litter_gl::paint(v,b,cam,keep);
     }
-    if (of_whom==two && snowmarks::on() && !under_town) {
-        if (!carpet && b.cam[2]>476000) hillside::paint(b);
-        snow_bed::paint(v,b,cam,keep);
-    }
+    if (marks) snow_bed::paint(v,b,cam,keep);
     card::part(card::People);
     if (!v.only) people_draw(by_squares);
     if (by_squares) { gl.Disable(RATE); gl.BindShadingRateImageNV(0); }
@@ -2433,7 +2436,7 @@ void draw(const View& v) {
     card::part(card::Rooms);
     if (among && long_way && !v.only) among(v);
     if (!st.film && !v.only && !under_town) downs::paint(v);
-    if (!st.film && !v.only && !under_town && !v.under && !(carpet && b.cam[2]>476000)) hillside::paint(b); // JOY look, leaves
+    if (!st.film && !v.only && !under_town && !v.under && !hillFirst) hillside::paint(b); // JOY look, leaves
     if (!st.film && !v.only && !under_town) ice_gl::paint(v,cam); // VENICE parlour
     if (!st.film && !v.only && !under_town) lowe_gl::paint(v,cam); // JOY chamber
     if (!st.film && !v.only && !under_town) play_gl::paint(v,cam); // DAGGER play

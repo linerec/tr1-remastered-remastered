@@ -5,6 +5,27 @@
 #include <algorithm>
 
 namespace trmod::city {
+// A swimmer follows the swell rather than every newly read ripple.
+// Closed-form critically damped response. Retain momentum when a ripple
+// reverses the target. Clamping each reversal to zero causes frame-rate
+// dependent drift, particularly at 120 Hz.
+struct Buoyancy {
+    float velocity=0;
+    float step(float delta,float dt,float cap) {
+        if (dt<=0) return 0;
+        constexpr float rate=19.f;
+        const float e=std::exp(-rate*dt);
+        const float q=velocity-rate*delta;
+        const float y=delta+(q*dt-delta)*e;
+        const float move=std::clamp(y,-cap,cap);
+        if ((delta>0 && move>=delta) || (delta<0 && move<=delta)) {
+            velocity=0;
+            return delta;
+        }
+        velocity=y==move ? (velocity-rate*q*dt)*e : move/dt;
+        return move;
+    }
+};
 // JOY tide. Work inwards from open water, so a pool behind a sandbar
 // is never mistaken for the coast. Positive depth is under water.
 template<class Depth> float water_edge(float wall,float below,Depth depth) {

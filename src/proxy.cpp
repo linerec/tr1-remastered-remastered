@@ -29,6 +29,7 @@
 #include "city_gl.h"
 #include "city_game.h"
 #include "machines.h"
+#include "flat.h"
 #include "game_tr1.h"
 #include "engine.h"
 #include "hook.h"
@@ -128,6 +129,7 @@ void __fastcall lara_control_hook(uintptr_t arg) {
     ours([] { grace::tick(); }); // GRACE
     ours([] { city::listen(); });
     ours([] { machines::tick(); });
+    ours([] { flat::tick(); });
     eng::tick_ends();
 }
 

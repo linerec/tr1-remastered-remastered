@@ -3,6 +3,7 @@
 namespace feet {
 struct Walker {
     city::Course course;
+    city::Buoyancy heave;
     V3 p{}, speed{}, aside{}, start{};
     float yaw=0, walked=0, yield=0, wait=0, dry=0;
     bool known=false, shown=false, wet=false, stairs=false, onSand=false;
@@ -112,7 +113,8 @@ void move(Walker& w,V3& goal,float& yaw,city::Act& act,city::Beach& mode,float& 
         if(under>-3650) y=under;
     }
     float rise=.89f*M_*dt;
-    p.y+=std::clamp(y-p.y,-rise,rise);
+    if (swims) p.y+=w.heave.step(y-p.y,dt,rise);
+    else { w.heave={}; p.y+=std::clamp(y-p.y,-rise,rise); }
     // Finish the return to a chair or rug before taking up the pose.
     if(!rider && !swims && !dips && d>145 && act!=ActRun && act!=ActWalk) {
         act=ActWalk; mode=BeachNone;

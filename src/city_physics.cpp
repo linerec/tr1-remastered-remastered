@@ -205,6 +205,15 @@ struct Listener final : J::ContactListener {
 };
 
 struct World {
+    struct Window { int id; WallRow wall; };
+    std::vector<Window> windows;
+    Window shattered[32]{};
+    int holes=0;
+    bool broken(const Piece& p) const {
+        if (p.kind!=WALL || p.matter!=GLASS) return false;
+        for (int i=0;i<holes;++i) if (shattered[i].id==p.index) return true;
+        return false;
+    }
     Hill hill; // JOY grid
     // the city file
     sand::Shore beach; // JOY flats
@@ -756,6 +765,7 @@ void gather(World& w, float x0, float z0, float x1, float z1, float low, float h
     }
     w.plan.look(x0, z0, x1, z1, low, high, [&](uint32_t i) {
         const Piece& p = w.plan.piece[i];
+        if (w.broken(p)) return;
         if (p.kind==GROUND && unsigned(p.index)<unsigned(w.plats) && quay::onBrace(w.plat[p.index],ox,oz,low)) return;
         if (w.cands >= kNear) return;
         World::Cand& c = w.cand[w.cands];
@@ -1160,9 +1170,11 @@ void lay_out(World& w, const float* ring, const PrismRow* prism, size_t nq, cons
     };
     for (size_t i = 0; i < nw; ++i) {
         const WallRow& p = wall[i];
+        const bool window=uint8_t(p.matter)==GLASS && p.high-p.low>1.5f*434 && p.half<=35;
+        if (window) w.windows.push_back({int(i),p});
         // A thin strip high on a building is trim or wire. Retain the
         // ordinary street fences, rails beside a floor (256, fit_j_rails.py) and the plan of an unfitted town.
-        if (w.tread.side && p.half < 54.25f && !(p.matter & 256) &&
+        if (!window && w.tread.side && p.half < 54.25f && !(p.matter & 256) &&
             p.low > land(w,(p.a[0]+p.b[0])/1024,(p.a[1]+p.b[1])/1024)+1100) continue;
         const float dx = p.b[0] - p.a[0], dz = p.b[1] - p.a[1], l = hypotf(dx, dz);
         if (l < 1e-3f) {                                        // 512: a tree's trunk, round
@@ -1551,6 +1563,42 @@ JPH::PhysicsSystem* fallen(std::unique_lock<std::mutex>& lock, float& centre, vo
 }
 
 bool ready() { const std::lock_guard<std::mutex> hold(g_gate); return g != nullptr; }
+bool shatter_window(const Ray& contact) {
+    if (!contact.hit || contact.kind!=WALL || contact.matter!=GLASS) return false;
+    const std::lock_guard<std::mutex> hold(g_gate);
+    if (!g || g->holes>=32) return false;
+    for (int i=0;i<g->holes;++i) if (g->shattered[i].id==contact.index) return false;
+    for (const auto& q:g->windows) if (q.id==contact.index) {
+        if (contact.at[1]<q.wall.low+104 || contact.at[1]>q.wall.high) return false;
+        g->shattered[g->holes++]=q;
+        // A curved station bay is tessellated into narrow strips. Drop
+        // one adjoining section too, for a clear shoulder-width opening.
+        if (g->holes<32 && hypotf(q.wall.a[0]-q.wall.b[0],q.wall.a[1]-q.wall.b[1])<360) {
+            for (const auto& side:g->windows) {
+                if (side.id==q.id || fabsf(side.wall.low-q.wall.low)>2 || fabsf(side.wall.high-q.wall.high)>2) continue;
+                if (hypotf(side.wall.a[0]-q.wall.b[0],side.wall.a[1]-q.wall.b[1])>1 &&
+                    hypotf(side.wall.b[0]-q.wall.a[0],side.wall.b[1]-q.wall.a[1])>1) continue;
+                bool gone=false;
+                for (int i=0;i<g->holes;++i) if (g->shattered[i].id==side.id) gone=true;
+                if (!gone) { g->shattered[g->holes++]=side; break; }
+            }
+        }
+        return true;
+    }
+    return false;
+}
+void open_windows(float (*rows)[4]) {
+    const std::lock_guard<std::mutex> hold(g_gate);
+    const int n=g?g->holes:0;
+    for (int i=0;i<n;++i) {
+        const auto& w=g->shattered[i].wall;
+        float* a=rows[i*2]; float* b=rows[i*2+1];
+        a[0]=w.a[0]; a[1]=w.a[1]; a[2]=w.low; a[3]=w.high;
+        b[0]=w.b[0]-w.a[0]; b[1]=w.b[1]-w.a[1];
+        b[2]=1.f/(std::max)(1.f,b[0]*b[0]+b[1]*b[1]); b[3]=w.half+10;
+    }
+    if (n<32) rows[n*2+1][3]=0;
+}
 void machinery(const walls::Outline* boxes, size_t count, float low, float high, float x, float z) {
     const std::lock_guard<std::mutex> hold(g_gate);
     if (!g) return;
@@ -2291,6 +2339,7 @@ Ray ray(const float a[3], const float b[3], unsigned see) {
         if ((see >> GROUND & 1) && w.tread.ray(c,a,d,t,e,best,n)) take(GROUND,STONE,-1);
         for (uint32_t k = w.plan.start[c]; k < w.plan.start[c + 1]; ++k) {
             const Piece& p = w.plan.piece[w.plan.item[k]];
+            if (w.broken(p)) continue;
             if (!(see >> p.kind & 1)) continue;
             if (p.kind == PROP) {
                 if (!(see & kLooseBit) && row_of(w, p.index).kind == LOOSE) continue;

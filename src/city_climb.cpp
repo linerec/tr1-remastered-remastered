@@ -510,8 +510,15 @@ void Motion::control(const Space& w, const Tick& t) { // JOY climb
         // JOY mend: hand over hand on a long ladder, ease onto the last two rungs.
         const bool hurry = g.h.kind == Ladder && k.dash && k.up > 0 && !slip &&
             (!(g.h.flags & Top) || g.h.b.y - g.at.y > 300);
-        const float dy = (slide ? -47.f : k.up * (512.f / 59) * (hurry ? 1.75f : 1.f)) - slip;
         const bool ladder = g.h.kind == Ladder;
+        // The alternating contacts already span two rungs per hand. On a
+        // long ascent drive that cycle from the rung pitch, not a pipe's
+        // fixed speed. Shorten the last reach before the pull over the lip.
+        const float topGap=g.h.b.y-g.at.y;
+        const float stride=ladder && k.up>0 && !k.slow && !slip ?
+            1.f+limit((topGap-100.f)/230.f,0.f,1.f)*
+                (limit((column.pitch>0 ? column.pitch : 128.f)/7.5f,13.f,18.f)*59.f/512.f-1.f) : 1.f;
+        const float dy = (slide ? -47.f : k.up * (512.f / 59) * (hurry ? 2.12f : stride)) - slip;
         const float hand = ladder && ladder_hand ? ladder_hand : t.hand;
         if (ladder && k.up < 0 && w.floor_y) {
             Point ground = p;
@@ -818,9 +825,10 @@ void soften(uint8_t* it) {
     const bool soft = u.matter == cityphys::LEAVES || u.matter == cityphys::CLOTH ||
         (u.matter == cityphys::WATER && p.y < tide::sea(p.x,p.z) + falling + 96);
     Grip g;
-    if ((wild::here() && wild::wet({p.x,p.y-falling-96,p.z}) && wild::wet({p.x,u.y,p.z})) ||
-        (soft && (u.matter == cityphys::WATER || p.y - u.y < falling + 100)) ||
-        surface(decks,p,0,falling + 96.f,g,false)) small(it,tr1::ITEM_FALL_SPEED) = 58;
+    const bool wet=(wild::here() && wild::wet({p.x,p.y-falling-96,p.z}) && wild::wet({p.x,u.y,p.z})) ||
+                   (soft && u.matter==cityphys::WATER);
+    if (wet || (falling<=154 && ((soft && p.y-u.y<falling+100) ||
+        surface(decks,p,0,falling+96.f,g,false)))) small(it,tr1::ITEM_FALL_SPEED) = 58;
 }
 #if __has_include("lara_moves.h")
 #include "city_climb_pose.inl" // JOY climb
@@ -1249,6 +1257,16 @@ void after(uint8_t* it, bool allowed) {
     }
     if (air && falling > 0 && ((!in_air(it) && !m.held()) || m.move == Spring)) {
         ++note.landings; note.landing = falling / cityphys::kPerStep;
+        // Fitted roofs can finish a fall outside LaraLandedBad. Preserve
+        // its lethal threshold even if a recovery animation was selected.
+        if (falling>154 && !cliff && !wild::here() && m.move!=Spring &&
+            !god_mod.on && !featherfall_mod.on && !info(tr1::INFO_WATER_STATUS) &&
+            small(it,tr1::ITEM_HITPOINTS)>0 && len(flat(p-prior))<700 &&
+            std::fabs(p.y-prior.y)<900 && p.y>tide::sea(p.x,p.z)+32) {
+            const auto landed=cityphys::under(p.x,p.y,p.z,46,18);
+            if (landed.matter!=cityphys::WATER && std::fabs(p.y-landed.y)<96)
+                small(it,tr1::ITEM_HITPOINTS)=-1;
+        }
     }
     if (!m.held() && !in_air(it) && note.height < 80) { note.seconds = note.metres = 0; }
     else {

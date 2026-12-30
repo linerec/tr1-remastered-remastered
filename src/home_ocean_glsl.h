@@ -416,7 +416,9 @@ void main() {
         float lod = log2(max(max(length(fx), length(fy)) * uOCas[i].w, 1e-6));
         var += rk_ovar(i, lod) * sh * sh;
     }
-    foam*=mix(1.,.45,smoothstep(1200.,9000.,d)); var*=1.+.9*smoothstep(1500.,12000.,d);
+    // Keep breaking crests offshore. Use the same FFT compression and
+    // advected pattern as the surface, reducing contrast at the horizon.
+    foam*=mix(1.,.76,smoothstep(16000.,128000.,d)); var*=1.+.9*smoothstep(1500.,12000.,d);
     vec2 sl = vec2(der.x / max(1.0 + der.z, 0.2), der.y / max(1.0 + der.w, 0.2));
     vec4 coast = oceanBank(beach,uCoast[0].z);
     float time = uCoast[0].x, hour = uCoast[0].y;
@@ -620,7 +622,12 @@ R"GLSL(
     float shore = (1.-swell.w)*uOHaze.w * mix(0.35, 1.0, steep) * (1.0 - smoothstep(0.05, 0.9, edge_d)) * (1.0 - smoothstep(0.0, 1.2, vM.y)) * (1.0 - vCalm);
     float wave = 0.5 + 0.5 * sin(ATM_SUNC.w * 0.9 - edge_d * 4.0 + pat * 6.0);
     float f = clamp(foam * smoothstep(0.03, 0.35, below) * uOShade.y * smoothstep(0.25, 0.7, pat + foam * 0.3) + shore * (0.4 + 0.6 * wave) * smoothstep(0.2, 0.6, pat), 0.0, 1.0);
-    f *= 1.0 - smoothstep(20000.0, 120000.0, d) * 0.7;
+    float oceanOpen=(1.-vCalm)*smoothstep(1.2,4.,below)*(1.-swell.w);
+    float fold=max(0.,-der.z-der.w);
+    float breaking=smoothstep(.115,.46,fold+.31*foam);
+    float sprayBand=smoothstep(.31,.75,pat+.23*breaking);
+    f=max(f,oceanOpen*breaking*sprayBand*min(.88,uOShade.y*.83));
+    f *= 1.0 - smoothstep(48000.0, 265000.0, d) * 0.66;
     vec3 lit = ATM_AMB.rgb * 1.2 + ATM_SUNC.rgb * max(0.0, -ATM_SUN.y) * 0.10 * ATM_SUN.w + ATM_MOONC.rgb * max(0.0, -ATM_MOON.y) * 0.3;
     // On the flattest sand the crest can uncover half a bay. Use
     // vertical clearance at the actual visible floor for the foam's foot.

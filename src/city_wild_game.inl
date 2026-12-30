@@ -122,6 +122,15 @@ void swim_step(uint8_t* it) {
     if (!from.at_point(start) || !from.open()) return;
     const bool surface=water_status()==2;
     P next=wild::here() ? start+from.water.swim(position_in_city(it)-start) : position_in_city(it);
+    if (surface && !wild::here()) {
+        // A small fraction of the surf current, swept against the shore
+        // together with the stroke, never applied after collision.
+        const auto wave=swash::at(start.x,start.z);
+        if (wave.valid && wave.depth>.1f) {
+            next.x+=std::clamp(wave.vx*2.f,-3.f,3.f);
+            next.z+=std::clamp(wave.vz*2.f,-3.f,3.f);
+        }
+    }
     const float lo=from.floor+swimHalf+1, hi=from.roof-swimHalf-1;
     next.y=std::clamp(surface ? from.water.surface-1 : next.y,lo,hi);
     cityphys::Walk w;
@@ -206,9 +215,9 @@ void native_lara(void (__fastcall* control)(uintptr_t),uintptr_t arg) {
     // A rising level can close the last air pocket under a low ceiling.
     // Re-enter through LaraControl so it selects the dive animation.
     if (water_status()==2 && !air) water_status()=0;
-    if (coast && air && (water_status()==2 || (water_status()==1 && y>0)))
-        y=tide::restored(p.x,p.z,channel.floor,y+grid.line,water_status())-grid.line;
-    else if (water_status()==2) y=1;
+    // In the swim/wade hysteresis band the save recovery function
+    // places Lara on the seabed. A live surface stroke stays at the top.
+    if (water_status()==2) y=1;
     else if (coast && water_status()==1) y=(std::min)(y,grid.bottom-131);
     const bool up=water_status()==1 && y<=0 && air;
     if (up) y=-1;

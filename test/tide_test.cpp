@@ -128,4 +128,21 @@ void beach_test() {
     assert(!hull.sand && hull.speed>0 && hull.y>.49f);
     puts("five shores, dry bilge and refloat passed");
 }
-int main() { calendar(); grid(); beach_test(); }
+static void swimmer() {
+    for (int hz:{30,60,120}) {
+        city::Buoyancy sea;
+        const float dt=1.f/hz,cap=.89f*434*dt;
+        float y=0;
+        for (int i=0;i<hz;++i) {
+            const float step=sea.step(80-y,dt,cap);
+            assert(step>=0 && step<=cap);
+            y+=step;
+        }
+        assert(std::abs(y-80)<.01f && sea.step(10,0,cap)==0);
+        for (int i=0;i<hz;++i) {
+            y+=sea.step(80+(i%2 ? 3.f : -3.f)-y,dt,cap);
+            assert(std::abs(y-80)<.65f);
+        }
+    }
+}
+int main() { calendar(); grid(); beach_test(); swimmer(); }

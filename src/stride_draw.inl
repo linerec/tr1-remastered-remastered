@@ -24,7 +24,7 @@ void knee(Joint* j,V target,int leg,Mat chest) {
     joint_limits::limb(j,leg+2,chest);
 }
 float tread(uint8_t* it,V ball,float y) {
-    if (tick.s.glide.on) return y; // JOY winter
+    if (tick.s.glide.on || tick.cabin) return y; // JOY winter
     if (tick.town && !city::tops::on_something()) {
         auto u=cityphys::under(ball.x-west,2560-y,ball.z-south,195.3f,7);
         cityphys::treads(ball.x-west,2560-y,ball.z-south,195.3f,u.y);
@@ -49,6 +49,7 @@ void lay(uint8_t* it) {
         (at<uint32_t>(tr1::lara_info(),tr1::INFO_FLAGS_40)&0x200)) return;
     Joint j[15];
     if (!posture::read(it,j)) return;
+    if (tick.cabin && !tick.move) return;
     const auto& m=tick.weight;
     if (!tick.own && std::fabs(2560-pos(it,tr1::ITEM_POS_Y)-m.body)<1 &&
         std::fabs(m.pitch.at)+std::fabs(m.bank.at)+std::fabs(m.twist.at)<.1f &&
@@ -59,7 +60,7 @@ void lay(uint8_t* it) {
     const V origin{pos(it,tr1::ITEM_POS_X),pos(it,tr1::ITEM_POS_Y),pos(it,tr1::ITEM_POS_Z)};
     const V forward{tick.s.x,0,tick.s.z},right{forward.z,0,-forward.x};
     const float deg=street::pi/180;
-    const Mat tilt=posture::spin(forward,m.bank.at*deg)*posture::spin(right,-m.pitch.at*deg);
+    const Mat tilt=posture::spin(forward,m.bank.at*deg)*posture::spin(right,-(m.pitch.at+5.f*tick.stairs)*deg);
     const Mat turn=posture::spin({0,1,0},m.twist.at*deg);
     const V offset{0,bound(2560-origin.y-m.body,-175,175),0};
     const V root=j[0].p;
@@ -80,7 +81,7 @@ void lay(uint8_t* it) {
         const V pad=chain[2].r.y*55+chain[2].r.z*32;
         const V original=root+tilt.inv()*(chain[2].p-root-offset+pad);
         V ball=origin+original;
-        const bool planted=!tick.s.glide.on && original.y> -14 && !city::tops::on_something();
+        const bool planted=!tick.cabin && !tick.s.glide.on && original.y> -14 && !city::tops::on_something();
         // JOY winter. Let the soles slide over the ice.
         if (planted && boot.down) {
             const float dx=ball.x-boot.x,dz=ball.z-boot.z,d=std::hypot(dx,dz);
@@ -102,6 +103,13 @@ void lay(uint8_t* it) {
         const float contact=bound((original.y+76)/68,0,1);
         // On the way up the toe already needs to clear the riser.
         ball.y=origin.y+original.y*(1-contact)+rise*(rise<0 ? 1.f : contact);
+        if (tick.stairs>0 && !planted && contact<1.f) {
+            // Sample the next riser during the swing, before the toe is
+            // above its edge. Release that extra lift as the sole plants.
+            const float ahead=tread(it,ball+forward*82.f,origin.y);
+            const float lip=bound(h-ahead,0,90);
+            ball.y-=tick.stairs*(1-contact)*(20.f+lip*.72f);
+        }
         knee(chain,ball-origin-pad,leg,j[7].r);
         const V actual=origin+chain[2].p+chain[2].r.y*55+chain[2].r.z*32;
         boot.x=actual.x; boot.z=actual.z; boot.down=planted;

@@ -48,7 +48,7 @@ bool wants_away() {
 }
 // The third of the seat that is hers: the nearest one nobody sits on.
 bool place(const Seat& s, const float her[3], float& cx, float& cz) {
-    const float ax = s.outZ, az = -s.outX, most = s.full >= 0 ? kEnd : s.half > 1.5f*M ? s.half*.6f : s.half > .7f*M ? s.half-.4f*M : 0;
+    const float ax = s.outZ, az = -s.outX, most = s.full >= 0 ? rope::kSeatSide*M : s.half > 1.5f*M ? s.half*.6f : s.half > .7f*M ? s.half-.4f*M : 0;
     const float along = (her[0]-s.x)*ax+(her[2]-s.z)*az;
     float best = 1e9f;
     const std::lock_guard<std::mutex> lock(hurt_gate);

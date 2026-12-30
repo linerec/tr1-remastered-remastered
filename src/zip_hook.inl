@@ -22,9 +22,16 @@ bool on_wire(World& w,uint8_t* it) {
     link().selected=false;
     s.ride=runway; s.holding=true;
     const V grip=levelPoint({q.x,q.y,q.z}), forward=facing(q.yaw), side=facing(q.yaw+1.57079633f);
-    const V hang=unit(down+forward*sinf(q.pitch)+side*sinf(q.roll));
+    // Let the boots swing underneath the grip as the brake takes up.
+    const float settle=q.bar ? clamp(float((zip::frame().wire.length-zip::frame().at)/20.),0,1) : 1.f;
+    const V hang=unit(down+forward*(sinf(q.pitch)*settle)+side*(sinf(q.roll)*settle));
     const V feet=grip+hang*(q.bar?float(zip::reach*metre):reach);
     s.launch=unit(forward-down*q.grade)*(q.speed*metre/30);
+    if (q.arrived) {
+        s.launch=forward*12+down*6;
+        place(w,it,feet);
+        s.letGo=18; release(it); publish(w); return true;
+    }
     if (!place(w,it,feet) || q.release) {
         zip::leave(); s.letGo=12; release(it); publish(w); return true;
     }
@@ -34,7 +41,7 @@ bool on_wire(World& w,uint8_t* it) {
     if (q.bar) {
         moves::Want b;
         b.move=moves::ToyBar; b.grip=moves::Rung; b.held=3;
-        b.yaw=q.yaw; b.pitch=-q.pitch; b.roll=q.roll;
+        b.yaw=q.yaw; b.pitch=-q.pitch*settle; b.roll=q.roll*settle;
         b.phase=clamp(.5f+.35f*q.pitch+.33f*q.braking,0,1);
         (feet-hang*382).put(b.body);
         for (int i=0;i<2;++i) {

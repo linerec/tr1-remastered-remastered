@@ -223,6 +223,7 @@ city_beach.cpp
 swash.cpp
 surf.cpp
 whale.cpp
+flat.cpp
 year_places.cpp
 year_show.cpp
 stop_board_show.cpp

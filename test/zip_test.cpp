@@ -154,7 +154,7 @@ static Ride run(Wire w, int hz, bool brake) {
     printf("%d Hz%s %.3f s %.3f m peak %.3f end %.3f m/s\n",hz,brake?" braking":"",r.time,r.at,peak,r.speed);
     fflush(stdout);
     assert(r.stopped && r.speed<3 && r.side>0);
-    if (!brake) assert(r.time>35 && r.time<45 && peak>=25 && peak<=30 && r.at>w.length-2);
+    if (!brake) assert(r.time>32 && r.time<35 && peak>=32 && peak<=35 && r.at>w.length-2);
     return r;
 }
 int main(int argc,char** argv) {

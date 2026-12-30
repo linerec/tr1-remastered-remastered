@@ -16,6 +16,24 @@ struct Header {
 struct Tree {
     float x,y,z,height,cs,sn,model,seed;
 };
+// In town coordinates, y up. Bounds include the whole rotating canopy,
+// even viewed from directly above it. The shadow camera is independent.
+struct Grove {
+    float x,y,z,r;
+    bool visible(const float* eye,const float rows[][4],float px,float py,float rx,float ry) const {
+        const float a=x-eye[0], b=eye[1]-y, c=z-eye[2];
+        const auto dot=[&](int i){return a*rows[i][0]+b*rows[i][1]+c*rows[i][2];};
+        const float depth=-dot(2);
+        return depth>=-r && std::abs(dot(0))*px<=depth+r*rx && std::abs(dot(1))*py<=depth+r*ry;
+    }
+    bool casts(const float* eye,const float* at,const float axes[][4]) const {
+        const float a=x-eye[0]-at[0], b=y-eye[1]-at[1], c=z-eye[2]-at[2];
+        const auto dot=[&](int i){return a*axes[i][0]+b*axes[i][1]+c*axes[i][2];};
+        return std::abs(dot(0))<=at[3]+r && std::abs(dot(1))<=at[3]+r;
+    }
+};
+Grove bounds(const Tree* trees,unsigned count);
+void add_canopy(std::vector<float>& heights,const std::vector<Tree>& trees);
 struct Vertex { float p[3], n[3], uv[2], leaf; };
 struct Crest { float p[3], flow[3]; };
 struct Data {

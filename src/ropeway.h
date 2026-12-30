@@ -27,7 +27,26 @@ struct Point { float p[3], w; };                        // toys::Tpt
 struct Place { V p, way; float speed = 0; };            // the grip on the rope; its way, a unit; metres a second
 struct Stop { float from, to; Side side; bool both = false; };     // it crawls by a platform that lies on that side, or on either
 constexpr float kDoor = 1.3f;                           // seconds a door takes
-constexpr float kBench = .47f, kSeat = .44f;            // a bench's front edge from the middle, its height
+// Leave space inside the curved .89 m rail for a shoulder during sway.
+constexpr float kBench = .305f, kSeat = .44f, kSeatSide = .34f, kSeatDepth = .54f;
+struct RiderHealth {
+    int64_t trip = 0;
+    float remaining = 100;
+    double struck = -1000;
+    void hurt(int64_t current, float loss, double now) {
+        if (current != trip) { trip = current; remaining = 100; }
+        remaining = std::fmax(0.f,remaining-loss);
+        struck = now;
+    }
+};
+struct RiderHit {
+    int cabin=-1, seat=-1;
+    int64_t trip=0;
+    float distance=0;
+    bool head=false;
+};
+RiderHit target(const float* start,const float* direction,float farthest);
+bool injure(const RiderHit&,float damage);
 
 // The closed way. Speed and direction run on evenly between the points, or the cabins would jerk at each of them.
 struct Route {
@@ -118,6 +137,7 @@ struct Route {
 };
 
 struct Cabin {
+    RiderHealth rider[4];
     size_t line = 0;
     float phase = 0, quiet = 0;
     Place now, was;
@@ -287,7 +307,7 @@ inline float open_before(V a, V b, V c, float r, float low, float high) {
 inline int full(int which, const float* x, int n) {
     int out = 0;
     for (int k = 0; k < 3; ++k) {
-        const float along = k == 0 ? 0 : k == 1 ? -.43f : .43f, at = which ? along : -along;
+        const float along = k == 0 ? 0 : k == 1 ? -kSeatSide : kSeatSide, at = which ? along : -along;
         for (int i = 0; i < n; ++i) if (std::fabs(x[i] - at) < .6f) out |= 1 << k;
     }
     return out;

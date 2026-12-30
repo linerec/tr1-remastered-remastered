@@ -57,6 +57,8 @@ constexpr float DX = swash::dx / 2, kWest = swash::west / swash::metre, kWide = 
 constexpr int kMarks = 9;                                     // of the card's clock: before and after each part
 constexpr double kPace = 120;                                 // steps a second
 constexpr int kGroupsX = NX / 16, kGroupsZ = NZ / 8;
+constexpr ptrdiff_t kReadBytes = ptrdiff_t(swash::pixels) * 12;
+static_assert(swash::width == 288 && swash::rows == 832, "swash transfer layout");
 
 struct Gl {
 #define F(ret, name, ...) ret(APIENTRY* name)(__VA_ARGS__) = nullptr;
@@ -66,6 +68,7 @@ struct Gl {
     F(void, CreateFramebuffers, int, unsigned*) F(void, NamedFramebufferTexture, unsigned, unsigned, unsigned, int) F(void, DeleteFramebuffers, int, const unsigned*) F(void, BindFramebuffer, unsigned, unsigned)
     F(void, CreateVertexArrays, int, unsigned*) F(void, BindVertexArray, unsigned) F(void, DeleteVertexArrays, int, const unsigned*) F(void, VertexArrayElementBuffer, unsigned, unsigned)
     F(void, CreateBuffers, int, unsigned*) F(void, NamedBufferStorage, unsigned, ptrdiff_t, const void*, unsigned) F(void*, MapNamedBufferRange, unsigned, ptrdiff_t, ptrdiff_t, unsigned) F(void, DeleteBuffers, int, const unsigned*)
+    F(void, CopyNamedBufferSubData, unsigned, unsigned, ptrdiff_t, ptrdiff_t, ptrdiff_t)
     F(void, BindBufferBase, unsigned, unsigned, unsigned) F(void, DrawArrays, unsigned, int, int) F(void, DrawArraysInstanced, unsigned, int, int, int) F(void, DrawElements, unsigned, int, unsigned, const void*)
     F(void, DispatchCompute, unsigned, unsigned, unsigned) F(void, MemoryBarrier, unsigned) F(void*, FenceSync, unsigned, unsigned) F(unsigned, ClientWaitSync, void*, unsigned, uint64_t) F(void, DeleteSync, void*)
     F(void, CreateQueries, unsigned, int, unsigned*) F(void, QueryCounter, unsigned, unsigned) F(void, GetQueryObjectui64v, unsigned, unsigned, uint64_t*) F(void, DeleteQueries, int, const unsigned*) F(void, Viewport, int, int, int, int) F(void, Enable, unsigned) F(void, Disable, unsigned) F(unsigned char, IsEnabled, unsigned) F(void, GetIntegerv, unsigned, int*) F(void, GetBooleanv, unsigned, unsigned char*)
@@ -82,6 +85,7 @@ struct Gl {
         G(CreateTextures) G(TextureStorage2D) G(TextureSubImage2D) G(TextureParameteri) G(GenerateTextureMipmap) G(DeleteTextures) G(BindTextureUnit) G(BindSampler) G(ClearTexImage) G(BindImageTexture) G(PixelStorei)
         G(CreateFramebuffers) G(NamedFramebufferTexture) G(DeleteFramebuffers) G(BindFramebuffer) G(CreateVertexArrays) G(BindVertexArray) G(DeleteVertexArrays) G(VertexArrayElementBuffer)
         G(CreateBuffers) G(NamedBufferStorage) G(MapNamedBufferRange) G(DeleteBuffers) G(BindBufferBase) G(DrawArrays) G(DrawArraysInstanced) G(DrawElements) G(DispatchCompute) G(MemoryBarrier) G(FenceSync) G(ClientWaitSync) G(DeleteSync)
+        G(CopyNamedBufferSubData)
         G(CreateQueries) G(QueryCounter) G(GetQueryObjectui64v) G(DeleteQueries) G(Viewport) G(Enable) G(Disable) G(IsEnabled) G(GetIntegerv) G(GetBooleanv) G(ColorMask) G(DepthMask) G(BlendFuncSeparate)
         G(CreateShader) G(ShaderSource) G(CompileShader) G(GetShaderiv) G(GetShaderInfoLog) G(CreateProgram) G(AttachShader) G(LinkProgram) G(GetProgramiv) G(GetProgramInfoLog) G(DeleteShader) G(DeleteProgram) G(UseProgram)
         G(GetUniformLocation) G(ProgramUniform4fv) G(ProgramUniformMatrix4fv)
@@ -99,6 +103,8 @@ struct State {
     bool ok = false; unsigned p[kWhat] = {}, q[2] = {}, bed[2] = {}, wide = 0, top = 0, skin[2] = {}, glow[2] = {}, wet[2] = {}, plan = 0, fb = 0, vao = 0, net = 0, idx = 0, raft = 0, drop = 0, back = 0; int indices = 0;
     const uint8_t* mapped = nullptr; void* fence[kBack] = {}; int turn = 0, now = 0, face = 0; double last = -1, clock = 0, spin = 0; long long pictures = 0; Sea sea; float win[4] = {}, row = 0;
     float touch[16][4] = {}; int touches = 0; bool lit = false;
+    unsigned transfer = 0;
+    int reading = -1;
     int out = 0, laid = 0, damp = 0; float reach[64] = {}, given[kBack] = {};     // how far the strip has gone out (cells); which bed, which wet sand; how far for a level (metres); where it stood when a third was written
     unsigned clocks[4][kMarks] = {}; bool asked[4][kMarks] = {}; double spent[kMarks] = {}; int measured = 0;
 } s;
@@ -179,7 +185,7 @@ void close_all() {
     swash::mirror(nullptr, 0);
     if (gl.DeleteTextures) {
         for (auto f : s.fence) if (f) gl.DeleteSync(f); const unsigned t[] = {s.q[0], s.q[1], s.bed[0], s.bed[1], s.wide, s.top, s.skin[0], s.skin[1], s.wet[0], s.wet[1], s.plan, s.glow[0], s.glow[1]}; gl.DeleteTextures(13, t);
-        const unsigned b[] = {s.idx, s.raft, s.drop, s.back}; gl.DeleteBuffers(4, b); gl.DeleteQueries(4 * kMarks, s.clocks[0]); gl.DeleteFramebuffers(1, &s.fb); const unsigned v[] = {s.vao, s.net}; gl.DeleteVertexArrays(2, v); for (unsigned p : s.p) if (p) gl.DeleteProgram(p);
+        const unsigned b[] = {s.idx, s.raft, s.drop, s.back, s.transfer}; gl.DeleteBuffers(5, b); gl.DeleteQueries(4 * kMarks, s.clocks[0]); gl.DeleteFramebuffers(1, &s.fb); const unsigned v[] = {s.vao, s.net}; gl.DeleteVertexArrays(2, v); for (unsigned p : s.p) if (p) gl.DeleteProgram(p);
     }
     s = State();
 }
@@ -221,7 +227,13 @@ bool open(Loader load, const swash::Grid& g, const Sea& sea, std::string& why) {
     s.plan = plane(0x822D, kPlan, kPlan, 9); for (int l = 0; l < 9; ++l) gl.ClearTexImage(s.plan, l, 0x1903, 0x1406, nullptr); gl.TextureParameteri(s.plan, 0x84FE, 8);
     gl.CreateFramebuffers(1, &s.fb); gl.NamedFramebufferTexture(s.fb, 0x8CE0, s.plan, 0);
     const std::vector<float> none(size_t(kRafts) * 4); gl.CreateBuffers(1, &s.raft); gl.NamedBufferStorage(s.raft, ptrdiff_t(none.size() * 4), none.data(), 0); gl.CreateBuffers(1, &s.drop); gl.NamedBufferStorage(s.drop, ptrdiff_t(kDrops) * 32, none.data(), 0);
-    constexpr ptrdiff_t slot = ptrdiff_t(swash::pixels) * 12; gl.CreateBuffers(1, &s.back); gl.NamedBufferStorage(s.back, slot * kBack, nullptr, 0x1 | 0x40 | 0x80 | 0x200); s.mapped = static_cast<const uint8_t*>(gl.MapNamedBufferRange(s.back, 0, slot * kBack, 0x1 | 0x40 | 0x80));
+    // Keep the compute shader's scattered 12-byte stores on the card.
+    // Transfer the packed field to the mapped ring in one contiguous copy.
+    gl.CreateBuffers(1, &s.transfer);
+    gl.NamedBufferStorage(s.transfer, kReadBytes, nullptr, 0);
+    gl.CreateBuffers(1, &s.back);
+    gl.NamedBufferStorage(s.back, kReadBytes * kBack, nullptr, 0x1 | 0x40 | 0x80 | 0x200);
+    s.mapped = static_cast<const uint8_t*>(gl.MapNamedBufferRange(s.back, 0, kReadBytes * kBack, 0x1 | 0x40 | 0x80));
     // the net: 784 columns, and rows a cell apart near the eye, then two, then six (surf_mesh_row in home_ocean_glsl.h)
     constexpr int rows = 597; std::vector<uint32_t> ix; ix.reserve(size_t(rows - 1) * (NX - 1) * 6);
     for (int r = 0; r + 1 < rows; ++r) for (int c = 0; c + 1 < NX; ++c) { const uint32_t a = uint32_t(r) * NX + c, b = a + 1, d = a + NX, e = d + 1; for (uint32_t v : {a, d, b, b, d, e}) ix.push_back(v); }
@@ -234,7 +246,19 @@ bool open(Loader load, const swash::Grid& g, const Sea& sea, std::string& why) {
 void step(double now, const Sea& a, bool visible, const float eye[3], const float ahead[2], unsigned swash_, unsigned spume) {
     if (!s.ok) return;
     double dt = s.last < 0 ? 0 : (std::min)(.05, (std::max)(0., now - s.last)); s.last = now; s.sea = a;
-    for (int i = 0; i < kBack; ++i) { const int k = (s.turn + i) % kBack; if (!s.fence[k]) continue; const unsigned r = gl.ClientWaitSync(s.fence[k], 0, 0); if (r != 0x911A && r != 0x911C) break; gl.DeleteSync(s.fence[k]); s.fence[k] = nullptr; swash::mirror(s.mapped + size_t(swash::pixels) * 12 * k, s.given[k] * swash::metre); }
+    int latest = -1;
+    for (int i = 0; i < kBack; ++i) {
+        const int k = (s.turn + i) % kBack;
+        if (!s.fence[k]) continue;
+        const unsigned r = gl.ClientWaitSync(s.fence[k], 0, 0);
+        if (r != 0x911A && r != 0x911C) break;
+        gl.DeleteSync(s.fence[k]); s.fence[k] = nullptr;
+        latest = k;
+    }
+    if (latest >= 0) {
+        s.reading = latest;
+        swash::mirror(s.mapped + kReadBytes * latest, s.given[latest] * swash::metre);
+    }
     float kick[32][4]; int kicks = 0; { swash::Kicked k[32]; const int n = swash::kicked(k, 32); for (; kicks < n; ++kicks) { const auto& f = k[kicks]; const float v[4] = {f.x / swash::metre / DX - west() / DX, f.z / swash::metre / DX, f.vx * f.power, f.vz * f.power}; memcpy(kick[kicks], v, sizeof v); } }
     if (!visible && s.spin <= 0) return;
     if (dt <= 0 && s.spin <= 0) return;
@@ -252,12 +276,19 @@ void step(double now, const Sea& a, bool visible, const float eye[3], const floa
         show(130, s.skin[s.face]); show(135, s.glow[!to]); gl.BindImageTexture(0, s.glow[to], 0, 0, 0, 0x88B9, 0x822F); gl.DispatchCompute(kGroupsX, kGroupsZ, 1); gl.MemoryBarrier(0x08 | 0x20); gl.GenerateTextureMipmap(s.glow[to]);
     }
     gl.UseProgram(s.p[Town]); gl.ProgramUniform4fv(s.p[Town], 0, 1, go); gl.BindImageTexture(0, s.wet[s.damp], 0, 0, 0, 0x88BA, 0x822F); gl.BindImageTexture(1, swash_, 0, 1, 0, 0x88B9, 0x805B); gl.BindImageTexture(2, spume, 0, 1, 0, 0x88B9, 0x8058);
-    const bool give = !s.fence[s.turn]; gl.BindBufferBase(0x90D2, 40, s.back);
-    {   // (the third's own part of the buffer: by its number, for a range must begin at a round place)
-        const float at[4] = {float(give ? s.turn : -1), 0, 0, 0}; gl.ProgramUniform4fv(s.p[Town], 1, 1, at);
+    const bool give = !s.fence[s.turn] && s.turn != s.reading;
+    gl.BindBufferBase(0x90D2, 40, s.transfer);
+    {
+        const float at[4] = {give ? 0.f : -1.f, 0, 0, 0}; gl.ProgramUniform4fv(s.p[Town], 1, 1, at);
     }
-    gl.DispatchCompute(swash::width / 16, swash::rows / 8, 1); gl.MemoryBarrier(0x08 | 0x20 | 0x2000 | 0x4000);
-    if (give) { s.given[s.turn] = west(); s.fence[s.turn] = gl.FenceSync(0x9117, 0); s.turn = (s.turn + 1) % kBack; }
+    gl.DispatchCompute(swash::width / 16, swash::rows / 8, 1);
+    gl.MemoryBarrier(0x08 | 0x20 | 0x2000 | 0x200); // texture, image, storage and buffer copy
+    if (give) {
+        gl.CopyNamedBufferSubData(s.transfer, s.back, 0, kReadBytes * s.turn, kReadBytes);
+        s.given[s.turn] = west();
+        s.fence[s.turn] = gl.FenceSync(0x9117, 0);
+        s.turn = (s.turn + 1) % kBack;
+    }
     mark(2);
     // the plan of the foam lies ahead of the eye, on whole texels
     const float cell = kWide / kPlan, x = std::clamp(eye[0] + ahead[0] * 17.f, west() + 8, west() + NX * DX - 8), z = std::clamp(eye[2] + ahead[1] * 17.f, 0.f, NZ * DX);

@@ -14,7 +14,12 @@ using hill_look::pixels;
 using hill_look::models;
 enum Pass { Land, Distant, NearTree, Blades, Brook, Cast, Passes };
 struct Batch { unsigned count, instances, first, offset; };
-struct Wood { float x,z; unsigned start,end; };
+struct Wood {
+    float x,z;
+    unsigned start,end;
+    hill_look::Grove sphere;
+    Batch cards;
+};
 struct Draw {
     GLuint programs[Passes]={}, arrays[Passes]={}, maps[6]={}, buffers[7]={};
     GLuint above=0, stamps[64]={};
@@ -25,7 +30,7 @@ struct Draw {
     Ground ground;
     float layers[8]={};
     Header head={};
-    std::vector<Batch> groups,nearby;
+    std::vector<Batch> groups,nearby,cards;
     std::vector<Wood> woods;
     void (__stdcall* multi)(GLenum,const void*,GLsizei,GLsizei)=nullptr;
     void (__stdcall* indexed)(GLenum,GLsizei,GLenum,const void*,GLsizei)=nullptr;
@@ -108,7 +113,7 @@ void shut() {
         gl.DeleteBuffers(7,m.buffers);
         if (m.stamps[0]) gl.DeleteQueries(64,m.stamps);
     }
-    m.woods.clear(); m.groups.clear(); m.nearby.clear();
+    m.woods.clear(); m.groups.clear(); m.nearby.clear(); m.cards.clear();
     m.arrays[0]=0;
 }
 
@@ -148,7 +153,8 @@ void start(const wchar_t* folder,Loader load) {
         m.low[x][z]=lo; m.high[x][z]=hi;
     }
     gl.CreateTextures(ARRAY2D,6,m.maps);
-    map(0,side,1,data.heights.data(),1);
+    hill_look::add_canopy(data.heights,data.trees);
+    map(0,side,2,data.heights.data(),1);
     map(1,side,4,data.cover.data(),11);
     map(2,pixels,m.head.cards,data.pictures.data(),10);
     map(3,m.head.tile,m.head.tiles,data.ground.data(),11,true,0x8C43);
@@ -159,16 +165,17 @@ void start(const wchar_t* folder,Loader load) {
     for (unsigned i=0;i<m.head.trees;) {
         const auto& t=data.trees[i];
         const float x=(floorf(t.x/16384)+.5f)*16384,z=(floorf(t.z/16384)+.5f)*16384;
-        unsigned from=unsigned(m.groups.size());
+        unsigned from=unsigned(m.groups.size()),baseTree=i;
         while (i<m.head.trees && fabsf(data.trees[i].x-x)<=8192 && fabsf(data.trees[i].z-z)<=8192) {
             const unsigned id=unsigned(data.trees[i].model),begin=i++;
             while (i<m.head.trees && data.trees[i].model==id &&
                    fabsf(data.trees[i].x-x)<=8192 && fabsf(data.trees[i].z-z)<=8192) ++i;
             m.groups.push_back({m.head.count[id],i-begin,first[id],begin});
         }
-        m.woods.push_back({x,z,from,unsigned(m.groups.size())});
+        m.woods.push_back({x,z,from,unsigned(m.groups.size()),hill_look::bounds(&t,i-baseTree),{6,i-baseTree,0,baseTree}});
     }
     m.nearby.resize(m.groups.size());
+    m.cards.resize(m.woods.size());
     unsigned indices[16*16*6],k=0;
     for (unsigned z=0;z<16;++z) for (unsigned x=0;x<16;++x)
         for (unsigned a:{0u,1u,18u,0u,18u,17u}) indices[k++]=z*17+x+a;
@@ -218,6 +225,18 @@ float rock_tile(GLuint& tiles) {
     return m.arrays[0] ? 7.f : -1.f;
 }
 
+// Adjacent visible cells share an indirect command. The instance offset
+// indexes the existing immutable array, no per-frame tree uploads.
+void append(int& count,const Batch& b) {
+    if (count && m.cards[count-1].offset+m.cards[count-1].instances==b.offset)
+        m.cards[count-1].instances+=b.instances;
+    else m.cards[count++]=b;
+}
+void submit(int n,const Batch* commands) {
+    gl.NamedBufferData(m.buffers[4],n*sizeof(Batch),commands,DYNAMIC);
+    gl.BindBuffer(INDIRECT,m.buffers[4]);
+    m.multi(TRIS,nullptr,n,sizeof(Batch));
+}
 void cast(const float* at,const FrameBlock& frame) {
     if (!m.arrays[0] || frame.cam[2]+at[2]+at[3]*2+90000<524288) return;
 #ifdef HILL_PROFILE
@@ -228,9 +247,13 @@ void cast(const float* at,const FrameBlock& frame) {
     auto before=std::chrono::steady_clock::now();
 #endif
     {
-        Bindings keep(true,st.frame);
-        choose(Cast,at);
-        gl.DrawArraysInstanced(TRIS,0,6,m.head.trees);
+        int n=0;
+        for (const auto& w:m.woods) if (w.sphere.casts(frame.cam,at,frame.light)) append(n,w.cards);
+        if (n) {
+            Bindings keep(true,st.frame);
+            choose(Cast,at);
+            submit(n,m.cards.data());
+        }
     }
 #ifdef HILL_PROFILE
     m.shadowMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-before).count();
@@ -294,20 +317,23 @@ void paint(const FrameBlock& frame,GLuint block=0) {
         }
         choose(Brook);
         gl.DrawArraysInstanced(TRIS,0,m.head.foam,1);
-        int n=0;
+        int n=0,farCount=0;
         for (const auto& w:m.woods) {
-            if (fabsf(x-w.x)>31000 || fabsf(z-w.z)>31000) continue;
+            const bool nearCell=fabsf(x-w.x)<=31200 && fabsf(z-w.z)<=31200;
+            if (frame.proj[8]!=0 || frame.proj[9]!=0 || w.sphere.visible(frame.cam,frame.row,px,py,rx,ry))
+                append(farCount,w.cards);
+            if (!nearCell) continue;
             for (unsigned i=w.start;i<w.end;++i) m.nearby[n++]=m.groups[i];
         }
         if (n) {
             choose(NearTree);
-            gl.NamedBufferData(m.buffers[4],n*sizeof(Batch),m.nearby.data(),DYNAMIC);
-            gl.BindBuffer(INDIRECT,m.buffers[4]);
-            m.multi(TRIS,nullptr,n,sizeof(Batch));
+            submit(n,m.nearby.data());
         }
-        choose(Distant);
-        gl.DrawArraysInstanced(TRIS,0,6,m.head.trees);
-        if (z>524288-18000 && x>-18000 && x<524288+18000) {
+        if (farCount) {
+            choose(Distant);
+            submit(farCount,m.cards.data());
+        }
+        if (z>524288-18000 && z<1048576+18000 && x>-18000 && x<524288+18000) {
             choose(Blades);
             gl.DrawArraysInstanced(TRIS,0,24,144*144);
         }

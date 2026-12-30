@@ -4,11 +4,20 @@
 #include "city_data.h"
 #include "common.h"
 #include <cstring>
+#include <mutex>
 
 namespace trmod { namespace zip {
 namespace {
 constexpr float M=434, pi=3.14159265f;
 Frame state;
+// Toy transforms are published before the hook controller advances the
+// rider. Publish the cable with the hands instead of losing a full tick.
+std::mutex rideLock;
+Frame contact;
+void syncGrip() {
+    const std::lock_guard<std::mutex> guard(rideLock);
+    contact=state;
+}
 Ride rider;
 bool drop=false, seek=false;
 int recover=0;
@@ -25,6 +34,7 @@ void pose(Pose& p) {
 }
 void load(const void* data,size_t bytes) {
     state={}; rider={}; recover=0; drop=seek=false;
+    syncGrip();
     if (!data || bytes!=sizeof(Wire)) return;
     Wire w;
     std::memcpy(&w,data,sizeof w);
@@ -40,6 +50,7 @@ void leave() {
     state.at=state.old=0;
     drop=seek=false;
     recover=12;
+    syncGrip();
 }
 void interrupt() {
     if (state.aboard && !seek) leave();
@@ -71,7 +82,9 @@ bool step(float x,float y,float z,bool grab,bool let,bool brake,int climb,float 
     state.at=rider.at;
     pose(p);
     seek=false;
+    p.arrived=rider.stopped && !state.hand && w.length-state.at<1.;
     p.release=let || drop || rider.stopped;
+    if (!p.release) syncGrip();
     if (p.release) leave();
     return true;
 }
@@ -97,7 +110,12 @@ bool test(const char* cmd,double seconds,double out[4]) {
 
 // A moving kink in the 16 mm wire, exactly under the trolley. Segments are
 // modelled along -z, centred, six metres long. Scale also sets the diameter.
-void draw(const Frame& f,std::vector<city::Moving>& out,float share) {
+void draw(const Frame& published,std::vector<city::Moving>& out,float share) {
+    Frame f=published;
+    {
+        const std::lock_guard<std::mutex> guard(rideLock);
+        if (contact.aboard || published.aboard) f=contact;
+    }
     const auto& w=f.wire;
     if (!w.length) return;
     static const city::File* file=nullptr;

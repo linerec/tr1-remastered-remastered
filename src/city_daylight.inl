@@ -12,6 +12,16 @@ float day_weight() {
     return (1. - F.hour.x) * (1. - .82 * F.hour.y) * dry_air;
 }
 
+// The higher sight lines have a cooler veil of air. Leave it at its
+// horizon colour at the limit so that land dissolves into the sky.
+vec3 high_air(vec3 c,float left) {
+    float a=smoothstep(3500.,26000.,F.cam.y)*day_weight()*(1.-grey())*
+            (1.-F.disc.w)*(1.-F.bank.z)*(1.-smoothstep(.02,.45,F.year.y));
+    vec3 ink=mix(vec3(.67,.79,1.),vec3(1.18,1.13,1.07),smoothstep(.04,.34,dot(c,vec3(.25,.65,.10))));
+    vec3 blue=F.mist.rgb*vec3(.30,.48,.79);
+    return mix(mix(F.mist.rgb,c,left),mix(blue,c*ink,left),a*smoothstep(.02,.64,left));
+}
+
 // Interleaved gradient noise in [0, 1): high-frequency blue-noise-like pattern, no crawling or banding.
 float day_ign(vec2 px) {
     return fract(52.9829189 * fract(dot(px, vec2(.06711056, .00583715))));
@@ -249,6 +259,14 @@ vec3 day_haze(vec3 c, vec3 rel, float d, float way) {                     // way
     vec3 haze_col = mix(F.mist.rgb * (vec3(.93, .95, .98) - vec3(.49, .40, .16) * above), vec3(.78, .77, .74), .40 * mie);
     float lum = dot(c, vec3(.2126, .7152, .0722));
     float dark_lift = h * (.12 + .20 * onset) * clamp((.11 - lum) * 10.2, 0., 1.);
+    // A clear view down from a roof is mostly above the street haze.
+    // The shared air law already accounts for extinction there. Preserve
+    // the contrast of the roofs and let the shaded slopes take sky light.
+    float high = smoothstep(3500.,26500.,max(F.cam.y,F.cam.y+rel.y));
+    float clear = high * dw * (1.-grey()) * (1.-F.disc.w) * onset;
+    haze_col *= mix(vec3(1.),vec3(.38,.59,.98),clear);
+    h *= 1.-.68*clear;
+    dark_lift *= 1.-.90*clear;
     return mix(c, haze_col, min(h + dark_lift * (1. - h), .70 - .15 * above));
 #endif
 }

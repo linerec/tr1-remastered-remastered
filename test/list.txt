@@ -183,3 +183,4 @@ bloom_test | /O2 /DNOMINMAX | | 30
 tide_test | /O2 | src/boat_sim.cpp | 30
 gaze_test | /O2 |  | 3
 spar_pose_test | /O2 |  | 3
+flat_test | | | 30

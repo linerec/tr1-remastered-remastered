@@ -23,6 +23,11 @@ static std::vector<int16_t> high(65 * 65, 0);                               // 3
 static std::vector<uint8_t> surf(128 * 128, 1);
 static float ring[] = {10 * B, 20 * B, 14 * B, 20 * B, 14 * B, 20.3f * B, 10 * B, 20.3f * B};      // a wall; z 20
 static PrismRow prism = {0, 4, -200, 3000};
+struct GlassWall { float a[2],b[2],half,low,high; uint32_t material; };
+static GlassWall glassBay[] = {
+    {{24*B-282,8*B},{24*B,8*B},19,0,2543,GLASS},
+    {{24*B,8*B},{24*B+282,8*B},19,0,2543,GLASS}
+};
 static PartRow part[KINDS] = {{0, 0, 1, {156, 150, 156}, {0, 150, 0}}, {1, 0, 1, {130, 270, 130}, {0, 270, 0}}, {1, 0, 1, {60, 160, 60}, {0, 160, 0}},
                               {0, 0, 1, {380, 300, 900}, {0, 300, 0}}, {1, 0, 1, {60, 1900, 60}, {0, 1900, 0}}};
 static BodyRow body[KINDS];
@@ -36,6 +41,7 @@ static const void* get(const char* tag, size_t& n) {
     if (!strcmp(tag, "SURF")) return give(surf.data(), surf.size(), n);
     if (!strcmp(tag, "RING")) return give(ring, 8, n);
     if (!strcmp(tag, "PRSM")) return give(&prism, 1, n);
+    if (!strcmp(tag, "WALL")) return give(glassBay, 2, n);
     if (!strcmp(tag, "PART")) return give(part, KINDS, n);
     if (!strcmp(tag, "BODY")) return give(body, KINDS, n);
     if (!strcmp(tag, "MESH")) return give(mesh, KINDS + 1, n);
@@ -89,6 +95,24 @@ int main() {
     CHECK(load(get, why));
     for (int i = 0; i < 4000 && (i < 5 || stats().waiting); ++i) { step(focus); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
     CHECK(!stats().waiting);
+    {
+        const float origin[]={24*B-65,520,7*B}, end[]={24*B-65,520,9*B};
+        const auto window=ray(origin,end);
+        CHECK(window.hit && window.kind==WALL && window.matter==GLASS);
+        Walk leap{};
+        leap.from[0]=leap.to[0]=24*B-65;
+        leap.from[1]=leap.to[1]=190;
+        leap.from[2]=8*B-270;
+        leap.to[2]=8*B+270;
+        CHECK(slide(leap).pos[2]<8*B);
+        CHECK(ray(origin,end).hit); // aiming alone must not open the window
+        CHECK(shatter_window(window));
+        CHECK(!shatter_window(window) && !ray(origin,end).hit);
+        CHECK(slide(leap).pos[2]>8*B+240);
+        float rows[64][4]{};
+        open_windows(rows);
+        CHECK(rows[1][3]>0 && rows[3][3]>0 && rows[5][3]==0);
+    }
 
     // The heavier the gun the harder; a cone flies, a bin rocks at a pistol's bullet and falls at a shotgun's.
     const float pistol = fire(bin, 4, 470, 4, 1, true), magnum = fire(bin, 4, 470, 8, 1, true), shotgun = fire(bin, 4, 470, 3.5f, 6, true);

@@ -3,6 +3,7 @@
 #include "winter.h" // JOY winter
 #include "feelsound.h" // JOY sound
 #include "toys.h"
+#include "ropeway.h"
 #include "stride_core.h"
 #include "stride_path.inl"
 #include "stride_weight.inl"
@@ -59,7 +60,8 @@ struct Tick {
     Input i;
     Wish w;
     float x=0,z=0;
-    bool move=false, own=false, town=false;
+    bool move=false, own=false, town=false, cabin=false;
+    float stairs=0;
     float cycle=0, leftX=0, leftZ=0;
     int gait=-1;
     float plantYaw=0;
@@ -70,6 +72,11 @@ void surface(Input& i) {
     const float x=tick.x,z=tick.z;
     float ahead=i.y;
     if (tick.town) {
+        if (tick.cabin) {
+            i.matter=cityphys::STEEL;
+            tick.stairs=0;
+            return;
+        }
         i.matter=cityphys::under(x-west,i.y,z-south,60,30).matter;
         // JOY try: the street far below a lift or roof cannot supply the braking surface.
         if (std::fabs(toys::carried())>.1f) i.matter=cityphys::STEEL;
@@ -77,7 +84,15 @@ void surface(Input& i) {
             i.roof=true;
             i.matter=cityphys::STONE;
         }
-        if (tick.move) ahead=cityphys::under(x-west+170*i.x,i.y,z-south+170*i.z,195,25).y;
+        if (tick.move) {
+            const float ax=x-west+170*i.x,az=z-south+170*i.z;
+            ahead=cityphys::under(ax,i.y,az,195,25).y;
+            float step=-1e9f;
+            cityphys::treads(ax,i.y,az,195,step);
+            const bool up=step-i.y>28 && step-i.y<190;
+            if (up) ahead=step;
+            tick.stairs+=bound((up ? 1.f : 0.f)-tick.stairs,-.13f,.28f);
+        } else tick.stairs=0;
     } else if (!tick.level) {
         const auto& f=country::field();
         float h;
@@ -164,6 +179,13 @@ void before() {
         tick.s.x=std::sin(heading*rad); tick.s.z=std::cos(heading*rad);
     }
     tick.town=level==0 && z>south-24*1024 && cityphys::ready();
+    tick.cabin=tick.town && rope::line().aboard>=0 && !i.air;
+    if (tick.cabin) {
+        // The carrier translates every tick, even through a turn where
+        // there is no vertical travel. Do not lock a sole to the street.
+        tick.boot[0]=tick.boot[1]={};
+        tick.stairs=0;
+    }
     if (!modern && i.air && (bits&2) && !(bits&1)) { i.x=-tick.s.x; i.z=-tick.s.z; }
     const bool classicOther=!modern && !(bits&1) && (bits&0xc0e);
     const bool coasting=tick.s.glide.on && tick.s.v>0 && !(bits&2); // JOY winter
@@ -352,6 +374,11 @@ void finish() {
     }
     const float height=2560-pos(it,tr1::ITEM_POS_Y);
     const float ahead=height+bound(tick.i.slope*170,-140,140);
+    if (tick.cabin) {
+        tick.weight.road={height,0};
+        tick.weight.last=tick.weight.body=height;
+        tick.weight.live=false;
+    }
     tick.weight.follow(tick.s,tick.w,air(it) || tick.w.roll || tick.w.recovery,height,ahead,
                        bound(tick.path.shoulder+tick.around,-1,1),tick.path.narrow,tick.path.wall>0,toys::carried(),tick.i.hillside ? tick.i.slope : 0);
     if (tick.s.glide.shake>0) tick.weight.bank.at+=tick.s.glide.shake*2.5f*std::sin(daylight::clock_ticks().load()*.91f); // JOY winter
@@ -361,7 +388,10 @@ void finish() {
     const int a=tick.gait;
     if (tick.own && !air(it) && !tick.w.launch && a>=0 && word(it,tr1::ITEM_ANIM)==a) {
         const float frames=float(end(a)-first(a)+1);
-        tick.cycle=std::fmod(tick.cycle+distance/(a ? 15.f : 47.f),frames);
+        // A climbing stride covers less ground. Keep the cadence tied to
+        // distance travelled rather than playing a full run up each riser.
+        const float travel=tick.cabin ? tick.own && tick.move ? tick.s.v : 0.f : distance;
+        tick.cycle=std::fmod(tick.cycle+travel*(1.f+.26f*tick.stairs)/(a ? 15.f : 47.f),frames);
         word(it,tr1::ITEM_FRAME)=int16_t(first(a)+int(tick.cycle));
     } else tick.gait=-1;
 }

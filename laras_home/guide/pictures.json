@@ -45,7 +45,7 @@
 "sunrise": ["street/game/guide1/guide1/c6_sunrise.bmp"],
 "gale": ["street/game/guide1/guide1/c8_gale2.bmp"],
 "donkeys": ["street/game/guide1/guide1/cc_donkeys.bmp", [12, 0, 100, 88]],
-"six-stations": ["street/game/deep2/deep/d23_hall.bmp"],
+"six-stations": ["street/job_rel/nexus/04_underground.jpg"],
 "red-train": ["street/game/deep1/deep/d06_comes.bmp"],
 "escalators": ["street/game/deep2/deep/d19_foot.bmp"],
 "seafront-station": ["street/game/turn25/six1/b1.bmp"],
@@ -99,5 +99,12 @@
 "web-map": ["onecity/site/images/kingsmere-map.webp"],
 "tide-tables": ["street/job_f2_counter/plates/counter.jpg"],
 "torch": ["street/job_torchlook/out/street2.jpg"],
-"cable-car": ["street/game/joy33/joy33/e_night.bmp"]
+"cable-car": ["street/game/joy33/joy33/e_night.bmp"],
+"beacon-hill": ["street/job_rel/nexus/02_beacon_hill.jpg"],
+"lookout": ["street/job_rel/nexus/11_lookout.jpg"],
+"in-the-surf": ["street/job_rel/nexus/01_seafront.jpg"],
+"deep-snow": ["street/job_rel/nexus/07_winter.jpg"],
+"fallen-leaves": ["street/job_rel/nexus/08_autumn.jpg"],
+"blossom": ["street/job_rel/nexus/09_spring.jpg"],
+"closer-camera": ["street/job_rel/nexus/10_promenade.jpg"]
 }

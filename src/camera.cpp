@@ -826,8 +826,8 @@ void __fastcall lookat_hook(int x, int y, int z, int tx, int ty, int tz, int rol
                 // Keep tyre/fire feedback below the 30 Hz simulation's Nyquist
                 // limit. A stalled present must not change the shake phase.
                 const double t = *reinterpret_cast<const int32_t*>(g_base + tr1::RVA_LEVEL_TIMER) * (2.0 * kPi / 30.0);
-                const double s = static_cast<double>(cfx.shake_amp) * 6.0;
-                const double sh = static_cast<double>(cfx.shudder_amp) * 8.0;
+                const double s = static_cast<double>(cfx.shake_amp) * 1.2;
+                const double sh = static_cast<double>(cfx.shudder_amp) * 2.0;
                 const int jx = static_cast<int>(std::sin(t * 3.1) * s + std::sin(t * 5.3) * sh);
                 const int jy = static_cast<int>(std::cos(t * 3.7) * s + std::cos(t * 6.7) * sh);
                 const int jz = static_cast<int>(std::sin(t * 2.1 + 1.0) * s);

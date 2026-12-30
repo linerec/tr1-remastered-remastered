@@ -546,7 +546,28 @@ void publish(World& w) {
 
 // LookAt, after the chase camera and before the world builds its matrices.
 void camera(int& x,int& y,int& z,int& tx,int& ty,int& tz) {
-    if (s.ride==runway) { link().lens=1; return; } // JOY hill
+    if (s.ride==runway) {
+        link().lens=1;
+        const auto cable=zip::frame();
+        if (!cable.aboard || cable.hand) return;
+        // Follow the wire tangent, never the pendulum or the head. A
+        // chase-camera obstruction near the railway must not collapse
+        // the follow distance. Ease out of the dive before dismount.
+        const auto& rail=cable.wire;
+        const float dist=float(cable.at);
+        const float nearEnd=clamp((rail.length-dist)/42.f,0,1);
+        const float fast=clamp(zip::speed()/34.f,0,1);
+        const V axis={rail.dx,0,rail.dz}, across={rail.dz,0,-rail.dx};
+        const V railPoint=levelPoint({(rail.x+dist*rail.dx)*metre,
+            float(rail.loaded(dist)-zip::bar)*metre,(rail.z+dist*rail.dz)*metre});
+        const V ahead=unit(axis+down*(.085f+.19f*nearEnd));
+        const V centre=railPoint+down*380;
+        const V eye=centre-ahead*(1880+860*fast)-down*305+across*(255+180*fast);
+        const V target=centre+ahead*(310+990*fast);
+        x=int(eye.x); y=int(eye.y); z=int(eye.z);
+        tx=int(target.x); ty=int(target.y); tz=int(target.z);
+        return;
+    }
     if (!s.aiming && !s.attached() && s.blend<=0) { link().lens=1; return; }
     uint8_t* it=game::lara_item();
     if (!it || s.roomsAt!=game::rooms() || s.level!=game::level()) { link().lens=1; return; }

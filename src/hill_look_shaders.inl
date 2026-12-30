@@ -210,6 +210,7 @@ void main() {
 }
 )GLSL";
 const char* const hillFS=R"GLSL(
+layout(binding=90) uniform sampler2DArray heights;
 layout(binding=92) uniform sampler2DArray leaves;
 layout(binding=95) uniform sampler2DArray sprigs;    // plants and boughs, their own colours
 in vec3 rel,normal;
@@ -277,6 +278,24 @@ float opticalDepth(float d) {
     }
     return depth*total/3.;
 }
+// Outside the last shadow cascade the hill used to have no tree shadows.
+// March towards the sun through the canopy height in the survey texture.
+// Broad penumbrae keep the silhouette stable when a tree is only pixels high.
+float woodLight(vec3 p,float d,vec3 sun) {
+    float w=smoothstep(32000.,82000.,d)*day_weight()*(1.-grey());
+    vec2 g=p.xz-vec2(0.,524288.);
+    w*=smoothstep(0.,10500.,min(min(g.x,g.y),524288.-max(g.x,g.y)));
+    if (w<=.001) return 1.;
+    float shade=0.;
+    for (int k=0;k<3;++k) {
+        float t=1250.+float(k*k)*1270.;
+        vec2 uv=((g+sun.xz*t).yx+256.)/524800.;
+        float h=textureLod(heights,vec3(uv,1.),0.).r;
+        float delta=h-p.y-sun.y*t;
+        shade=max(shade,smoothstep(-260.,680.+t*.14,delta));
+    }
+    return 1.-w*shade*(.34+.49*F.leaf.x);
+}
 vec3 lit(vec3 albedo,vec3 p,vec3 n,float ao,float trans,float gloss) {
     float d=max(1.,length(rel));
     albedo=mix(albedo,vec3(dot(albedo,vec3(.25,.60,.15)))*vec3(.80,.94,1.22),F.hour.x*.72);            // by night the eye sees no green
@@ -292,6 +311,11 @@ vec3 lit(vec3 albedo,vec3 p,vec3 n,float ao,float trans,float gloss) {
     warm=mix(warm,F.disc.rgb*1.32,F.disc.w)*max(1.,F.field.y);
     float direct=F.sun.w*(1.-.85*grey());
     if (direct>.001) direct*=sunlight_(rel,n)*fog_sun(p)*(.06+.94*rk_cloud_shade(vec3(p.x,p.y+2560.,p.z)/434.));
+#if defined(GROUND) || defined(CARD)
+    float canopy=direct>.001?woodLight(p,d,sun):1.;
+    direct*=canopy;
+    sky*=mix(vec3(.58,.70,.90),vec3(1.),canopy);
+#endif
     float sunlit=max(0.,dot(n,sun));
     float through=trans*(.24+.84*pow(max(0.,-dot(v,sun)),3.));
     // The sun on the ground around lights the shade from below and from the sides, a little green.
@@ -307,7 +331,7 @@ vec3 lit(vec3 albedo,vec3 p,vec3 n,float ao,float trans,float gloss) {
     if (F.field.w>0.) c=develop(c*F.field.w);
     float way=opticalDepth(d);
     if (d>34000. && p.x>0. && p.x<524288. && p.z>0.) c=day_haze(c,rel,d,way);
-    return mix(c,F.mist.rgb,(1.-air_left(way,F.thin))*F.mist.a);
+    return high_air(c,1.-(1.-air_left(way,F.thin))*F.mist.a);
 }
 // Every tree turns in its own week and to its own colour, or an autumn wood is one orange carpet: lemon birch and ash, golden maple, copper beech,
 // a red cherry here and there, oaks that stay olive to the end.
@@ -491,7 +515,9 @@ void main() {
     snow=0.;
 #else
     bool twig=false;
-    float keep=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*.998+.001;
+    // Hold a tree's transition threshold in the world, not one noisy
+    // decision per screen pixel. The detailed mesh and card share a seed.
+    float keep=fract(tree.y*71.317+.31)*.998+.001;
     bool pine=tree.x==1.;
     float leaf=1.;
     float shade=1.;
@@ -504,6 +530,15 @@ void main() {
     n=normalize(vec3(normal.z,0.,-normal.x)*slope.x+vec3(0,slope.y,0)+normal*sqrt(max(.01,1.-dot(slope,slope))));
     shade=pic.b*1.65;
     leaf=step(.13,pic.b);
+    // A crown is a cluster of shoots. Keep this detail attached to the
+    // painted branches rather than to the screen as the camera moves.
+    float tuft=grainNoise(paint.xy*14.+tree.y*83.);
+    float flecks=grainNoise(paint.xy*39.+tree.y*167.);
+    float detail=1.-smoothstep(370.,1140.,d);
+    float lowSun=1.-smoothstep(.045,.30,F.sun.y);
+    float lobe=(tuft-.5)*.88+(flecks-.5)*.62*detail*(1.-.76*lowSun);
+    n=normalize(n+vec3(normal.z*(tuft-.5),lobe,-normal.x*(tuft-.5))*.94);
+    shade*=clamp(.93+lobe*.98+(shade-.8)*.72,.38+.24*lowSun,1.65);
 #else
     if (keep<=tree.z) discard;
     leaf=paint.z;
@@ -548,6 +583,14 @@ void main() {
         } else c*=shade;
         // A wood is the darkest thing in the country: darker than any field beside it. In winter it is a brown and plum-coloured smoke of twigs.
         c*=vec3(.66,.67,.70);
+#ifdef CARD
+        float light=day_weight()*(1.-grey())*smoothstep(46.,95.,d);
+        float species=fract(tree.y*17.36);
+        vec3 dye=mix(vec3(.59,.86,1.30),vec3(1.46,1.24,.88),species);
+        c*=mix(vec3(1.),dye,light*(1.-turning(tree.y)));
+        float top=smoothstep(.27,.88,paint.y);
+        c*=mix(vec3(1.),mix(vec3(.46,.56,.72),vec3(1.19,1.13,1.),top),light);
+#endif
         if (twig) c=mix(vec3(.082,.060,.050),vec3(.070,.054,.056),fract(tree.y*5.1))*(.75+.5*shade);
         through=.42;
         ao=.80+.20*n.y;
@@ -556,7 +599,12 @@ void main() {
     snow*=smoothstep(-.24,.66,n.y)*(leaf>.5?(twig?.42:smoothstep(.42,1.02,shade)*.80):1.);
 #endif
     c=mix(c,vec3(.66,.69,.74)*max(1.,snow),clamp(snow,0.,1.));
-    frag=vec4(lit(c,p,n,ao,through,gloss),1.);
+    vec3 colour=lit(c,p,n,ao,through,gloss);
+#ifdef CARD
+    // Warm sky fill on the shaded half of a crown at grazing incidence.
+    colour+=max(vec3(0.),F.fill.rgb*.15-colour)*(.7*lowSun*leaf*day_weight());
+#endif
+    frag=vec4(colour,1.);
 }
 #endif
 )GLSL";

@@ -961,6 +961,31 @@ bool tick(const Rig& rig, Pose& engine, V origin,float yaw,Native native) {
         }
     }
     sit_gracefully(out,s.last,rig,facing,uint8_t(w.held|w.guided),seated(w.move,s.phase));
+    // Keep the brow gesture in front of the skull after retargeting. In
+    // the resting clip leave room for the holsters and let the hands hang
+    // at slightly different depths. Never move a grip or a gun hand.
+    if (w.move==ShadeEyes || w.move==StandEasy) for (int i=0;i<2;++i) {
+        if ((w.held|w.guided|w.arms)&(1<<i)) continue;
+        Joint* arm=out.j+limb[i];
+        const Mat& chest=out.j[7].r;
+        const V side=chest.x*(dot(arm->p-out.j[7].p,chest.x)>0 ? 1.f : -1.f);
+        const V palm=arm[2].p+pad(arm[2].r,i);
+        V push{};
+        if (w.move==ShadeEyes) {
+            const V d=palm-(out.j[14].p-chest.y*54.f);
+            const float forward=dot(d,chest.z);
+            const float radius=norm(d-chest.z*forward);
+            if (radius>=114.f || forward< -80.f) continue;
+            const float clear=std::sqrt(114.f*114.f-radius*radius);
+            push=chest.z*clamp(clear-forward,0.f,105.f);
+        } else {
+            const float gap=dot(palm-out.j[0].p,side);
+            const float sway=std::sin(6.2831853f*w.phase);
+            push=side*clamp(119.f-gap,0.f,42.f)+chest.z*(i ? 14.f+4.f*sway : 5.f-4.f*sway);
+        }
+        if (norm(push)>.2f)
+            solve(arm,s.last.j+limb[i],arm[2].p+push,unit(arm[1].p-arm[0].p),V{});
+    }
     // A second temporal blend after IK would drag a planted boot along the wall.
     if (w.arms) for (int i=0;i<2;++i) if (w.arms&(1<<i)) { // GRACE: what holds a gun stays as the game has it
         const int k=limb[i];

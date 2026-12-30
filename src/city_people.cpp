@@ -179,6 +179,7 @@ struct State {
     Place place[kPeople];
     uint16_t whose[kPeople] = {};       // the place of the i-th of the last list
     float her[3] = {}, way = 0;         // how far whoever is near the lens makes way at all, 0 to 1
+    unsigned beachgoers = 0;
     unsigned thin = 0;                  // how many do just now
     unsigned whose_n = 0, high = 0;     // of the places in use, one more than the last
     unsigned long long lists = 1;
@@ -980,7 +981,7 @@ void people(const Person* list, unsigned n, float between) {
     st.part[3] = st.cpu;
     st.cpu = 0;
     Watch watch;
-    st.n = 0;
+    st.n = st.beachgoers = 0;
     individual_poses(between);
     ++st.lists;
     int moved = 0;
@@ -1244,6 +1245,7 @@ void people(const Person* list, unsigned n, float between) {
         const Bit& coat = st.looks[worn].bit[0];
         const bool trade = (coat.how & (1u << 29)) != 0;
         const bool seaside = e.now.motion[3] <= -7.f && e.now.motion[3] >= -7.5f;
+        if (seaside) ++st.beachgoers;
         const bool walks = !seaside && !pram && !dog && !e.winter && !indoors && !lent && !sea && !hit(act) && e.now.injury[3]>-100;
         const bool front = e.now.p[0]>320*1024 && e.now.p[2]<114*1024 && day>=120 && day<=272
             && hour>=10 && hour<18 && e.look%7!=1;
@@ -1490,23 +1492,30 @@ void people_draw(bool squares) {
     gl.BindVertexArray(st.vao);
     gl.BindBuffer(INDIRECT, st.cmd);
     gl.BindBufferBase(SSBO,30,st.individual); // after films and world marks
-    gl.UseProgram(st.p_folk);
-    if (squares) gl.Enable(0x9563);                          // city_rate.inl: the picture of rates is bound
-    draw(0, 0, st.solid);
-    if (squares) gl.Disable(0x9563);
-    if (st.thin) {              // first where the grains are that stay, then those
-        GLint depth = 0x0203, mask[4] = {1, 1, 1, 1};
-        gl.GetIntegerv(0x0B74, &depth);
-        gl.GetIntegerv(0x0C23, mask);
-        gl.ColorMask(0, 0, 0, 0);
-        gl.UseProgram(st.p_thin);
-        draw(2, 0, st.solid);
-        gl.ColorMask(mask[0] != 0, mask[1] != 0, mask[2] != 0, mask[3] != 0);
-        gl.DepthFunc(0x0202);
+    // Beachgoers overlap heavily. Resolve opaque depth before lighting the
+    // nearest cloth and skin. dress_cs puts every fading solid in view 2,
+    // so the grain test in p_thin keeps every intact pixel of view 0.
+    // Both passes use invariant positions and the same cut-piece mask.
+    const auto layer = [&](unsigned view, bool depthFirst, bool rate) {
+        GLint depth = 0x0203;
+        if (depthFirst) {
+            GLint mask[4] = {};
+            gl.GetIntegerv(0x0B74, &depth);
+            gl.GetIntegerv(0x0C23, mask);
+            gl.ColorMask(0, 0, 0, 0);
+            gl.UseProgram(st.p_thin);
+            draw(view, 0, st.solid);
+            gl.ColorMask(mask[0] != 0, mask[1] != 0, mask[2] != 0, mask[3] != 0);
+            gl.DepthFunc(0x0202); // GL_EQUAL
+        }
         gl.UseProgram(st.p_folk);
-        draw(2, 0, st.solid);
-        gl.DepthFunc(GLenum(depth));
-    }
+        if (rate) gl.Enable(0x9563); // city_rate.inl: the picture of rates is bound
+        draw(view, 0, st.solid);
+        if (rate) gl.Disable(0x9563);
+        if (depthFirst) gl.DepthFunc(GLenum(depth));
+    };
+    layer(0, st.beachgoers >= 40, squares);
+    if (st.thin) layer(2, true, false);
     card::part(card::Hair);
     gl.UseProgram(st.p_hair);
     draw(0, st.solid, st.meshes - st.solid);

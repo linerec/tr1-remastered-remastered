@@ -21,7 +21,7 @@
 
 namespace trmod { namespace pause {
 namespace {
-constexpr float M=434, X=-180*1024.f, Y=2560, Z=-488*1024.f;       // city = level - these
+constexpr float M=434, X=-180*1024.f, Y=2560, Z=488*1024.f;       // city = level - these
 template<class T> T get(const void* p,size_t o) { T v; std::memcpy(&v,static_cast<const uint8_t*>(p)+o,sizeof v); return v; }
 
 struct Kind { moves::Move move; int ticks; };

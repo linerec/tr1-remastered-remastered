@@ -49,6 +49,7 @@
 #include "surf.h"
 #include "sea_glow.h"
 #include "whale.h"
+#include "flat.h"
 #include "surf_shaders.h"
 #include <fstream>
 #include <sstream>
@@ -5935,7 +5936,7 @@ struct Level {
     // Lara's Home: the old sea (the .TRG's additive layers lying at the sea's level; home_ocean.inl draws a real one in
     // their place): their draws ((byte offset of the run's first index << 32) | its count, sorted), and the cells
     // (x, z pairs of 1024 x 1024 units, world) under them
-    std::vector<uint64_t> sea_draws;
+    std::vector<uint64_t> sea_draws, twigs;   // (twigs: SeaFound)
     std::vector<int> sea_cells;
     int fog_maxy = 0;
     // Lara's Home: the draw of the walls round each of the house's doors (its key as in sea_draws; 0: none), and the run
@@ -6197,9 +6198,10 @@ bool country_far(int id) { return id == 867 || id == 6606 || id == 6613 || id ==
 // sea: where the old sea is (Lara's Home): its draws and the room cells under it (room, x, z: sectors from the room's
 // corner), the additive layers whose every corner lies at sea_y. flats: the thin flat triangles of the HD mesh (room,
 // x0, z0, x1, z1, y from the room's corner; the road markings drawn there only are among them)
+// twigs: branches of the old garden that hang over its wall from trees that are not there; they stood in the sky by themselves
 // undrawn: per room of the old level, 1 where the HD mesh has nothing at all: spare rooms of 1996, three of them right over
 // the manor's court
-struct SeaFound { int sea_y = 5120; std::vector<uint64_t> draws; std::vector<int> cells; std::vector<uint8_t> undrawn; Level::HouseDraw house[doors::kShapes]; };
+struct SeaFound { int sea_y = 5120; std::vector<uint64_t> draws, twigs; std::vector<int> cells; std::vector<uint8_t> undrawn; Level::HouseDraw house[doors::kShapes]; };
 bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vector<OwnGrass>& own, home_night::Map* home,
                   SeaFound* sea = nullptr, std::vector<int>* flats = nullptr, DistantScene* distant = nullptr) {
     ids.clear();
@@ -6433,6 +6435,13 @@ bool trg_textures(const std::wstring& path, std::vector<uint16_t>& ids, std::vec
             if (n && last - first == n * 3) { h.cut0 = first; h.cut1 = last; }
             log("rock: Home: the front door as built: %u triangles, %s", n, h.cut1 ? "one run" : "not in one run; they stay");
         }
+        for (const Part& a : parts) {   // (a whole crown has 10368)
+            if (!more || a.room >= 98 || a.kind != 7 || a.count >= 1000 || a.first < 0 || size_t(a.first) + a.count > idx.size()) continue;
+            const uint32_t v = idx[size_t(a.first)];
+            const int layer = v < vtx.size() ? wide::decode(vtx[v].layer, vtx[v].p[3], nullptr) : 0;
+            if (layer > 0 && size_t(layer) <= ids.size() && ids[size_t(layer) - 1] == 867)
+                sea->twigs.push_back((static_cast<uint64_t>(a.first) * 4u) << 32 | static_cast<uint32_t>(a.count));
+        }
         std::vector<uint32_t> cells;   // (room << 20 | (x + 512) << 10 | (z + 512))
         for (const Layer& a : added) {
             if (!more) break;
@@ -6501,6 +6510,7 @@ bool load_level(int number, Level& L, bool bare = false) {
     L.home = {};
     L.distant = {};
     L.sea_draws.clear();
+    L.twigs.clear();
     L.sea_cells.clear();
     const char* const file = level_file(number);
     if (!file) return false;
@@ -6543,7 +6553,7 @@ bool load_level(int number, Level& L, bool bare = false) {
     const bool own_list = !bare && cfg_int(L"rock", L"debug_layers", 0) == 0 &&
                           trg_textures(base + L".TRG", hd, own, number == 0 ? &L.home : nullptr, number == 0 ? &sea : nullptr,
                                        number == 0 ? &tflat : nullptr, number == 0 ? &L.distant : nullptr);
-    if (own_list) L.sea_draws = sea.draws;
+    if (own_list) { L.sea_draws = sea.draws; L.twigs = sea.twigs; }
     for (int d = 0; d < doors::kShapes; ++d) L.house[d] = own_list ? sea.house[d] : Level::HouseDraw{};
     if (number == 0) furniture::hallReady().store(L.house[doors::kTable].key != 0);
     if (!own_list) L.home = {};
@@ -12689,6 +12699,7 @@ void world_extras(unsigned long long frame) {
     veh_gl::fx_pass().draw(frame);
     if(home && city_pass::boatFrame==frame) boat::draw(city_pass::fogged_.v); // JOY boat
 #include "hook_pass.inl"
+#include "flat_pass.inl"
     if (mask) g.Enable(GL_STENCIL_TEST_);
     if (clip) g.Enable(GL_SCISSOR_TEST_);
 }
@@ -12727,6 +12738,8 @@ void do_draw_elements(GLenum mode, GLsizei count, GLenum type, const void* idx) 
         const int door = house::which(count, type, idx);
         if (door >= 0) { house::draw(door, mode, count, type, idx, hk_draw_elements); return; }
     }
+    if (g_level.number == 0 && count < 1000 && !g_level.twigs.empty() && std::find(g_level.twigs.begin(), g_level.twigs.end(),
+        static_cast<uint64_t>(reinterpret_cast<uintptr_t>(idx)) << 32 | static_cast<uint32_t>(count)) != g_level.twigs.end()) return;
     CpuSpan span(CP_HOOKS);
     trace_draw(mode, count);
     if (blob_under_layer()) return;

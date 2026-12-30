@@ -123,6 +123,9 @@ struct Ray {
 };
 enum : unsigned { SEE_ALL = ~0u, SEE_FIXED = ~32u, SEE_STEMS = 1u << 30 };            // a mask of 1 << Kind; bit 5: loose props; bit 30: the trunks of a wood
 Ray ray(const float from[3], const float to[3], unsigned see = SEE_ALL);
+// Station window. A shot is the only event that opens it; aim rays are read-only.
+bool shatter_window(const Ray& contact);
+void open_windows(float (*rows)[4]);
 void impulse(int thing, const float at[3], const float push[3]);        // kg m/s
 // A bullet of `power` kg m/s that flies along `way` (unit) has met a prop at `at`. What is loose gets more of it than a
 // real one would, the heavier the more; what is bolted down or weighs as much as a car stands: false.

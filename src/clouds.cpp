@@ -40,6 +40,18 @@ vec3 field(vec2 p) {
     if (C[22].w > .01) n = mix(n, n * .24 + textureLod(uMap, q.yx / 15500. + .19, 0.).r * .42 + textureLod(uMap, q / 5300. + .61, 0.).r * .34, C[22].w);   // a deck breaks up into lumps of a few hundred metres to three kilometres
     float c = C[0].x * 1.24 - .12, k = smoothstep(1. - c - mix(.22, .15, C[22].w), 1. - c + mix(.30, .20, C[22].w), mix(n, .5 + (n - .5) * 1.45, C[22].w));
     float cell = smoothstep(1. - C[0].w * .55, 1.02 - C[0].w * .35, m.b) * step(.01, C[0].w);
+    // In fair weather there can be a bank of rising cumulus far inland
+    // while the harbour stays in full sun. Anchor it in world space. The
+    // shadow and reflection passes see the same volume as the sky.
+    float fair=(1.-smoothstep(.31,.59,C[0].x))*(1.-C[0].y)*C[3].w*smoothstep(.08,.35,C[3].y);
+    float r2=dot(p,p);
+    if (fair>.01 && r2>96.e6 && r2<2025.e6) {
+        float lumps=textureLod(uMap,q.yx/10700.+.13,0.).r;
+        float w=fair*smoothstep(96.e6,295.e6,r2)*(1.-smoothstep(680.e6,2025.e6,r2));
+        float bank=smoothstep(.47,.74,.29*m.g+.32*m.r+.39*lumps)*w;
+        k=max(k,bank);
+        m.g=max(m.g,bank);
+    }
     return vec3(max(k, cell), max(mix(m.g, .55, C[0].y), cell), max(cell, C[0].z));
 }
 float dens(vec3 p, float h, vec3 f, float fine) {
@@ -49,6 +61,8 @@ float dens(vec3 p, float h, vec3 f, float fine) {
     if (x >= 1.) return 0.;
     float shape = pow(1. - x, mix(1.10, .34, C[0].y));      // heaps; the lumps of a deck are domes: only their middles reach the top
     if (C[22].w > .01) shape = mix(shape, sat(1. - (.50 * x * x + .12 * x) / max(f.x, .05)), C[22].w);
+    float fair=(1.-smoothstep(.31,.59,C[0].x))*(1.-C[0].y)*C[3].w*smoothstep(.08,.35,C[3].y)*smoothstep(96.e6,295.e6,dot(p.xz,p.xz));
+    shape=mix(shape,sqrt(max(0.,1.-x*x))*(1.-.29*x),fair);
     float prof = smoothstep(0., flat_, h) * shape * f.x * mix(.86, 1., max(C[0].y, f.z * .6));
     if (prof <= 0.) return 0.;
     vec3 q = p - vec3(C[1].x, C[20].y * .8, C[1].y);
@@ -156,6 +170,8 @@ void main() {
                 vec3 round_ = mix(C[5].rgb, vec3(dot(C[5].rgb, vec3(.2126, .7152, .0722))), .5);
                 lit += round_ * (.34 + .80 * roof) + C[6].rgb * (1. - h) * (.30 + .25 * (1. - f.x));
                 for (int k = 17; k < 20; ++k) { vec2 g = p.xz - C[k].xy; lit += vec3(1., .50, .19) * C[k].z / (1. + dot(g, g) / 3.2e6) * (1. - h) * (1. - h); }
+                float day=(1.-smoothstep(.33,.61,C[0].x))*(1.-C[0].y)*C[3].w*smoothstep(.12,.48,C[3].y);
+                lit*=mix(vec3(1.),mix(vec3(.72,.81,1.05),vec3(1.34,1.29,1.23),smoothstep(.035,.47,h)),day);
                 float w = left * (1. - through);
                 sum += w * lit; where += w * t; weight += w; left *= through;
             }

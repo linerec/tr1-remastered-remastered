@@ -214,14 +214,39 @@ void ground_draw(int i, Place& q, V3 d) {
     if (q.kind == Bench) return;
     if (q.kind == Jet) {
         if (span(d) > sq(4700)) return;
-        float angle = std::atan2(d.z,d.x);
-        for (int k = 0; k < 19; ++k) {
-            float u = std::fmod(float(g.tick%45)/45+float(k)/19,1.f);
-            float r = u*1850;
-            for (float j : {-1.f,0.f,1.f}) {
-                float b = angle+j*.18f;
-                float y = 2320+(3070-550*std::fabs(j))*u*(1-u)-1880*u*u;
-                put(BALL,q.at(r*std::cos(b)*q.wide,y*q.wide,r*std::sin(b)*q.wide),scale(16,39,16),0xBCE2EF,.48f);
+        // Fixed outlets on the three lips of props.fountain. Overlap
+        // tapered stretches of each arc, then break up only at impact.
+        const float clock_=float(g.tick%480)*pi/240;
+        const float size=q.wide;
+        const bool close=span(d)<sq(2900);
+        for (int stream=0;stream<6;++stream) {
+            const float angle=float(stream)*pi/3;
+            for (int bowl=0;bowl<3;++bowl) {
+                const float a0=angle+.42f*float(bowl);
+                const float ca=std::cos(a0),sa=std::sin(a0);
+                const float start=bowl==0?0.f:bowl==1?541.f:1117.f;
+                const float h=bowl==0?2321.f:bowl==1?1882.f:1191.f;
+                const float reach=bowl==0?408.f:bowl==1?435.f:555.f;
+                const float drop=bowl==0?455.f:bowl==1?713.f:860.f;
+                const float push=bowl==0?740.f:85.f;
+                const float phase=clock_*5+angle*2+float(bowl);
+                const int n=(bowl==0?6:3)+(close?1:0);
+                const Mat radial=face(q)*ry(-a0);
+                float r=start,y=h;
+                for (int k=1;k<=n;++k) {
+                    const float u=float(k)/n;
+                    const float x1=start+reach*u+7*std::sin(phase-4*u)*u;
+                    const float y1=h+push*u*(1-u)-drop*u*u;
+                    const float radius=(bowl==0?11.f:15.f)*(1.f-.35f*u+.07f*std::sin(phase-8*u));
+                    const float half=.59f*std::hypot(x1-r,y1-y);
+                    put(BALL,q.at(ca*(r+x1)*.5f*size,(y+y1)*.5f*size,sa*(r+x1)*.5f*size),
+                        radial*rz(std::atan2(r-x1,y1-y))*scale(radius*size,half*size,radius*size),
+                        0x98C5D2,.16f);
+                    r=x1; y=y1;
+                }
+                const float u=std::fmod(float(g.tick%16)/16+float(stream)*.21f,1.f);
+                put(BALL,q.at(r*ca*size,y*size,r*sa*size),scale((40+43*u)*size,7*size,(40+43*u)*size),0xC2DFE4,.13f);
+                if (close) bead(q.at((r+u*98)*ca*size,(y+348*u*(1-u))*size,(r+u*98)*sa*size),7*size,0xDCF2F4,.18f);
             }
         }
         if (on && g.tick%36 == 0) { sound("hit_water",q.p,.36f); q.had = true; }

@@ -37,7 +37,34 @@ static bool complete(const Ground& g) {
     return true;
 }
 
+static void woods() {
+    // The canopy follows the game grid (z is contiguous), including
+    // half-crowns at either edge. Trees in the wider country stay out.
+    const float z=524288.f;
+    const std::vector<Tree> oaks={
+        {1024,200,z+2048,4340,1,0,0,.1f},
+        {1024,200,z+2048,2604,0,1,2,.9f},
+        {524288,0,1048576,4340,1,0,1,0},
+        {-5000,0,z+2048,4340,1,0,1,0}};
+    constexpr int n=side*side;
+    std::vector<float> h(n,200.f);
+    add_canopy(h,oaks);
+    assert(h.size()==2*n && h[2*side+4]==200);
+    assert(h[n+2*side+4]==4323.f && h[n+4*side+2]==200.f);
+    assert(h[n+2*side+5]>200.f && h.back()==4123.f);
+    const float eye[]={0,0,0}, axes[][4]={{1,0,0,0},{0,1,0,0},{0,0,1,0}};
+    const float at[]={0,0,0,5000};
+    const Grove w=bounds(oaks.data(),2);
+    assert(w.r>=.849f*4340 && w.casts(eye,at,axes));
+    assert(!w.visible(eye,axes,1,1,1.415f,1.415f)); // behind the eye, casts into view
+    const float above[]={1024,4000,z+20000};
+    assert(w.visible(above,axes,1,1,1.415f,1.415f));
+    const float away[]={50000,4000,z+20000};
+    assert(!w.visible(away,axes,1,1,1.415f,1.415f) && !w.casts(away,at,axes));
+}
+
 int main() {
+    woods();
     header();
     auto g=std::make_unique<Ground>();
     for (unsigned held:{0u,255u}) {

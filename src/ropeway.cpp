@@ -165,7 +165,7 @@ void lights(std::vector<city::GuestLamp>& air, std::vector<city::GuestLamp>& nea
 namespace {
 // Four seats, two on each bench. At the two ends everybody gets out and others get in; in between nobody does.
 constexpr int kSeats = 4;
-constexpr float kPlace[kSeats][2] = {{-.43f, .67f}, {.43f, .67f}, {.43f, -.67f}, {-.43f, -.67f}};
+constexpr float kPlace[kSeats][2] = {{-kSeatSide,kSeatDepth}, {kSeatSide,kSeatDepth}, {kSeatSide,-kSeatDepth}, {-kSeatSide,-kSeatDepth}};
 struct Half { int64_t number = 0; float into = -1, last = 0; bool out = false; };     // which half round; where in the stop at an end
 Half half(const Route& r, double when) {
     Half h;
@@ -275,8 +275,66 @@ bool stands(const Line& l, size_t k, int seat, bool before, city::PersonState& s
             s.look[0] = eyes.x; s.look[1] = eyes.y; s.look[2] = eyes.z;
         }
     }
+    const auto& body=c.rider[seat];
+    if (body.trip==h.number && body.remaining<=0) {
+        if (act==city::ActWalk || act==city::ActStandUp || act==city::ActSitDown) return false;
+        s.act=city::ActChairThink;
+        s.since=2.25f;
+        s.flags=0;
+        s.p[1]-=.13f*M*ease(float(l.now-body.struck)*2.5f);
+    } else if (body.trip==h.number && l.now-body.struck<1.6 && act!=city::ActWalk) {
+        s.act=city::ActChairNervous;
+        s.since=float(l.now-body.struck);
+    }
     return true;
 }
+}
+// Trace the same adult passengers as join(), including their walk to the door.
+RiderHit target(const float* start,const float* direction,float farthest) {
+    const Line& l=line();
+    RiderHit result;
+    if (!l.route.row || !city::people_ready()) return result;
+    const V o{start[0],start[1],start[2]},d{direction[0],direction[1],direction[2]};
+    for (size_t k=0;k<l.cabin.size();++k) {
+        const Cabin& c=l.cabin[k];
+        if (c.fresh) continue;
+        const V delta=l.middle(int(k),l.floor)-o;
+        const float t=dot(delta,d);
+        if (t < -6*M || t > farthest+6*M || len(delta-d*t)>6*M) continue;
+        const auto trip=half(l.trip(k),l.now+c.phase).number;
+        for(int i=0;i<kSeats;++i) {
+            const auto& body=c.rider[i];
+            if (body.trip==trip && body.remaining<=0) continue;
+            city::PersonState state{};
+            uint32_t look=0;
+            if(!stands(l,k,i,false,state,l.hour,look)) continue;
+            const V feet{state.p[0],state.p[1],state.p[2]};
+            const bool up=state.act==city::ActWalk;
+            for(int j=0;j<4;++j) {
+                const bool head=j==3;
+                const float height=(up?.77f:.565f)+j*(up?.265f:.212f);
+                const V q=feet+V{0,height*M,0}-o;
+                const float projection=dot(q,d),radius=(head?.146f:.207f)*M;
+                const V error=q-d*projection;
+                const float disc=radius*radius-dot(error,error);
+                if(disc<0 || projection<=0) continue;
+                const float at=std::fmax(0.f,projection-std::sqrt(disc));
+                if(at>=farthest) continue;
+                farthest=at;
+                result={int(k),i,trip,at,head};
+            }
+        }
+    }
+    return result;
+}
+bool injure(const RiderHit& hit,float damage) {
+    auto& l=line();
+    if(hit.cabin<0 || size_t(hit.cabin)>=l.cabin.size() || unsigned(hit.seat)>=kSeats) return false;
+    auto& c=l.cabin[size_t(hit.cabin)];
+    if(half(l.trip(hit.cabin),l.now+c.phase).number!=hit.trip) return false;
+    auto& body=c.rider[hit.seat];
+    body.hurt(hit.trip,hit.head?100.f:damage,l.now);
+    return body.remaining<=0;
 }
 void join(std::vector<city::Person>& out, float ex, float ez) {
     const Line& l = line();

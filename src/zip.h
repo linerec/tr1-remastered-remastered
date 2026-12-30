@@ -42,10 +42,11 @@ struct Ride {
             const double slope=w.grade(at), cosine=1/std::sqrt(1+slope*slope);
             const double d=w.length-at;
             boot+=((brake?1.:0.)-boot)*dt*6;
-            const double air=.5*1.225*.43/mass;
+            // Tuck into the wind on the span. Extend legs to brake.
+            const double air=.5*1.225*(.24+.19*boot)/mass;
             const double rolling=.012*g*cosine;
             const double soles=boot*1.45*(std::min)(1.,speed/12.);
-            const double tyres=d<42 ? .71/(d+1) : 0;
+            const double tyres=d<65 ? .65/(d+1) : 0;
             const double loss=rolling+soles+(air+tyres)*speed*speed;
             const double accel=-g*slope*cosine-loss;
             const double next=(std::min)(double(w.length),at+cosine*dt*(std::max)(.0,speed+.5*dt*accel));
@@ -66,7 +67,7 @@ struct Ride {
 // Control thread. Pose is the contact passed to the hook's existing line rider.
 struct Pose {
     float x=0,y=0,z=0,yaw=0,pitch=0,roll=0,braking=0,speed=0,grade=0;
-    bool bar=false,release=false;
+    bool bar=false,release=false,arrived=false;
 };
 struct Frame {
     Wire wire{};

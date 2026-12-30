@@ -31,6 +31,7 @@ WORDS = {
   start='Show me <b>↓</b>', facts='{n} things to do, with pictures from the game',
   find='Search', hint='rain, roof, train …', clear='Clear', all='Everything', groups='Choose a chapter',
   now='In {v} today', badge='Next update',
+  ready='Everything on this page is in {v}, ready to download.',
   legend='You can download {v} today. Whatever carries the mark <span class="badge">Next update</span> comes with the release after it.',
   shown=['{n} thing', '{n} things'], none='Nothing by that name. Try a shorter word, or', none_go='see everything',
   enlarge='Enlarge the picture', link='Link to this entry', close='Close', prev='Previous', next='Next',
@@ -47,6 +48,7 @@ WORDS = {
   start='둘러보기 <b>↓</b>', facts='즐길 거리 {n}가지, 실제 게임 화면과 함께',
   find='검색', hint='비, 지붕, 기차 …', clear='지우기', all='전체', groups='장 고르기',
   now='{v}에서 바로', badge='다음 업데이트',
+  ready='이 페이지의 모든 것이 {v}에 들어 있습니다. 지금 내려받을 수 있습니다.',
   legend='지금 내려받을 수 있는 버전은 {v}입니다. <span class="badge">다음 업데이트</span> 표시가 있는 항목은 그다음 버전에 함께 들어갑니다.',
   shown=['{n}가지', '{n}가지'], none='찾는 항목이 없습니다. 더 짧은 낱말로 찾거나', none_go='전체를 보세요',
   enlarge='사진 크게 보기', link='이 항목으로 가는 링크', close='닫기', prev='이전', next='다음',
@@ -198,7 +200,7 @@ def page(lang, data, out):
 <div class="chips" role="group" aria-label="{w['groups']}">{chips}</div>
 </div></form>
 <div class="inner">
-<p class="legend">{fill(w['legend'])}</p>
+<p class="legend">{fill(w['legend' if any(e['version'] == 'next' for e in data['entries']) else 'ready'])}</p>
 {chr(10).join(parts)}
 <p id="none" hidden>{w['none']} <button type="button">{w['none_go']}</button>.</p>
 <section class="onward"><h2>{w['end']}</h2><div class="endlinks">{ends}</div></section>

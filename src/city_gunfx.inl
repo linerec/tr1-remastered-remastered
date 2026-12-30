@@ -266,6 +266,8 @@ void impact(const Contact& c,const float* p,const float* d,Gun gun,unsigned& noi
                 lamp=int(i); mat=GLASS; break;
             }
         }
+    } else if (r.kind==WALL && r.matter==GLASS) {
+        mat=shatter_window(r)?GLASS:STEEL;
     } else mat=material(r);
     if(!car && r.kind!=PROP && c.article<0 && mat!=GLASS && mat!=WATER && mat!=SAND)
         mark(BulletHole,r.at,r.normal,gun==Magnums?16.f:11.f);

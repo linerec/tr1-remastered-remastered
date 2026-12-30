@@ -269,7 +269,7 @@ layout(binding=1,rgba16) writeonly uniform image2DArray uField;
 layout(binding=2,rgba8) writeonly uniform image2DArray uSpume;
 layout(std430,binding=40) writeonly buffer Back { uint back[]; };
 layout(location=0) uniform vec4 uGo;
-layout(location=1) uniform vec4 uTo;            // which third of the buffer; under nought: none is free
+layout(location=1) uniform vec4 uTo;            // under nought: the reader is still busy
 void main() {
     ivec2 p=ivec2(gl_GlobalInvocationID.xy); vec4 q=vec4(0.); float bed=0.;
     for (int i=0;i<4;++i) { ivec2 o=2*p+ivec2(i&1,i>>1); q+=.25*texelFetch(tNow,o,0); bed+=.25*texelFetch(tBed,o,0).g; }
@@ -278,7 +278,7 @@ void main() {
     float edge=min(1.,min(float(p.y),831.-float(p.y))*2.*SURF_DX/6.); vec4 f=vec4(h/10.,(bed+h+5.)/12.,(v*5400.+32768.)/65535.), s=vec4(clamp(k*k*1.3,0.,1.),wet,edge);
     for (int l=0;l<2;++l) { imageStore(uField,ivec3(p,l),f); imageStore(uSpume,ivec3(p,l),s); }
     if (uTo.x<-.5) return;
-    uint at=3u*(uint(uTo.x)*239616u+uint(p.y*288+p.x)); back[at]=packUnorm2x16(f.xy); back[at+1u]=packUnorm2x16(f.zw); back[at+2u]=packUnorm4x8(vec4(s.xyz,k));
+    uint at=3u*uint(p.y*288+p.x); back[at]=packUnorm2x16(f.xy); back[at+1u]=packUnorm2x16(f.zw); back[at+2u]=packUnorm4x8(vec4(s.xyz,k));
 }
 )GLSL";
 

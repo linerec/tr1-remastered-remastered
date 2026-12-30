@@ -153,6 +153,14 @@ int main() {
     assert(open({-2 * M, 2700, 0}, {2 * M, 1100, 0}) < 1);
     // Whoever sits at one end leaves her the other, seen from either bench; two leave her nothing.
     const float one[] = {-.43f}, two[] = {-.43f, .43f};
+    RiderHealth rider;
+    rider.hurt(3,60,1);
+    assert(rider.remaining==40);
+    rider.hurt(3,60,2);
+    assert(rider.remaining==0);
+    rider.hurt(4,10,3);
+    assert(rider.remaining==90);
+    assert(std::hypot(kSeatDepth+.08f,kSeatSide+.235f)<.887f);
     assert(full(0, one, 0) == 0 && full(1, one, 1) == 3 && full(0, one, 1) == 5 && full(0, two, 2) == 7 && full(1, two, 2) == 7);
     puts("ropeway: ok");
 }

@@ -59,6 +59,7 @@ layout(std140, binding=8) uniform Frame {
     vec4 shot, panes[8]; // GUNS
     vec4 thin;          // the law of the air (air_law.h)
     vec4 ebb;           // how high the sand is still dark from the tide, the corner of the swash's field (metres)
+    vec4 shattered[64];
 } F;
 )GLSL" AIR_LAW WIND_LAW R"GLSL(
 vec3 shot_light(vec3 p,vec3 n) {
@@ -2555,7 +2556,7 @@ vec4 finish(vec3 c, vec3 rel) {
         float w = noise(q*.00030)*.65+noise(q*.0011+vec2(0.,F.cam.w*.02))*.35;
         c = mix(F.fog.rgb,c,exp(-d*abs(on)*.00011*F.fog.w*smoothstep(.18,.75,w)*2.2));
     }
-    return vec4(mix(F.mist.rgb,c,mix(1.,fade,F.mist.a)),1.);
+    return vec4(high_air(c,mix(1.,fade,F.mist.a)),1.);
 }
 // Dipped beams, tail lamps and blue lamps on what is round them. The beam ends in a line, a little higher at the kerb's side.
 )GLSL" R"GLSL(
@@ -2804,6 +2805,12 @@ R"GLSL(    bool tar = v_kind == 0u && (v_mat == 29u || v_mat == 30u);
     }
 #endif
     amb *= micro_ao;
+#ifndef FOLK_LIGHT
+    // Skylight on the cool face of a street, sun on the slate and lead.
+    float skyline = dw_l*(1.-F.disc.w)*smoothstep(3200.,22500.,F.cam.y);
+    amb *= mix(vec3(1.),vec3(.59,.73,.96),skyline);
+    warm *= 1.+.27*skyline;
+#endif
     vec3 c = base*(1.-s.metal)*(amb+warm*max(ndl,0.)*sh*(1.-.85*grey())+moon_l+lamps*vec3(1.)+spilt);
     vec3 f0 = mix(vec3(.04),base,s.metal);
     vec3 h = normalize(v+F.sun.xyz);
@@ -3127,6 +3134,18 @@ float crazed(vec2 e, float much) {
 }
 // Side and rear windows, windscreens: added over what stands behind.
 vec4 pane(vec3 rel, vec3 n) {
+    if (F.shattered[1].w>0.) {
+        vec3 world=F.cam.xyz+rel;
+        for (int j=0;j<64;j+=2) {
+            vec4 b=F.shattered[j+1];
+            if (b.w<=0.) break;
+            vec4 a=F.shattered[j];
+            if (world.y<a.z || world.y>a.w+3.) continue;
+            vec2 q=world.xz-a.xy;
+            float u=dot(q,b.xy)*b.z;
+            if (u>=-.008 && u<=1.008 && length(q-u*b.xy)<b.w) discard;
+        }
+    }
     if (v_uv.y > 3.) return car_pane_finish(rel,n,0.,false);
     bool cover = v_uv.x > 1.5;                                   // the clear cover of a lamp: hardly any of the light stays in it
     float white = 0.;
@@ -3323,7 +3342,27 @@ void main() {
     else if (m == M_GLASS || m == M_SHOP)
 #endif
     {
-        if (v_kind == 2u) glass(v_uv,v_room.xy,rel,v_seed,m==M_SHOP,v_tint==0x01000000u?26:trade_of(v_seed),(v_tint>>24)==0u?-rgb8(v_tint)-.01:vec3(1.),s);
+        // One interior shader call for facades and fitted panes. Inlining two
+        // copies of the shop interior exceeded the driver's instruction limit.
+        if (v_kind == 2u || (kind == 1u && v_uv.x > -6. && v_kind != 4u)) {
+            vec2 at,span;
+            uint key;
+            int trade;
+            vec3 tint;
+            if (v_kind == 2u) {
+                at=v_uv; span=v_room.xy; key=v_seed;
+                trade=v_tint==0x01000000u?26:trade_of(v_seed);
+                tint=(v_tint>>24)==0u?-rgb8(v_tint)-.01:vec3(1.);
+            } else {
+                vec2 w=floor(v_uv);
+                at=v_uv-w; span=vec2(1300.,1200.);
+                key=v_seed^(uint(w.x+8.)*7919u+uint(w.y+8.)*104729u);
+                trade=int(rnd(key)*4.99);
+                bool hall=v_kind==1u && m==M_GLASS && fwidth(rel.y)>1800.*fwidth(v_uv.y);
+                tint=hall ? vec3(-.20,-.23,-.24) : vec3(1.);
+            }
+            glass(at,span,rel,key,m==M_SHOP,trade,tint,s);
+        }
         else if (kind == 0u && m == M_GLASS && abs(flat_n.y)<.02 &&
                  all(lessThan(abs(v_uv-2.5),vec2(.501)))) {
             // Obscured glass in a fitted side casement. A lit landing after dusk.
@@ -3335,26 +3374,18 @@ void main() {
             s.emit = mix(inside,heavens(vec3(reflected.x,abs(reflected.y),reflected.z)),f);
             s.c = vec3(.025,.035,.038); s.rough = .26;
         }
-        else if (kind == 1u && v_uv.x > -6.) {                 // whole numbers: which room it is
+        else if (kind == 1u && v_uv.x > -6.) {
             vec2 w = floor(v_uv);
-            uint which = v_seed^(uint(w.x+8.)*7919u+uint(w.y+8.)*104729u);
-            if (v_kind == 4u) {
-                // moving carriages, ferry & ships: dark framed tinted glass by day, warm lit saloon after dark
-                vec3 v = normalize(rel), r = reflect(v,flat_n);
-                float f = .05+.95*pow(max(0.,1.-abs(dot(v,flat_n))),5.);
-                bool lit = (uint(v_room.x)&64u) != 0u;
-                vec2 uvf = v_uv-w;
-                float rim = step(min(min(uvf.x,1.-uvf.x),min(uvf.y,1.-uvf.y)),.045);
-                float seat = smoothstep(.46,.38,uvf.y)*.50;
-                vec3 inside = lit ? vec3(1.,.86,.56)*(.58+.38*uvf.y)*(1.-seat*.50) : vec3(.04,.05,.06)*(1.-seat*.35);
-                s.c = mix(inside*.25,vec3(.06,.07,.08),rim); s.rough = mix(.08,.45,rim); s.mirror = mix(-.32,0.,rim);
-                s.emit = (inside + heavens(vec3(r.x,abs(r.y),r.z))*f*.24*(1.-.65*F.hour.x))*(1.-rim);
-            } else {
-                // kit.glaze maps one room over the entire opening, including
-                // turbine halls. Detect multi-storey lights by their UV scale.
-                bool hall = v_kind == 1u && m == M_GLASS && fwidth(rel.y) > 1800.*fwidth(v_uv.y);
-                glass(v_uv-w,vec2(1300.,1200.),rel,which,m==M_SHOP,int(rnd(which)*4.99),hall ? vec3(-.20,-.23,-.24) : vec3(1.),s);
-            }
+            // moving carriages, ferry & ships: dark framed tinted glass by day, warm lit saloon after dark
+            vec3 v = normalize(rel), r = reflect(v,flat_n);
+            float f = .05+.95*pow(max(0.,1.-abs(dot(v,flat_n))),5.);
+            bool lit = (uint(v_room.x)&64u) != 0u;
+            vec2 uvf = v_uv-w;
+            float rim = step(min(min(uvf.x,1.-uvf.x),min(uvf.y,1.-uvf.y)),.045);
+            float seat = smoothstep(.46,.38,uvf.y)*.50;
+            vec3 inside = lit ? vec3(1.,.86,.56)*(.58+.38*uvf.y)*(1.-seat*.50) : vec3(.04,.05,.06)*(1.-seat*.35);
+            s.c = mix(inside*.25,vec3(.06,.07,.08),rim); s.rough = mix(.08,.45,rim); s.mirror = mix(-.32,0.,rim);
+            s.emit = (inside + heavens(vec3(r.x,abs(r.y),r.z))*f*.24*(1.-.65*F.hour.x))*(1.-rim);
         }
         else {
             vec3 v = normalize(rel), r = reflect(v,flat_n);

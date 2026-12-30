@@ -136,7 +136,12 @@ void walk(uint8_t* it) {
         }
     }
     if (!wild::here() && !airborne(it) && !water_status() && bay(position_in_city(it)) && (!city::ground(x, y - 200.f, z, under) || under.water)) {
-        const float k=tide::slow(tide::sea(w.from[0],w.from[2])-w.from[1]);
+        // Follow the breaking wave for resistance only. Swimming transitions
+        // use the stable tide level, so the wave cannot toggle the pose.
+        const float still=tide::sea(w.from[0],w.from[2]);
+        const auto wave=swash::at(w.from[0],w.from[2]);
+        const float crest=wave.valid ? std::clamp(wave.surface-still,-100.f,100.f) : 0.f;
+        const float k=tide::slow(still+.5f*crest-w.from[1]);
         w.to[0]=w.from[0]+(w.to[0]-w.from[0])*k; w.to[2]=w.from[2]+(w.to[2]-w.from[2])*k;
     }
     if (swims) { w.height = 260; w.from[1] -= 130; w.to[1] -= 130; w.climb = 0; }
@@ -169,7 +174,7 @@ void walk(uint8_t* it) {
         const float px=std::round(nx)-kX0,pz=std::round(nz)-kZ0;
         if (cityphys::incline(w.from[0],w.from[1],w.from[2],g)) {
             float groundY=cityphys::ground(px,w.from[1],pz);
-            cityphys::treads(px,pz,w.from[1],195.3f,groundY);
+            cityphys::treads(px,w.from[1],pz,195.3f,groundY);
             if (std::fabs(groundY-w.from[1])<=195.3f && std::fabs(groundY-w.to[1])<96)
                 at<int32_t>(it,tr1::ITEM_POS_Y)=int32_t(std::lround(kY0-groundY));
         }
